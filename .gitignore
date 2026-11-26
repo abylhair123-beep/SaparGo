@@ -28,7 +28,14 @@ backend/.env
 
 # Binaries & Backups
 *.apk
+*.aab
 *.bak
+
+# Android signing (NEVER commit) — иначе ключ подписи релиза утечёт
+android/key.properties
+*.jks
+*.keystore
+**/upload-keystore.jks
 
 # OS
 .DS_Store

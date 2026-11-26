@@ -153,6 +153,42 @@
 
 ---
 
+## 🏪 ГОТОВНОСТЬ К App Store и Google Play (аудит 26.11.2026)
+
+> **Вердикт: приложение ПОКА НЕ ГОТОВО к публикации ни в одном из сторов.** Основной блокер — бэкенд доступен только по `http://localhost`, боевого HTTPS-API нет. Ниже чеклист.
+
+### ✅ Уже есть (соответствует)
+- [x] **Удаление аккаунта в приложении** (`profile_screen.dart` + `ApiService.deleteAccount`) — требование Apple 5.1.1(v) и Google.
+- [x] **Политика конфиденциальности и оферта внутри приложения** (`legal_docs_screen.dart`, `privacy@sapar.kz`).
+- [x] **Правильные bundle id / applicationId** — `kz.sapar.turfirm` на обеих платформах.
+- [x] **Иконки приложения** — Android `ic_launcher` + iOS AppIcon (включая 1024×1024).
+- [x] **Локализация** 🇰🇿/🇷🇺/🇬🇧.
+- [x] **Конфиг подписи релиза Android** (Keystore через `key.properties`).
+
+### 🔴 КРИТИЧНО — без этого сторы отклонят / приложение не работает
+- [ ] **[BE/FE]** Боевой **HTTPS backend URL**. Сейчас `api_service.dart` ходит только на `localhost / 127.0.0.1 / 192.168.*` → установленное из стора приложение не свяжется с сервером (Apple 2.1 «non-functional», Google «broken functionality»). Нужно: задеплоить API на домен с TLS и прописать прод-URL через `--dart-define=API_BASE_URL=...`.
+- [x] **[iOS]** `NSPhotoLibraryUsageDescription` / `NSCameraUsageDescription` для `image_picker` — добавлено в `Info.plist` (без них краш и отклонение 5.1.1).
+- [x] **[iOS]** `LSApplicationQueriesSchemes` (`tel`, `mailto`, `https`) — добавлено.
+- [x] **[OPS]** `key.properties`, `*.jks`, `*.keystore` в `.gitignore` — добавлено (ключ подписи не должен попасть в git).
+- [ ] **[Android]** Убрать `android:usesCleartextTraffic="true"` из манифеста, оставить cleartext только для localhost через `network_security_config.xml`; боевой трафик — только HTTPS (Google Play flags cleartext).
+- [ ] **[iOS]** Проверить ATS: при боевом HTTPS-URL никаких исключений `NSAllowsArbitraryLoads` быть не должно.
+- [ ] **[Android]** Релизный билд **не должен** падать на debug-ключ (сейчас `build.gradle.kts` молча откатывается на debug, если нет `key.properties`) — для релиза убедиться, что `key.properties` реально заполнен.
+
+### 🟡 ВАЖНО — требуют действий в кабинетах сторов (не в коде)
+- [ ] **[OPS]** Apple Developer Program ($99/год) + App Store Connect: карточка, скриншоты (6.7″, 6.5″, iPad), описание, возрастной рейтинг.
+- [ ] **[OPS]** Google Play Console ($25 разово): карточка, скриншоты, feature graphic, описание.
+- [ ] **[OPS]** **Privacy Nutrition Labels** (Apple) и **Data Safety form** (Google) — задекларировать сбор: email, телефон, платежи, фото.
+- [ ] **[OPS]** Публичная ссылка на Политику конфиденциальности (URL на сайте, не только в приложении) — обязательна для обоих сторов.
+- [ ] **[OPS]** Указать, что оплата туров идёт через Kaspi/Halyk (реальные услуги — освобождены от Apple IAP, но это надо корректно задекларировать).
+- [ ] **[OPS]** Для iOS-сборки нужен Mac (см. задачу 13) — Flutter iOS собирается только на macOS.
+
+### 🟢 ЖЕЛАТЕЛЬНО (не блокер)
+- [ ] **[Android]** Adaptive icon (foreground+background, `mipmap-anydpi-v26`) — сейчас только статичный `ic_launcher.png`.
+- [ ] **[FE]** Поднять версию с `0.1.0` до `1.0.0+1` в `pubspec.yaml` перед первым релизом.
+- [ ] **[FE]** Единое имя приложения: Android `SAPAR`, iOS теперь тоже `SAPAR` (было `Turfirm`) — проверить на устройстве.
+
+---
+
 ## 🗓️ План спринтов (Roadmap)
 
 ```mermaid
