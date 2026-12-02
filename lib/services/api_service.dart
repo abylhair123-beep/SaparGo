@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:http_parser/http_parser.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import '../models/booking.dart';
 import '../models/crm_models.dart';
 import '../models/financial_summary.dart';
@@ -142,6 +143,20 @@ class ApiService {
   // Сессия и токен
   static String? _token;
   static AppUser? _currentUser;
+
+  // Токен авторизации храним в защищённом хранилище (Android Keystore / iOS Keychain),
+  // а не в открытом SharedPreferences.
+  static const _tokenKey = 'auth_token';
+  static const FlutterSecureStorage _secureStorage = FlutterSecureStorage();
+
+  /// Сохранить токен в защищённое хранилище.
+  static Future<void> _persistToken(String token) async {
+    try {
+      await _secureStorage.write(key: _tokenKey, value: token);
+    } catch (e) {
+      debugPrint('[ApiService] Secure token write error: $e');
+    }
+  }
   static bool hasSeenOnboarding = false;
   static final Set<String> _localFavoriteIds = {};
   static final ValueNotifier<AppUser?> userNotifier = ValueNotifier<AppUser?>(null);
@@ -184,7 +199,17 @@ class ApiService {
     try {
       final prefs = await SharedPreferences.getInstance();
       hasSeenOnboarding = prefs.getBool('has_seen_onboarding') ?? false;
-      _token = prefs.getString('auth_token');
+      _token = await _secureStorage.read(key: _tokenKey);
+      // Миграция: старый токен мог лежать в SharedPreferences — переносим в защищённое хранилище.
+      if (_token == null || _token!.isEmpty) {
+        final legacyToken = prefs.getString('auth_token');
+        if (legacyToken != null && legacyToken.isNotEmpty) {
+          _token = legacyToken;
+          await _persistToken(legacyToken);
+        }
+      }
+      // В любом случае убираем токен из открытого хранилища.
+      await prefs.remove('auth_token');
       final userJson = prefs.getString('auth_user');
       if (userJson != null) {
         _currentUser = AppUser.fromJson(jsonDecode(userJson) as Map<String, dynamic>);
@@ -301,7 +326,7 @@ class ApiService {
         userNotifier.value = _currentUser;
 
         final prefs = await SharedPreferences.getInstance();
-        if (_token != null) await prefs.setString('auth_token', _token!);
+        if (_token != null) await _persistToken(_token!);
         await prefs.setString('auth_user', jsonEncode(_currentUser!.toJson()));
 
         await syncFavorites();
@@ -325,7 +350,7 @@ class ApiService {
     userNotifier.value = _currentUser;
 
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('auth_token', _token!);
+    await _persistToken(_token!);
     await prefs.setString('auth_user', jsonEncode(_currentUser!.toJson()));
     await syncFavorites();
     return _currentUser;
@@ -377,7 +402,7 @@ class ApiService {
         userNotifier.value = _currentUser;
 
         final prefs = await SharedPreferences.getInstance();
-        if (_token != null) await prefs.setString('auth_token', _token!);
+        if (_token != null) await _persistToken(_token!);
         await prefs.setString('auth_user', jsonEncode(_currentUser!.toJson()));
 
         return _currentUser;
@@ -408,7 +433,7 @@ class ApiService {
     userNotifier.value = _currentUser;
 
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('auth_token', _token!);
+    await _persistToken(_token!);
     await prefs.setString('auth_user', jsonEncode(_currentUser!.toJson()));
     return _currentUser;
   }
@@ -439,6 +464,11 @@ class ApiService {
     _currentUser = null;
     userNotifier.value = null;
     final prefs = await SharedPreferences.getInstance();
+    try {
+      await _secureStorage.delete(key: _tokenKey);
+    } catch (e) {
+      debugPrint('[ApiService] Secure token delete error: $e');
+    }
     await prefs.remove('auth_token');
     await prefs.remove('auth_user');
   }
@@ -510,7 +540,7 @@ class ApiService {
         userNotifier.value = _currentUser;
 
         final prefs = await SharedPreferences.getInstance();
-        if (_token != null) await prefs.setString('auth_token', _token!);
+        if (_token != null) await _persistToken(_token!);
         await prefs.setString('auth_user', jsonEncode(_currentUser!.toJson()));
         return _currentUser;
       }
@@ -581,7 +611,7 @@ class ApiService {
         userNotifier.value = _currentUser;
 
         final prefs = await SharedPreferences.getInstance();
-        if (_token != null) await prefs.setString('auth_token', _token!);
+        if (_token != null) await _persistToken(_token!);
         await prefs.setString('auth_user', jsonEncode(_currentUser!.toJson()));
         return _currentUser;
       }

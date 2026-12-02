@@ -49,7 +49,7 @@
 - [ ] **[iOS]** Проверить ATS: при боевом HTTPS никаких `NSAllowsArbitraryLoads`.
 
 ### 2.2 Хранение токена
-- [ ] **[FE]** Перевести `auth_token` с обычного `shared_preferences` на `flutter_secure_storage` (Android Keystore / iOS Keychain). Пароль и токен сейчас хранятся/передаются в открытом виде.
+- [x] **[FE]** `auth_token` переведён с `shared_preferences` на `flutter_secure_storage` (Android Keystore / iOS Keychain) — запись/чтение/удаление через secure storage + миграция старого токена из prefs. Зависимость `flutter_secure_storage: ^11.2.0`.
 
 ### 2.3 Сборка Android release
 - [ ] **[Android]** В `android/app/build.gradle.kts` при отсутствии `key.properties` для release **кидать ошибку** (`throw GradleException`), а не молча откатываться на debug-ключ — иначе можно случайно выпустить неподписанный AAB.
