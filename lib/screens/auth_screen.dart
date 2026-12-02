@@ -30,8 +30,8 @@ class _AuthScreenState extends State<AuthScreen> {
   String? _infoMessage;
 
   // Контроллеры
-  final _emailController = TextEditingController(text: 'aigerim@mail.kz');
-  final _passwordController = TextEditingController(text: 'User123!');
+  final _emailController = TextEditingController();
+  final _passwordController = TextEditingController();
   final _nameController = TextEditingController();
   final _phoneController = TextEditingController();
   final _agencyNameController = TextEditingController();
@@ -271,15 +271,6 @@ class _AuthScreenState extends State<AuthScreen> {
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
-  }
-
-  void _fillDemoAccount(String email, String pass, String role) {
-    setState(() {
-      _mode = AuthMode.login;
-      _emailController.text = email;
-      _passwordController.text = pass;
-    });
-    _handleLogin();
   }
 
   @override
@@ -547,35 +538,6 @@ class _AuthScreenState extends State<AuthScreen> {
           isLoading: _isLoading,
           onTap: isLogin ? _handleLogin : _handleRegister,
         ),
-        const SizedBox(height: 28),
-
-        // Блок быстрых демо-аккаунтов
-        Text(
-          'БЫСТРЫЙ ДЕМО-ВХОД:',
-          textAlign: TextAlign.center,
-          style: AppText.work(size: 11, weight: FontWeight.w600, color: AppColors.mutedLight),
-        ),
-        const SizedBox(height: 12),
-        _demoButton(
-          title: 'Айгерим (Турист)',
-          email: 'aigerim@mail.kz',
-          icon: Icons.person_outline_rounded,
-          onTap: () => _fillDemoAccount('aigerim@mail.kz', 'User123!', 'client'),
-        ),
-        const SizedBox(height: 8),
-        _demoButton(
-          title: 'Turan Travel (Турагентство)',
-          email: 'turan@sapar.kz',
-          icon: Icons.business_outlined,
-          onTap: () => _fillDemoAccount('turan@sapar.kz', 'Agency123!', 'agency'),
-        ),
-        const SizedBox(height: 8),
-        _demoButton(
-          title: 'Администратор платформы',
-          email: 'admin@sapar.kz',
-          icon: Icons.admin_panel_settings_outlined,
-          onTap: () => _fillDemoAccount('admin@sapar.kz', 'Admin123!', 'admin'),
-        ),
       ],
     );
   }
@@ -811,39 +773,4 @@ class _AuthScreenState extends State<AuthScreen> {
     );
   }
 
-  Widget _demoButton({
-    required String title,
-    required String email,
-    required IconData icon,
-    required VoidCallback onTap,
-  }) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(12),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: AppColors.border),
-        ),
-        child: Row(
-          children: [
-            Icon(icon, color: const Color(0xFFF39C12), size: 18),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                title,
-                style: AppText.work(size: 13, weight: FontWeight.w600, color: AppColors.ink),
-              ),
-            ),
-            Text(
-              email,
-              style: AppText.work(size: 12, color: AppColors.muted),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
 }

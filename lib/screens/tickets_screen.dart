@@ -938,10 +938,13 @@ class _TicketBookingSheet extends StatefulWidget {
 }
 
 class _TicketBookingSheetState extends State<_TicketBookingSheet> {
-  final _nameCtrl = TextEditingController(text: 'Айгерим Касымова');
-  final _phoneCtrl = TextEditingController(text: '+7 701 555 12 34');
-  final _emailCtrl = TextEditingController(text: 'aigerim@mail.kz');
-  final _docCtrl = TextEditingController(text: '010203500891');
+  final _nameCtrl = TextEditingController(
+      text: ApiService.currentUser?.fullName.isNotEmpty == true ? ApiService.currentUser!.fullName : '');
+  final _phoneCtrl = TextEditingController(
+      text: ApiService.currentUser?.phone?.isNotEmpty == true ? ApiService.currentUser!.phone! : '');
+  final _emailCtrl = TextEditingController(
+      text: ApiService.currentUser?.email.isNotEmpty == true ? ApiService.currentUser!.email : '');
+  final _docCtrl = TextEditingController();
 
   String _paymentMethod = 'Kaspi Pay';
   bool _isSubmitting = false;

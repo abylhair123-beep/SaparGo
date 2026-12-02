@@ -58,9 +58,9 @@ class _BookingScreenState extends State<BookingScreen> {
   void initState() {
     super.initState();
     final u = ApiService.currentUser;
-    _nameController = TextEditingController(text: u?.fullName.isNotEmpty == true ? u!.fullName : 'Айгерим Сериковна');
-    _phoneController = TextEditingController(text: u?.phone?.isNotEmpty == true ? u!.phone! : '+7 701 234 56 78');
-    _emailController = TextEditingController(text: u?.email.isNotEmpty == true ? u!.email : 'aigerim@mail.kz');
+    _nameController = TextEditingController(text: u?.fullName.isNotEmpty == true ? u!.fullName : '');
+    _phoneController = TextEditingController(text: u?.phone?.isNotEmpty == true ? u!.phone! : '');
+    _emailController = TextEditingController(text: u?.email.isNotEmpty == true ? u!.email : '');
     _referralController = TextEditingController(text: ApiService.activeReferralCode ?? '');
 
     // Если был активный код из сессии, автоматически проверим его
@@ -203,7 +203,7 @@ class _BookingScreenState extends State<BookingScreen> {
                 MaterialPageRoute(
                   builder: (_) => SuccessScreen(
                     bookingId: result.id,
-                    email: result.customerEmail.isNotEmpty ? result.customerEmail : 'aigerim@mail.kz',
+                    email: result.customerEmail.isNotEmpty ? result.customerEmail : _emailController.text.trim(),
                   ),
                 ),
               );
@@ -219,7 +219,7 @@ class _BookingScreenState extends State<BookingScreen> {
           MaterialPageRoute(
             builder: (_) => SuccessScreen(
               bookingId: result.id,
-              email: result.customerEmail.isNotEmpty ? result.customerEmail : 'aigerim@mail.kz',
+              email: result.customerEmail.isNotEmpty ? result.customerEmail : _emailController.text.trim(),
             ),
           ),
         );

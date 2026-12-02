@@ -73,8 +73,8 @@ class _HomeCatalogTab extends StatefulWidget {
 
 class _HomeCatalogTabState extends State<_HomeCatalogTab> {
   String _activeCategory = 'Пляжный отдых';
-  List<Tour> _tours = mockTours;
-  bool _isLoading = false;
+  List<Tour> _tours = [];
+  bool _isLoading = true;
   final TextEditingController _searchController = TextEditingController();
   final FocusNode _searchFocus = FocusNode();
 

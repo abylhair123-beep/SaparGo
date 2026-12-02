@@ -8,8 +8,8 @@ import 'home_screen.dart';
 class SuccessScreen extends StatelessWidget {
   const SuccessScreen({
     super.key,
-    this.bookingId = 'SP-48213',
-    this.email = 'aigerim@mail.kz',
+    this.bookingId = '',
+    this.email = '',
   });
 
   final String bookingId;

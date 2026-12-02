@@ -25,10 +25,10 @@
 - [ ] **[FE]** Поднять таймаут логина с 2 сек до ~10–15 сек; `detectWorkingBaseUrl` с 600 мс до 2–3 сек (иначе ложный сбой на медленной сети → снова фоллбек).
 
 ### 1.3 Убрать демо-данные из боевого UI — [BUG]
-- [ ] **[FE]** `auth_screen.dart`: убрать предзаполненный email `aigerim@mail.kz` (стр. 33) и блок демо-кнопок быстрого входа с паролями в коде (стр. ~559).
-- [ ] **[FE]** `booking_screen.dart` (стр. 61–63): убрать подстановку фейковых `Айгерим Сериковна / +7 701 234 56 78 / aigerim@mail.kz` при пустых полях — иначе бронь уйдёт на фейковые данные. Оставлять поля пустыми / брать из профиля.
-- [ ] **[FE]** `success_screen.dart` (стр. 12), `tickets_screen.dart` (стр. 941–943): убрать фейковые дефолты имени/email.
-- [ ] **[FE]** `home_screen.dart` (стр. 76): не показывать `mockTours` по умолчанию; при загрузке — скелетон, при ошибке — пустое состояние.
+- [x] **[FE]** `auth_screen.dart`: убран предзаполненный email/пароль и блок демо-кнопок быстрого входа (+ методы `_demoButton`/`_fillDemoAccount`).
+- [x] **[FE]** `booking_screen.dart`: убрана подстановка фейковых `Айгерим Сериковна / +7 701 234 56 78 / aigerim@mail.kz` — теперь из профиля или пусто; email на экране успеха берётся из введённого.
+- [x] **[FE]** `success_screen.dart`, `tickets_screen.dart`: убраны фейковые дефолты имени/email/ИИН (форма билета берёт данные из профиля).
+- [x] **[FE]** `home_screen.dart`: больше не показывает `mockTours` по умолчанию — пустой список + скелетон загрузки.
 - [ ] **[FE]** `api_service.dart`: `getTours()` и др. не подменять ответ на `mockTours` в релизе (только под `kDebugMode`), `_createMockUser` убрать из прод-логики.
 
 ### 1.4 Боевые ключи платежей / SMS / Email (дедлайн был 20.11.2026)
@@ -61,9 +61,9 @@
 - [ ] **[OPS]** Собирать с `--dart-define=SENTRY_DSN=<DSN>` — без него удалённого отчёта об ошибках в проде нет (DSN по умолчанию пустой).
 
 ### 2.5 Баги устойчивости — [BUG]
-- [ ] **[FE]** `agency_dashboard_screen.dart` (стр. 943, 992, 1028): жёсткий каст `as int` на данных из JSON → краш `double is not a subtype of int`, если backend вернёт дробное/`null`. Заменить на `(x as num?)?.toInt() ?? 0`.
+- [x] ~~`agency_dashboard_screen.dart`: касты `as int`~~ — **ложная тревога**: читают локальный хардкод-список тарифов (числа в коде), а не JSON. Краша нет, правка не нужна.
 - [ ] **[FE]** Push-уведомления: сейчас `NotificationService` — **только in-app баннеры**, реального FCM нет. Либо подключить Firebase Cloud Messaging (`firebase_messaging` + `POST_NOTIFICATIONS` на Android 13+), либо переименовать, чтобы не заявлять несуществующую фичу.
-- [ ] **[FE]** Заменить deprecated `activeColor` на `activeThumbColor` в `notification_settings_screen.dart` (стр. 164, 407).
+- [x] **[FE]** Заменён deprecated `activeColor` → `activeThumbColor` в `notification_settings_screen.dart`.
 
 ---
 

@@ -161,7 +161,7 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
                       ),
                       Switch.adaptive(
                         value: _masterEnabled,
-                        activeColor: AppColors.teal,
+                        activeThumbColor: AppColors.teal,
                         onChanged: (val) => _updatePref('notif_master', val, () => _masterEnabled = val),
                       ),
                     ],
@@ -404,7 +404,7 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
           ),
           trailing: Switch.adaptive(
             value: value,
-            activeColor: AppColors.teal,
+            activeThumbColor: AppColors.teal,
             onChanged: enabled ? onChanged : null,
           ),
         ),
