@@ -45,7 +45,7 @@
 ## 🟠 УРОВЕНЬ 2 — БЕЗОПАСНОСТЬ И КАЧЕСТВО (до публикации)
 
 ### 2.1 Сетевая безопасность
-- [ ] **[Android]** Убрать `android:usesCleartextTraffic="true"` из `AndroidManifest.xml`; cleartext разрешить только для localhost через `network_security_config.xml`, боевой трафик — только HTTPS (Google Play флагует cleartext).
+- [x] **[Android]** Убран `android:usesCleartextTraffic="true"`; добавлен `network_security_config.xml` (base-config cleartext `false`, http разрешён только для dev-хостов localhost/127.0.0.1/10.0.2.2/192.168.1.71). Боевой трафик — только HTTPS.
 - [ ] **[iOS]** Проверить ATS: при боевом HTTPS никаких `NSAllowsArbitraryLoads`.
 
 ### 2.2 Хранение токена
