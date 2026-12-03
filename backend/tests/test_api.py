@@ -478,6 +478,44 @@ def test_payment_refund_flow(fake_xpayment):
     assert b_check.json()["status"] == "cancelled"
 
 
+def test_payment_partial_refunds_until_fully_refunded(fake_xpayment):
+    b_res = client.post("/api/v1/bookings", json={
+        "tourId": "antalya-7n",
+        "customerName": "Частичный Возврат",
+        "customerPhone": "+7 777 555 00 11",
+        "customerEmail": "partial@test.kz",
+        "guestsCount": 1,
+        "paymentMethod": "Kaspi Pay",
+    })
+    booking_id = b_res.json()["id"]
+    pay = client.post("/api/v1/payments/initiate", json={
+        "bookingId": booking_id, "paymentMethod": "Kaspi Pay",
+    }).json()
+    payment_id, total = pay["paymentId"], pay["amount"]
+    ext_id = next(iter(fake_xpayment.payments))
+    fake_xpayment.payments[ext_id]["status"] = "COMPLETED"
+    assert client.post(f"/api/v1/payments/{payment_id}/confirm").json()["status"] == "success"
+    headers = _admin_headers()
+
+    # 1. Частичный возврат: бронь не отменяется
+    r1 = client.post(f"/api/v1/payments/{payment_id}/refund", json={"amount": 10000}, headers=headers)
+    assert r1.status_code == 200
+    assert r1.json()["status"] == "partially_refunded"
+    assert client.get(f"/api/v1/bookings/{booking_id}").json()["status"] == "paid"
+
+    # 2. Больше остатка вернуть нельзя
+    too_much = client.post(f"/api/v1/payments/{payment_id}/refund", json={"amount": total}, headers=headers)
+    assert too_much.status_code == 400
+
+    # 3. Возврат остатка (без суммы) -> полный возврат, бронь отменена
+    r2 = client.post(f"/api/v1/payments/{payment_id}/refund", json={}, headers=headers)
+    assert r2.status_code == 200
+    assert r2.json()["status"] == "refunded"
+    assert r2.json()["refundedAmount"] == total - 10000
+    assert [b["amount"] for _, b in fake_xpayment.refunds] == [10000, total - 10000]
+    assert client.get(f"/api/v1/bookings/{booking_id}").json()["status"] == "cancelled"
+
+
 def test_agency_stats():
     # Логинимся как менеджер агентства
     login_res = client.post("/api/v1/auth/login", json={

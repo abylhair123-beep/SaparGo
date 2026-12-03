@@ -35,7 +35,7 @@ router = APIRouter(prefix="/payments", tags=["Платежи (Kaspi Pay / Halyk 
 _XPAYMENT_ORDER_STATUS = {
     "COMPLETED": ("success", "paid"),
     "REFUNDED": ("refunded", "cancelled"),
-    "PARTIALLY_REFUNDED": ("refunded", None),
+    "PARTIALLY_REFUNDED": ("partially_refunded", None),
     "EXPIRED": ("failed", None),
     "CANCELLED": ("failed", None),
     "FAILED": ("failed", None),
@@ -66,10 +66,12 @@ def _apply_xpayment_status(db: Session, payment: Payment, data: dict) -> None:
                 payment.id, payment.amount, data.get("amount"),
             )
             return
-    if payment.status == "refunded" and raw_status not in ("REFUNDED", "PARTIALLY_REFUNDED"):
+    if payment.status in ("refunded", "partially_refunded") and raw_status not in ("REFUNDED", "PARTIALLY_REFUNDED"):
         # возврат уже оформлен — запоздавшие события его не отменяют
         return
     pay_status, booking_status = mapping
+    if payment.status == "refunded" and pay_status == "partially_refunded":
+        return  # полный возврат уже учтён, запоздавшее событие о частичном не откатывает его
     payment.status = pay_status
     payment.updated_at = datetime.now(timezone.utc)
     if booking_status:
@@ -473,27 +475,33 @@ def refund_payment(
     if not payment:
         raise HTTPException(status_code=404, detail="Платеж не найден")
 
-    if payment.status != "success":
+    if payment.status not in ("success", "partially_refunded"):
         raise HTTPException(
             status_code=400,
             detail=f"Невозможно оформить возврат для платежа со статусом '{payment.status}'",
         )
 
-    refund_amount = req.amount if req.amount is not None else payment.amount
-    if refund_amount <= 0 or refund_amount > payment.amount:
+    # Сколько уже вернули (частичные возвраты копятся в meta_data.refunded_amount)
+    meta = dict(payment.meta_data or {})
+    already_refunded = int(meta.get("refunded_amount") or 0)
+    remaining = payment.amount - already_refunded
+
+    refund_amount = req.amount if req.amount is not None else remaining
+    if refund_amount <= 0 or refund_amount > remaining:
         raise HTTPException(
             status_code=400,
-            detail=f"Некорректная сумма возврата: {refund_amount} ₸ (макс: {payment.amount} ₸)",
+            detail=f"Некорректная сумма возврата: {refund_amount} ₸ (доступно к возврату: {remaining} ₸)",
         )
 
     if payment.provider == "xpayment":
         # Реальный возврат через xPayment: деньги уходят клиенту в Kaspi
         if not payment.external_transaction_id:
             raise HTTPException(status_code=400, detail="У платежа нет id в xPayment")
+        is_full_first_refund = already_refunded == 0 and refund_amount == payment.amount
         try:
             XPaymentProvider().refund(
                 payment.external_transaction_id,
-                amount=refund_amount if refund_amount < payment.amount else None,
+                amount=None if is_full_first_refund else refund_amount,
                 reason=req.reason,
             )
         except XPaymentError as e:
@@ -502,12 +510,16 @@ def refund_payment(
                 detail=f"xPayment не принял возврат: {e}",
             )
 
-    payment.status = "refunded"
+    total_refunded = already_refunded + refund_amount
+    meta["refunded_amount"] = total_refunded
+    payment.meta_data = meta
+    fully_refunded = total_refunded >= payment.amount
+    payment.status = "refunded" if fully_refunded else "partially_refunded"
     payment.updated_at = datetime.now(timezone.utc)
 
-    # Обновляем статус бронирования (частичный возврат бронь не отменяет)
+    # Бронь отменяется только при полном возврате
     booking = db.query(Booking).filter(Booking.id == payment.booking_id).first()
-    if booking and refund_amount >= payment.amount:
+    if booking and fully_refunded:
         booking.status = "cancelled"
 
     db.commit()

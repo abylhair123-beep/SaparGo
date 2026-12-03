@@ -35,7 +35,7 @@ logger = logging.getLogger("app")
 # QR_TOKEN_CREATED, COMPLETED, PARTIALLY_REFUNDED, REFUNDED, CANCELLED, EXPIRED, FAILED.
 XPAYMENT_STATUS_MAP: Dict[str, str] = {
     "COMPLETED": "success",
-    "PARTIALLY_REFUNDED": "refunded",
+    "PARTIALLY_REFUNDED": "partially_refunded",
     "REFUNDED": "refunded",
     "CANCELLED": "failed",
     "EXPIRED": "failed",

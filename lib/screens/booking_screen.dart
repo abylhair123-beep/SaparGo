@@ -41,7 +41,12 @@ class _BookingScreenState extends State<BookingScreen> {
   bool _isCheckingReferral = false;
   bool _termsAccepted = true;
 
-  static const _paymentMethods = ['Kaspi Pay', 'Карта', 'Halyk Bank'];
+  // Реальный приём денег сейчас только через Kaspi Pay (xPayment). Карта и Halyk —
+  // пока заглушки, поэтому в релизной сборке их не показываем, чтобы бронь не
+  // выглядела оплаченной без денег. В debug-сборке они остаются для разработки.
+  static const _paymentMethods = kReleaseMode
+      ? ['Kaspi Pay']
+      : ['Kaspi Pay', 'Карта', 'Halyk Bank'];
   static const _serviceFee = 9800;
 
   int get _tourTotal => widget.tour.priceFrom * _guests;
@@ -220,6 +225,20 @@ class _BookingScreenState extends State<BookingScreen> {
             ),
           );
           return;
+        }
+      }
+
+      // Карта / Halyk (только debug): тестовые шлюзы, оплату подтверждаем сразу
+      if (method != 'Kaspi Pay') {
+        final paymentData = await ApiService.initiatePayment(
+          bookingId: result.id,
+          paymentMethod: method,
+          customerPhone: req.customerPhone,
+          customerEmail: req.customerEmail,
+          customerName: req.customerName,
+        );
+        if (paymentData != null) {
+          await ApiService.confirmPayment(paymentData.paymentId);
         }
       }
 
