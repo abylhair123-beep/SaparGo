@@ -24,3 +24,6 @@ uploads/
 backups/
 *.sql.gz
 
+
+# Снимок Redis
+dump.rdb
