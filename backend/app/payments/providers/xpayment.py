@@ -35,7 +35,7 @@ logger = logging.getLogger("app")
 # QR_TOKEN_CREATED, COMPLETED, PARTIALLY_REFUNDED, REFUNDED, CANCELLED, EXPIRED, FAILED.
 XPAYMENT_STATUS_MAP: Dict[str, str] = {
     "COMPLETED": "success",
-    "PARTIALLY_REFUNDED": "refunded",
+    "PARTIALLY_REFUNDED": "partially_refunded",
     "REFUNDED": "refunded",
     "CANCELLED": "failed",
     "EXPIRED": "failed",
@@ -71,6 +71,35 @@ class XPaymentProvider(BasePaymentProvider):
     def is_test_mode(self) -> bool:
         key = settings.xpayment_api_key or ""
         return key.startswith("xapi_test_") or not self.is_configured
+
+    @property
+    def expected_environment(self) -> str:
+        """Окружение из XPAYMENT_ENV: "live" (бой) или "sandbox" (песочница)."""
+        env = (settings.xpayment_env or "sandbox").strip().lower()
+        return "live" if env in ("live", "production", "prod") else "sandbox"
+
+    def config_problem(self) -> Optional[str]:
+        """
+        Проверка настроек перед созданием платежа. None — всё в порядке,
+        иначе понятный текст ошибки (без значения ключа).
+        """
+        if not self.is_configured:
+            return "xPayment не настроен: задайте XPAYMENT_API_KEY в backend/.env"
+        key = settings.xpayment_api_key or ""
+        if not key.startswith("xapi_"):
+            return "XPAYMENT_API_KEY должен начинаться с xapi_ (ключ API v2)"
+        key_env = "sandbox" if self.is_test_mode else "live"
+        if key_env != self.expected_environment:
+            return (
+                f"XPAYMENT_ENV={self.expected_environment}, а ключ от окружения {key_env}: "
+                "для боя нужен ключ xapi_… (не xapi_test_…), для песочницы — xapi_test_…"
+            )
+        device = (settings.xpayment_device_name or "").strip()
+        if key_env == "live" and (not device or device == "test"):
+            return "На бою задайте XPAYMENT_DEVICE_NAME = имя боевой кассы из кабинета xpayment.kz"
+        if key_env == "live" and not settings.xpayment_webhook_secret:
+            return "На бою задайте XPAYMENT_WEBHOOK_SECRET (Secret вебхука из кабинета xpayment.kz)"
+        return None
 
     @property
     def _base_url(self) -> str:
@@ -124,10 +153,9 @@ class XPaymentProvider(BasePaymentProvider):
         customer_name: Optional[str] = None,
         return_url: Optional[str] = None,
     ) -> PaymentInitiateResult:
-        if not self.is_configured:
-            raise XPaymentError(
-                0, "xPayment не настроен: задайте XPAYMENT_API_KEY в backend/.env"
-            )
+        problem = self.config_problem()
+        if problem:
+            raise XPaymentError(0, problem)
 
         device_name = settings.xpayment_device_name or "test"
         merchant_order_id = payment_id  # наш внутренний id платежа (PAY-...)

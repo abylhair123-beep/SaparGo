@@ -18,7 +18,7 @@ class Payment(Base):
     provider = Column(String(50), default="kaspi", nullable=False)  # "kaspi", "card", "halyk"
     payment_method = Column(String(50), default="Kaspi Pay", nullable=False)
 
-    status = Column(String(30), default="pending", nullable=False)  # "pending", "processing", "success", "failed", "cancelled", "refunded"
+    status = Column(String(30), default="pending", nullable=False)  # "pending", "processing", "success", "failed", "cancelled", "partially_refunded", "refunded"
     external_transaction_id = Column(String(100), nullable=True, index=True)
 
     payment_url = Column(String(500), nullable=True)

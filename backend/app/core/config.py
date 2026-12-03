@@ -37,6 +37,9 @@ class Settings(BaseSettings):
     # --- xPayment (приём Kaspi Pay через xpayment.kz, API v2) ---
     # Тестовый ключ xapi_test_… работает в песочнице (без денег и Kaspi).
     # Боевой xapi_… — на бою. device_name: "test" в песочнице, имя боевой кассы на бою.
+    # XPAYMENT_ENV — явный переключатель "sandbox" / "live". Он должен совпадать
+    # с типом ключа: при несовпадении платежи не создаются (защита от ошибки в .env).
+    xpayment_env: str = "sandbox"
     xpayment_api_key: Optional[str] = None
     xpayment_base_url: str = "https://api.xpayment.kz"
     xpayment_device_name: str = "test"

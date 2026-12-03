@@ -51,6 +51,10 @@ services:
         condition: service_healthy
     ports:
       - "8000:8000"
+    # Секреты (XPAYMENT_*, SMTP, Telegram и т.д.) берутся из backend/.env на сервере.
+    # Значения из environment ниже имеют приоритет над .env.
+    env_file:
+      - .env
     environment:
       - APP_NAME=Sapar API
       - ENVIRONMENT=production
