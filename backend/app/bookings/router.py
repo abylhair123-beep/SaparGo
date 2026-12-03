@@ -133,7 +133,9 @@ def create_booking(
         tour_price=tour_price,
         service_fee=service_fee,
         total_price=total_price,
-        status="paid",  # Mark as paid since user selects payment method and pays
+        # Бронь ждёт оплаты: "paid" ставится только после подтверждённого платежа
+        # (вебхук xPayment или проверка статуса в /payments/{id}/confirm).
+        status="pending",
         referral_code=referral_partner.code if referral_partner else referral_code,
         referral_reward=referral_reward,
         referral_partner_id=referral_partner.id if referral_partner else None,

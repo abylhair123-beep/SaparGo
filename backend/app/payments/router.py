@@ -1,6 +1,7 @@
 from datetime import datetime, timezone
 import json
 import uuid
+import logging
 from typing import List, Optional
 from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response, status
 from fastapi.concurrency import run_in_threadpool
@@ -10,7 +11,7 @@ from app.auth.models import User
 from app.bookings.models import Booking
 from app.core.config import settings
 from app.database import get_db
-from app.dependencies import get_current_user_optional
+from app.dependencies import get_current_admin, get_current_user_optional
 from app.payments.models import Payment, XPaymentWebhookDelivery
 from app.payments.providers import get_payment_provider
 from app.payments.providers.halyk import HalykPaymentProvider
@@ -41,6 +42,42 @@ _XPAYMENT_ORDER_STATUS = {
 }
 
 
+logger = logging.getLogger("app")
+
+
+def _apply_xpayment_status(db: Session, payment: Payment, data: dict) -> None:
+    """
+    Применяет статус платежа, прочитанный из xPayment (GET /v2/payments/{id}),
+    к нашему Payment и Booking. Деньги считаются полученными только если
+    статус COMPLETED и сумма совпадает с суммой платежа у нас.
+    """
+    raw_status = str(data.get("status", "")).upper()
+    mapping = _XPAYMENT_ORDER_STATUS.get(raw_status)
+    if not mapping:
+        return
+    if raw_status == "COMPLETED":
+        try:
+            paid_amount = int(data.get("amount") or 0)
+        except (TypeError, ValueError):
+            paid_amount = 0
+        if paid_amount != payment.amount:
+            logger.error(
+                "[xPayment] сумма не совпадает: платёж %s, ожидали %s, xPayment вернул %s — бронь не помечена оплаченной",
+                payment.id, payment.amount, data.get("amount"),
+            )
+            return
+    if payment.status == "refunded" and raw_status not in ("REFUNDED", "PARTIALLY_REFUNDED"):
+        # возврат уже оформлен — запоздавшие события его не отменяют
+        return
+    pay_status, booking_status = mapping
+    payment.status = pay_status
+    payment.updated_at = datetime.now(timezone.utc)
+    if booking_status:
+        booking = db.query(Booking).filter(Booking.id == payment.booking_id).first()
+        if booking:
+            booking.status = booking_status
+
+
 def _payment_to_status_response(p: Payment) -> PaymentStatusResponse:
     return PaymentStatusResponse(
         paymentId=p.id,
@@ -69,10 +106,13 @@ def get_payment_config_status():
             "name": "Kaspi Pay через xPayment (QR-ссылка и счёт на телефон)",
             "isConfigured": xpayment_provider.is_configured,
             "isTestMode": xpayment_provider.is_test_mode,
+            "environment": xpayment_provider.expected_environment,
+            # Текст проблемы в настройках (без значений ключей) или null, если всё готово
+            "configProblem": xpayment_provider.config_problem(),
             "deviceName": settings.xpayment_device_name,
             "apiUrl": settings.xpayment_base_url,
             "supportedMethods": ["Kaspi QR", "Счёт на телефон Kaspi"],
-            "activationHint": "Боевой ключ xapi_… и XPAYMENT_DEVICE_NAME=<имя боевой кассы> в backend/.env",
+            "activationHint": "XPAYMENT_ENV=live, боевой ключ xapi_…, XPAYMENT_DEVICE_NAME=<имя боевой кассы> и XPAYMENT_WEBHOOK_SECRET в backend/.env",
         },
         "kaspi": {
             "name": "Kaspi Pay (Kaspi QR / Удаленная оплата)",
@@ -218,6 +258,21 @@ def confirm_payment(
     if not payment:
         raise HTTPException(status_code=404, detail="Платеж не найден")
 
+    if payment.provider == "xpayment":
+        # Kaspi через xPayment: НЕ верим клиенту на слово, а спрашиваем статус у xPayment.
+        # Бронь станет "paid" только если платёж реально COMPLETED и сумма совпала.
+        if payment.status != "success" and payment.external_transaction_id:
+            try:
+                data = XPaymentProvider().fetch_payment(payment.external_transaction_id)
+            except XPaymentError as e:
+                logger.warning("[xPayment] confirm: не удалось получить статус %s: %s", payment.id, e)
+                data = None
+            if data is not None:
+                _apply_xpayment_status(db, payment, data)
+                db.commit()
+                db.refresh(payment)
+        return _payment_to_status_response(payment)
+
     payment.status = "success"
     payment.updated_at = datetime.now(timezone.utc)
 
@@ -345,6 +400,15 @@ async def xpayment_webhook(request: Request, db: Session = Depends(get_db)):
     if not delivery_id or not payment_ext_id:
         return Response(status_code=400)
 
+    # Событие из другого окружения (песочница при боевом ключе и наоборот) — игнорируем
+    expected_env = XPaymentProvider().expected_environment
+    if event.get("environment") and event.get("environment") != expected_env:
+        logger.warning(
+            "[xPayment] вебхук из окружения %s, ожидали %s — пропущен",
+            event.get("environment"), expected_env,
+        )
+        return Response(status_code=200)
+
     # Повтор доставки -> сразу 2xx, без повторной обработки и без второго GET
     already = (
         db.query(XPaymentWebhookDelivery)
@@ -379,18 +443,8 @@ async def xpayment_webhook(request: Request, db: Session = Depends(get_db)):
                 .first()
             )
 
-        raw_status = str(data.get("status", "")).upper()
-        mapping = _XPAYMENT_ORDER_STATUS.get(raw_status)
-        if payment and mapping:
-            pay_status, booking_status = mapping
-            payment.status = pay_status
-            payment.updated_at = datetime.now(timezone.utc)
-            if booking_status:
-                booking = (
-                    db.query(Booking).filter(Booking.id == payment.booking_id).first()
-                )
-                if booking:
-                    booking.status = booking_status
+        if payment:
+            _apply_xpayment_status(db, payment, data)
 
     # Отмечаем доставку обработанной ТОЛЬКО после успешного чтения (200/404)
     db.add(
@@ -409,10 +463,11 @@ def refund_payment(
     payment_id: str,
     req: PaymentRefundRequest,
     db: Session = Depends(get_db),
+    _admin: User = Depends(get_current_admin),
 ):
     """
     Возврат денежных средств (Refund) по оплате через Kaspi Pay или Halyk E-Pay.
-    Необходимо для соблюдения регламентов банков и политики защиты прав потребителей.
+    Только для администратора: для Kaspi через xPayment это реальный возврат денег.
     """
     payment = db.query(Payment).filter(Payment.id == payment_id).first()
     if not payment:
@@ -431,12 +486,28 @@ def refund_payment(
             detail=f"Некорректная сумма возврата: {refund_amount} ₸ (макс: {payment.amount} ₸)",
         )
 
+    if payment.provider == "xpayment":
+        # Реальный возврат через xPayment: деньги уходят клиенту в Kaspi
+        if not payment.external_transaction_id:
+            raise HTTPException(status_code=400, detail="У платежа нет id в xPayment")
+        try:
+            XPaymentProvider().refund(
+                payment.external_transaction_id,
+                amount=refund_amount if refund_amount < payment.amount else None,
+                reason=req.reason,
+            )
+        except XPaymentError as e:
+            raise HTTPException(
+                status_code=status.HTTP_502_BAD_GATEWAY,
+                detail=f"xPayment не принял возврат: {e}",
+            )
+
     payment.status = "refunded"
     payment.updated_at = datetime.now(timezone.utc)
 
-    # Обновляем статус бронирования
+    # Обновляем статус бронирования (частичный возврат бронь не отменяет)
     booking = db.query(Booking).filter(Booking.id == payment.booking_id).first()
-    if booking:
+    if booking and refund_amount >= payment.amount:
         booking.status = "cancelled"
 
     db.commit()

@@ -1080,7 +1080,10 @@ class ApiService {
       debugPrint('[ApiService] Payment initiation error: $e');
     }
 
-    // Фоллбек для демонстрации в оффлайне
+    // В релизной сборке не показываем фейковый QR: клиент заплатил бы «в никуда».
+    if (kReleaseMode) return null;
+
+    // Фоллбек для демонстрации в оффлайне (только debug/profile)
     return PaymentResponseData(
       paymentId: 'pay-${DateTime.now().millisecondsSinceEpoch}',
       bookingId: bookingId,
@@ -1092,16 +1095,24 @@ class ApiService {
     );
   }
 
-  /// Подтверждение платежа
-  static Future<bool> confirmPayment(String paymentId) async {
+  /// Проверка/подтверждение платежа. Возвращает статус платежа с сервера
+  /// ("success", "pending", "failed", ...) или null, если сервер недоступен.
+  /// Для Kaspi (xPayment) сервер сам спрашивает статус у xPayment:
+  /// "success" придёт только когда деньги действительно поступили.
+  static Future<String?> confirmPayment(String paymentId) async {
     try {
       final uri = Uri.parse('$baseUrl/payments/$paymentId/confirm');
-      final response = await http.post(uri, headers: _headers(withAuth: false)).timeout(const Duration(seconds: 5));
-      return response.statusCode == 200;
+      final response = await http.post(uri, headers: _headers(withAuth: false)).timeout(const Duration(seconds: 15));
+      if (response.statusCode == 200) {
+        final data = jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
+        return data['status'] as String?;
+      }
     } catch (e) {
       debugPrint('[ApiService] Payment confirmation error: $e');
-      return true; // для мок-режима
+      // Офлайн-демо только в debug-сборке
+      if (!kReleaseMode && paymentId.startsWith('pay-')) return 'success';
     }
+    return null;
   }
 
   /// Получение статуса шлюзов Kaspi Pay & Halyk E-Pay

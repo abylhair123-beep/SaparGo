@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:qr_flutter/qr_flutter.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../services/api_service.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_text_styles.dart';
@@ -37,6 +40,21 @@ class KaspiQrSheet extends StatefulWidget {
 
 class _KaspiQrSheetState extends State<KaspiQrSheet> {
   bool _isConfirming = false;
+  bool _done = false;
+  Timer? _pollTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    // Пока окно открыто, раз в 4 секунды спрашиваем сервер, поступила ли оплата
+    _pollTimer = Timer.periodic(const Duration(seconds: 4), (_) => _check(silent: true));
+  }
+
+  @override
+  void dispose() {
+    _pollTimer?.cancel();
+    super.dispose();
+  }
 
   String _fmt(int v) {
     final s = v.toString();
@@ -48,19 +66,42 @@ class _KaspiQrSheetState extends State<KaspiQrSheet> {
     return '${b.toString()} ₸';
   }
 
-  Future<void> _handleConfirm() async {
-    setState(() => _isConfirming = true);
+  Future<void> _check({bool silent = false}) async {
+    if (_done || (_isConfirming && silent)) return;
+    if (!silent) setState(() => _isConfirming = true);
     try {
-      await ApiService.confirmPayment(widget.payment.paymentId);
-      if (mounted) {
+      final status = await ApiService.confirmPayment(widget.payment.paymentId);
+      if (!mounted || _done) return;
+      if (status == 'success') {
+        _done = true;
+        _pollTimer?.cancel();
         Navigator.of(context).pop();
         widget.onPaymentSuccess();
+        return;
+      }
+      if (!silent) {
+        final text = status == 'failed'
+            ? 'Оплата отменена или не прошла. Попробуйте ещё раз.'
+            : status == null
+                ? 'Нет связи с сервером. Проверьте интернет и нажмите ещё раз.'
+                : 'Оплата ещё не поступила. Если вы уже оплатили, подождите несколько секунд.';
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
       }
     } finally {
-      if (mounted) {
+      if (mounted && !silent) {
         setState(() => _isConfirming = false);
       }
     }
+  }
+
+  Future<void> _handleConfirm() => _check();
+
+  Future<void> _openKaspi() async {
+    final link = widget.payment.deeplinkUrl ?? widget.payment.paymentUrl;
+    if (link == null || link.isEmpty) return;
+    final uri = Uri.tryParse(link);
+    if (uri == null) return;
+    await launchUrl(uri, mode: LaunchMode.externalApplication);
   }
 
   @override
@@ -166,7 +207,16 @@ class _KaspiQrSheetState extends State<KaspiQrSheet> {
             'Заказ № ${widget.payment.bookingId}',
             style: AppText.work(size: 12, color: AppColors.mutedLight),
           ),
-          const SizedBox(height: 24),
+          const SizedBox(height: 16),
+          if ((widget.payment.deeplinkUrl ?? widget.payment.paymentUrl) != null)
+            TextButton(
+              onPressed: _openKaspi,
+              child: Text(
+                'Открыть Kaspi.kz на этом телефоне',
+                style: AppText.work(size: 14, color: const Color(0xFFF14635)),
+              ),
+            ),
+          const SizedBox(height: 8),
           PrimaryButton(
             title: _isConfirming ? 'Проверка оплаты...' : 'Я оплатил в Kaspi',
             isLoading: _isConfirming,

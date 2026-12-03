@@ -211,6 +211,16 @@ class _BookingScreenState extends State<BookingScreen> {
           );
           return;
         }
+
+        // Оплату создать не удалось — не показываем «успех», бронь ждёт оплаты
+        if (paymentData == null && mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Не удалось создать оплату Kaspi. Проверьте интернет и попробуйте ещё раз.'),
+            ),
+          );
+          return;
+        }
       }
 
       if (mounted) {

@@ -1,3 +1,5 @@
+import uuid as uuid_mod
+
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
@@ -153,7 +155,8 @@ def test_create_booking():
     assert booking["guestsCount"] == 2
     assert booking["serviceFee"] == 9800
     assert booking["totalPrice"] == (245000 * 2) + 9800
-    assert booking["status"] == "paid"
+    # Новая бронь ждёт оплаты; "paid" — только после подтверждённого платежа
+    assert booking["status"] == "pending"
 
 
 def test_auth_login():
@@ -198,7 +201,63 @@ def test_payment_config_status():
     assert "ready_for_bank_review" in data["compliance"]["status"]
 
 
-def test_initiate_and_confirm_kaspi_payment():
+class _FakeXPayment:
+    """Подмена сетевых вызовов xPayment: тесты не ходят в интернет."""
+
+    def __init__(self):
+        self.payments = {}
+        self.refunds = []
+
+    def request(self, provider, method, path, *, json_body=None, idempotency_key=None):
+        if method == "POST" and path in ("/v2/payments/link", "/v2/payments"):
+            pid = "xp-" + uuid_mod.uuid4().hex[:12]
+            self.payments[pid] = {
+                "payment_id": pid,
+                "status": "PENDING",
+                "amount": json_body["amount"],
+                "merchant_order_id": json_body.get("merchant_order_id"),
+                "environment": "sandbox",
+            }
+            res = dict(self.payments[pid])
+            if path == "/v2/payments/link":
+                res["qr_token"] = f"https://pay.kaspi.kz/pay/{pid}"
+            return res
+        if method == "POST" and path.endswith("/refund"):
+            pid = path.split("/")[3]
+            self.refunds.append((pid, json_body))
+            self.payments[pid]["status"] = "REFUNDED"
+            return {"refund_id": "rf-1", "status": "PENDING"}
+        if method == "GET" and path.startswith("/v2/payments/"):
+            pid = path.split("/")[3]
+            if pid not in self.payments:
+                from app.payments.providers.xpayment import XPaymentError
+                raise XPaymentError(404, "xPayment 404: NOT_FOUND")
+            return dict(self.payments[pid])
+        raise AssertionError(f"неожиданный вызов xPayment: {method} {path}")
+
+
+@pytest.fixture
+def fake_xpayment(monkeypatch):
+    from app.core.config import settings as s
+    from app.payments.providers.xpayment import XPaymentProvider
+
+    fake = _FakeXPayment()
+    monkeypatch.setattr(s, "xpayment_env", "sandbox")
+    monkeypatch.setattr(s, "xpayment_api_key", "xapi_test_unit")
+    monkeypatch.setattr(s, "xpayment_device_name", "test")
+    monkeypatch.setattr(
+        XPaymentProvider, "_request", lambda self, *a, **kw: fake.request(self, *a, **kw)
+    )
+    return fake
+
+
+def _admin_headers():
+    res = client.post("/api/v1/auth/login", json={"email": "admin@sapar.kz", "password": "Admin123!"})
+    assert res.status_code == 200
+    return {"Authorization": f"Bearer {res.json()['access_token']}"}
+
+
+def test_initiate_and_confirm_kaspi_payment(fake_xpayment):
     # 1. Создаем бронь
     booking_res = client.post("/api/v1/bookings", json={
         "tourId": "dubai-5n",
@@ -211,7 +270,7 @@ def test_initiate_and_confirm_kaspi_payment():
     assert booking_res.status_code == 201
     booking_id = booking_res.json()["id"]
 
-    # 2. Инициируем оплату через Kaspi Pay
+    # 2. Инициируем оплату Kaspi Pay (через xPayment, QR-ссылка)
     pay_res = client.post("/api/v1/payments/initiate", json={
         "bookingId": booking_id,
         "paymentMethod": "Kaspi Pay",
@@ -222,30 +281,83 @@ def test_initiate_and_confirm_kaspi_payment():
     pay_data = pay_res.json()
     payment_id = pay_data["paymentId"]
     assert pay_data["bookingId"] == booking_id
-    assert pay_data["provider"] == "kaspi"
-    assert "kaspi.kz" in pay_data["paymentUrl"]
-    assert "kaspi://" in pay_data["deeplinkUrl"]
+    assert pay_data["provider"] == "xpayment"
+    assert pay_data["paymentUrl"].startswith("https://pay.kaspi.kz/")
+    assert pay_data["deeplinkUrl"] == pay_data["paymentUrl"]
     assert pay_data["qrCodeData"] is not None
     assert pay_data["status"] == "pending"
+    ext_id = next(iter(fake_xpayment.payments))
+    assert fake_xpayment.payments[ext_id]["merchant_order_id"] == payment_id
 
     # 3. Проверяем статус платежа
     status_res = client.get(f"/api/v1/payments/{payment_id}")
     assert status_res.status_code == 200
     assert status_res.json()["status"] == "pending"
 
-    # 4. Подтверждаем оплату (клиент оплатил в приложении Kaspi)
+    # 4. Клиент нажал «Я оплатил», но денег ещё нет -> бронь НЕ оплачена
+    confirm_res = client.post(f"/api/v1/payments/{payment_id}/confirm")
+    assert confirm_res.status_code == 200
+    assert confirm_res.json()["status"] == "pending"
+    assert client.get(f"/api/v1/bookings/{booking_id}").json()["status"] != "paid"
+
+    # 5. Оплата прошла в Kaspi -> подтверждение проверяет статус в xPayment
+    fake_xpayment.payments[ext_id]["status"] = "COMPLETED"
     confirm_res = client.post(f"/api/v1/payments/{payment_id}/confirm")
     assert confirm_res.status_code == 200
     assert confirm_res.json()["status"] == "success"
 
-    # 5. Проверяем, что статус бронирования обновился на 'paid'
+    # 6. Проверяем, что статус бронирования обновился на 'paid'
     check_booking = client.get(f"/api/v1/bookings/{booking_id}")
     assert check_booking.status_code == 200
     assert check_booking.json()["status"] == "paid"
 
 
+def test_xpayment_confirm_amount_mismatch_not_paid(fake_xpayment):
+    b_res = client.post("/api/v1/bookings", json={
+        "tourId": "antalya-7n",
+        "customerName": "Тест Сумма",
+        "customerPhone": "+7 701 000 00 01",
+        "customerEmail": "sum@test.kz",
+        "guestsCount": 1,
+        "paymentMethod": "Kaspi Pay",
+    })
+    booking_id = b_res.json()["id"]
+    payment_id = client.post("/api/v1/payments/initiate", json={
+        "bookingId": booking_id, "paymentMethod": "Kaspi Pay",
+    }).json()["paymentId"]
+    ext_id = next(iter(fake_xpayment.payments))
+    fake_xpayment.payments[ext_id].update(status="COMPLETED", amount=1)
+    res = client.post(f"/api/v1/payments/{payment_id}/confirm")
+    assert res.json()["status"] == "pending"
+    assert client.get(f"/api/v1/bookings/{booking_id}").json()["status"] != "paid"
+
+
+def test_xpayment_config_problem_blocks_misconfigured_live(monkeypatch):
+    from app.core.config import settings as s
+    from app.payments.providers.xpayment import XPaymentProvider
+
+    p = XPaymentProvider()
+    # тестовый ключ при XPAYMENT_ENV=live
+    monkeypatch.setattr(s, "xpayment_env", "live")
+    monkeypatch.setattr(s, "xpayment_api_key", "xapi_test_unit")
+    assert p.config_problem() is not None
+    # боевой ключ, но касса "test"
+    monkeypatch.setattr(s, "xpayment_api_key", "xapi_live_unit")
+    monkeypatch.setattr(s, "xpayment_device_name", "test")
+    monkeypatch.setattr(s, "xpayment_webhook_secret", "secret")
+    assert "XPAYMENT_DEVICE_NAME" in p.config_problem()
+    # боевой ключ без секрета вебхука
+    monkeypatch.setattr(s, "xpayment_device_name", "sapar1")
+    monkeypatch.setattr(s, "xpayment_webhook_secret", None)
+    assert "XPAYMENT_WEBHOOK_SECRET" in p.config_problem()
+    # всё задано правильно
+    monkeypatch.setattr(s, "xpayment_webhook_secret", "secret")
+    assert p.config_problem() is None
+    assert p.is_test_mode is False
+
+
 def test_kaspi_webhook():
-    # Создаем бронь и платеж
+    # Старый прямой провайдер Kaspi (kaspi-direct) и его вебхук остаются рабочими
     b_res = client.post("/api/v1/bookings", json={
         "tourId": "antalya-7n",
         "customerName": "Гульнар",
@@ -258,8 +370,9 @@ def test_kaspi_webhook():
 
     pay_res = client.post("/api/v1/payments/initiate", json={
         "bookingId": booking_id,
-        "paymentMethod": "Kaspi Pay",
+        "paymentMethod": "kaspi-direct",
     })
+    assert pay_res.status_code == 201
     payment_id = pay_res.json()["paymentId"]
 
     # Отправляем вебхук от Kaspi
@@ -317,7 +430,7 @@ def test_halyk_epay_and_webhook_flow():
     assert check_booking.json()["status"] == "paid"
 
 
-def test_payment_refund_flow():
+def test_payment_refund_flow(fake_xpayment):
     # 1. Создаем бронь и оплачиваем
     b_res = client.post("/api/v1/bookings", json={
         "tourId": "antalya-7n",
@@ -334,21 +447,33 @@ def test_payment_refund_flow():
         "bookingId": booking_id,
         "paymentMethod": "Kaspi Pay",
     })
+    assert pay_res.status_code == 201
     payment_id = pay_res.json()["paymentId"]
+    ext_id = next(iter(fake_xpayment.payments))
 
-    # Подтверждаем оплату
-    client.post(f"/api/v1/payments/{payment_id}/confirm")
+    # Оплата прошла в Kaspi, подтверждаем
+    fake_xpayment.payments[ext_id]["status"] = "COMPLETED"
+    assert client.post(f"/api/v1/payments/{payment_id}/confirm").json()["status"] == "success"
 
-    # 2. Оформляем возврат (Refund)
-    refund_res = client.post(f"/api/v1/payments/{payment_id}/refund", json={
-        "reason": "Аннуляция тура за 15 дней до вылета (полный возврат)",
-    })
+    reason = "Аннуляция тура за 15 дней до вылета (полный возврат)"
+    # 2. Возврат без прав администратора запрещён
+    anon = client.post(f"/api/v1/payments/{payment_id}/refund", json={"reason": reason})
+    assert anon.status_code == 401
+    assert fake_xpayment.refunds == []
+
+    # 3. Оформляем возврат (Refund) от администратора -> уходит в xPayment
+    refund_res = client.post(
+        f"/api/v1/payments/{payment_id}/refund",
+        json={"reason": reason},
+        headers=_admin_headers(),
+    )
     assert refund_res.status_code == 200
     refund_data = refund_res.json()
     assert refund_data["status"] == "refunded"
     assert refund_data["paymentId"] == payment_id
+    assert fake_xpayment.refunds == [(ext_id, {"reason": reason})]
 
-    # 3. Проверяем статус бронирования — перешло в 'cancelled'
+    # 4. Проверяем статус бронирования — перешло в 'cancelled'
     b_check = client.get(f"/api/v1/bookings/{booking_id}")
     assert b_check.json()["status"] == "cancelled"
 
