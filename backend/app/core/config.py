@@ -34,6 +34,14 @@ class Settings(BaseSettings):
     kaspi_test_mode: bool = True
     kaspi_webhook_secret: Optional[str] = None
 
+    # --- xPayment (приём Kaspi Pay через xpayment.kz, API v2) ---
+    # Тестовый ключ xapi_test_… работает в песочнице (без денег и Kaspi).
+    # Боевой xapi_… — на бою. device_name: "test" в песочнице, имя боевой кассы на бою.
+    xpayment_api_key: Optional[str] = None
+    xpayment_base_url: str = "https://api.xpayment.kz"
+    xpayment_device_name: str = "test"
+    xpayment_webhook_secret: Optional[str] = None
+
     # Другие провайдеры (Halyk Bank E-Pay / Карта)
     halyk_client_id: Optional[str] = None
     halyk_client_secret: Optional[str] = None

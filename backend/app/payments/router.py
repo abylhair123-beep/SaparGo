@@ -1,7 +1,9 @@
 from datetime import datetime, timezone
+import json
 import uuid
 from typing import List, Optional
-from fastapi import APIRouter, Depends, Header, HTTPException, status
+from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response, status
+from fastapi.concurrency import run_in_threadpool
 from sqlalchemy.orm import Session
 
 from app.auth.models import User
@@ -9,10 +11,11 @@ from app.bookings.models import Booking
 from app.core.config import settings
 from app.database import get_db
 from app.dependencies import get_current_user_optional
-from app.payments.models import Payment
+from app.payments.models import Payment, XPaymentWebhookDelivery
 from app.payments.providers import get_payment_provider
 from app.payments.providers.halyk import HalykPaymentProvider
 from app.payments.providers.kaspi import KaspiPaymentProvider
+from app.payments.providers.xpayment import XPaymentError, XPaymentProvider
 from app.payments.schemas import (
     HalykWebhookPayload,
     HalykWebhookResponse,
@@ -26,6 +29,16 @@ from app.payments.schemas import (
 )
 
 router = APIRouter(prefix="/payments", tags=["Платежи (Kaspi Pay / Halyk Bank)"])
+
+# Статус платежа xPayment -> (Payment.status, Booking.status | None)
+_XPAYMENT_ORDER_STATUS = {
+    "COMPLETED": ("success", "paid"),
+    "REFUNDED": ("refunded", "cancelled"),
+    "PARTIALLY_REFUNDED": ("refunded", None),
+    "EXPIRED": ("failed", None),
+    "CANCELLED": ("failed", None),
+    "FAILED": ("failed", None),
+}
 
 
 def _payment_to_status_response(p: Payment) -> PaymentStatusResponse:
@@ -50,7 +63,17 @@ def get_payment_config_status():
     """
     kaspi_provider = KaspiPaymentProvider()
     halyk_provider = HalykPaymentProvider()
+    xpayment_provider = XPaymentProvider()
     return {
+        "xpayment": {
+            "name": "Kaspi Pay через xPayment (QR-ссылка и счёт на телефон)",
+            "isConfigured": xpayment_provider.is_configured,
+            "isTestMode": xpayment_provider.is_test_mode,
+            "deviceName": settings.xpayment_device_name,
+            "apiUrl": settings.xpayment_base_url,
+            "supportedMethods": ["Kaspi QR", "Счёт на телефон Kaspi"],
+            "activationHint": "Боевой ключ xapi_… и XPAYMENT_DEVICE_NAME=<имя боевой кассы> в backend/.env",
+        },
         "kaspi": {
             "name": "Kaspi Pay (Kaspi QR / Удаленная оплата)",
             "isConfigured": kaspi_provider.is_configured,
@@ -143,7 +166,10 @@ def initiate_payment(
     db.refresh(payment)
 
     deeplink_url = None
-    if payment.provider == "kaspi":
+    if payment.provider == "xpayment":
+        # qr_token из xPayment — ссылка, которая открывает оплату в Kaspi
+        deeplink_url = payment.payment_url
+    elif payment.provider == "kaspi":
         deeplink_url = f"kaspi://pay?orderId={payment.id}&amount={payment.amount}"
     elif payment.provider == "halyk":
         deeplink_url = f"homebank://pay?invoice={payment.id}&amount={payment.amount}"
@@ -287,6 +313,95 @@ def halyk_webhook(
         invoiceId=payment.id,
         status=payment.status,
     )
+
+
+@router.post("/xpayment/webhook")
+async def xpayment_webhook(request: Request, db: Session = Depends(get_db)):
+    """
+    Вебхук от xPayment (Kaspi Pay). Вызывается на каждое событие платежа.
+    Порядок строго по документации xPayment:
+      1) берём СЫРОЕ тело запроса;
+      2) проверяем подпись X-xPayment-Signature (HMAC-SHA256) — нет/неверно -> 401;
+      3) защита от повторов по delivery_id (обрабатываем доставку один раз);
+      4) читаем платёж через GET /v2/payments/{id} — статуса и суммы в теле события НЕТ;
+      5) обновляем платёж и бронирование по статусу платежа.
+    404 при чтении -> отвечаем 2xx (ничего не меняем); любая другая ошибка -> 500,
+    тогда xPayment повторит доставку (всего 3 попытки).
+    """
+    raw = await request.body()
+    signature = request.headers.get("X-xPayment-Signature")
+
+    # 1-2. Подпись по сырому телу. Нет секрета или подпись не совпала -> 401.
+    if not XPaymentProvider.verify_signature(raw, signature):
+        return Response(status_code=401)
+
+    # 3. Разбор тела
+    try:
+        event = json.loads(raw)
+    except Exception:
+        return Response(status_code=400)
+    delivery_id = event.get("delivery_id")
+    payment_ext_id = event.get("payment_id")
+    if not delivery_id or not payment_ext_id:
+        return Response(status_code=400)
+
+    # Повтор доставки -> сразу 2xx, без повторной обработки и без второго GET
+    already = (
+        db.query(XPaymentWebhookDelivery)
+        .filter(XPaymentWebhookDelivery.delivery_id == delivery_id)
+        .first()
+    )
+    if already:
+        return Response(status_code=200)
+
+    # 4. Читаем платёж (источник истины о статусе)
+    provider = XPaymentProvider()
+    try:
+        data = await run_in_threadpool(provider.fetch_payment, payment_ext_id)
+    except XPaymentError as e:
+        if e.status_code == 404:
+            data = None  # платёж не найден (напр. тестовое событие) — просто 2xx
+        else:
+            return Response(status_code=500)  # сеть/5xx/неверный ключ -> повтор доставки
+
+    # 5. Обновляем платёж и бронирование
+    if data is not None:
+        payment = (
+            db.query(Payment)
+            .filter(Payment.external_transaction_id == payment_ext_id)
+            .first()
+        )
+        # запасной поиск по merchant_order_id (это наш внутренний payment.id)
+        if payment is None and event.get("merchant_order_id"):
+            payment = (
+                db.query(Payment)
+                .filter(Payment.id == event["merchant_order_id"])
+                .first()
+            )
+
+        raw_status = str(data.get("status", "")).upper()
+        mapping = _XPAYMENT_ORDER_STATUS.get(raw_status)
+        if payment and mapping:
+            pay_status, booking_status = mapping
+            payment.status = pay_status
+            payment.updated_at = datetime.now(timezone.utc)
+            if booking_status:
+                booking = (
+                    db.query(Booking).filter(Booking.id == payment.booking_id).first()
+                )
+                if booking:
+                    booking.status = booking_status
+
+    # Отмечаем доставку обработанной ТОЛЬКО после успешного чтения (200/404)
+    db.add(
+        XPaymentWebhookDelivery(
+            delivery_id=delivery_id,
+            payment_id=payment_ext_id,
+            event=event.get("event"),
+        )
+    )
+    db.commit()
+    return Response(status_code=200)
 
 
 @router.post("/{payment_id}/refund", response_model=PaymentRefundResponse)

@@ -36,3 +36,16 @@ class Payment(Base):
     # Relationships
     booking = relationship("Booking", back_populates="payments")
     user = relationship("User", back_populates="payments")
+
+
+class XPaymentWebhookDelivery(Base):
+    """
+    Обработанные доставки вебхуков xPayment — защита от повторной обработки.
+    У повторов одной доставки одинаковый delivery_id, поэтому обрабатываем его один раз.
+    """
+    __tablename__ = "xpayment_webhook_deliveries"
+
+    delivery_id = Column(String(64), primary_key=True)
+    payment_id = Column(String(100), nullable=True, index=True)
+    event = Column(String(50), nullable=True)
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), nullable=False)

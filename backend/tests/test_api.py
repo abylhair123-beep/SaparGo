@@ -1369,6 +1369,145 @@ def test_legal_compliance_and_tour_code_flow():
     assert len(voucher_res.content) > 1000
 
 
+# ==================== xPayment (Kaspi Pay) webhook ====================
+import hashlib as _hashlib
+import hmac as _hmac
+import json as _json
+import uuid as _uuid
+
+from app.core.config import settings as _settings
+from app.payments.models import Payment as _Payment
+from app.payments.models import XPaymentWebhookDelivery as _XPDelivery
+from app.payments.providers.xpayment import XPaymentProvider as _XPProvider
+
+_XP_WEBHOOK_URL = "/api/v1/payments/xpayment/webhook"
+_XP_TEST_SECRET = "unit_test_webhook_secret"
+
+
+def _xp_sign(raw: bytes, secret: str = _XP_TEST_SECRET) -> str:
+    return _hmac.new(secret.encode(), raw, _hashlib.sha256).hexdigest()
+
+
+def _xp_event(payment_id, delivery_id, event="payment.completed", merchant_order_id=None):
+    body = {
+        "event": event,
+        "event_version": "1",
+        "delivery_id": delivery_id,
+        "attempt_number": 1,
+        "source": "xpayment",
+        "payment_id": payment_id,
+        "created_at": "2026-12-03T10:00:00Z",
+        "environment": "sandbox",
+    }
+    if merchant_order_id:
+        body["merchant_order_id"] = merchant_order_id
+    return _json.dumps(body).encode("utf-8")
+
+
+def test_xpayment_webhook_bad_signature_401(monkeypatch):
+    monkeypatch.setattr(_settings, "xpayment_webhook_secret", _XP_TEST_SECRET)
+    raw = _xp_event("pay-bad", str(_uuid.uuid4()))
+    res = client.post(
+        _XP_WEBHOOK_URL,
+        content=raw,
+        headers={"X-xPayment-Signature": "0" * 64, "Content-Type": "application/json"},
+    )
+    assert res.status_code == 401
+
+
+def test_xpayment_webhook_missing_secret_401(monkeypatch):
+    # Без секрета обработчик обязан отклонять любое событие
+    monkeypatch.setattr(_settings, "xpayment_webhook_secret", None)
+    raw = _xp_event("pay-x", str(_uuid.uuid4()))
+    res = client.post(
+        _XP_WEBHOOK_URL,
+        content=raw,
+        headers={"X-xPayment-Signature": _xp_sign(raw), "Content-Type": "application/json"},
+    )
+    assert res.status_code == 401
+
+
+def test_xpayment_webhook_valid_unknown_payment_200(monkeypatch):
+    monkeypatch.setattr(_settings, "xpayment_webhook_secret", _XP_TEST_SECRET)
+    monkeypatch.setattr(
+        _XPProvider, "fetch_payment", lambda self, pid: {"status": "COMPLETED", "amount": 100}
+    )
+    raw = _xp_event("pay-unknown-" + _uuid.uuid4().hex, str(_uuid.uuid4()))
+    res = client.post(
+        _XP_WEBHOOK_URL,
+        content=raw,
+        headers={"X-xPayment-Signature": _xp_sign(raw), "Content-Type": "application/json"},
+    )
+    assert res.status_code == 200
+
+
+def test_xpayment_webhook_updates_order(monkeypatch):
+    monkeypatch.setattr(_settings, "xpayment_webhook_secret", _XP_TEST_SECRET)
+    monkeypatch.setattr(
+        _XPProvider, "fetch_payment", lambda self, pid: {"status": "COMPLETED", "amount": 24500}
+    )
+    ext_id = "xp-" + _uuid.uuid4().hex
+    db = TestingSessionLocal()
+    try:
+        db.add(
+            _Payment(
+                id="PAY-" + _uuid.uuid4().hex[:8].upper(),
+                booking_id="booking-does-not-exist",
+                amount=24500,
+                currency="KZT",
+                provider="xpayment",
+                payment_method="Kaspi Pay",
+                status="pending",
+                external_transaction_id=ext_id,
+            )
+        )
+        db.commit()
+    finally:
+        db.close()
+    raw = _xp_event(ext_id, str(_uuid.uuid4()))
+    res = client.post(
+        _XP_WEBHOOK_URL,
+        content=raw,
+        headers={"X-xPayment-Signature": _xp_sign(raw), "Content-Type": "application/json"},
+    )
+    assert res.status_code == 200
+    db = TestingSessionLocal()
+    try:
+        pay = db.query(_Payment).filter(_Payment.external_transaction_id == ext_id).first()
+        assert pay is not None and pay.status == "success"
+    finally:
+        db.close()
+
+
+def test_xpayment_webhook_duplicate_delivery_processed_once(monkeypatch):
+    monkeypatch.setattr(_settings, "xpayment_webhook_secret", _XP_TEST_SECRET)
+    calls = {"n": 0}
+
+    def _fake_fetch(self, pid):
+        calls["n"] += 1
+        return {"status": "COMPLETED", "amount": 100}
+
+    monkeypatch.setattr(_XPProvider, "fetch_payment", _fake_fetch)
+    delivery_id = str(_uuid.uuid4())
+    raw = _xp_event("pay-dup-" + _uuid.uuid4().hex, delivery_id)
+    headers = {"X-xPayment-Signature": _xp_sign(raw), "Content-Type": "application/json"}
+    r1 = client.post(_XP_WEBHOOK_URL, content=raw, headers=headers)
+    r2 = client.post(_XP_WEBHOOK_URL, content=raw, headers=headers)
+    assert r1.status_code == 200 and r2.status_code == 200
+    # Повтор доставки не перечитывает платёж
+    assert calls["n"] == 1
+    db = TestingSessionLocal()
+    try:
+        cnt = (
+            db.query(_XPDelivery)
+            .filter(_XPDelivery.delivery_id == delivery_id)
+            .count()
+        )
+        assert cnt == 1
+    finally:
+        db.close()
+
+
 
 
 
