@@ -498,6 +498,14 @@ def test_test_tour_has_no_service_fee():
     assert res.status_code == 201
     assert res.json()["totalPrice"] == 100
 
+    # Убираем тестовый тур, чтобы он не попадал в каталог других тестов
+    from app.bookings.models import Booking
+    db = TestingSessionLocal()
+    db.query(Booking).filter(Booking.tour_id == "test-payment-100").delete()
+    db.query(Tour).filter(Tour.id == "test-payment-100").delete()
+    db.commit()
+    db.close()
+
 
 def test_old_mock_webhooks_removed():
     # Вебхуки заглушек Kaspi-direct и Halyk убраны: через них можно было
