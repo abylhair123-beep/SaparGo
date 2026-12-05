@@ -476,6 +476,29 @@ def test_tour_seats_taken_only_after_payment(fake_xpayment):
     db.close()
 
 
+def test_test_tour_has_no_service_fee():
+    from app.tours.models import Tour
+    db = TestingSessionLocal()
+    src = db.query(Tour).filter(Tour.id == "antalya-7n").first()
+    t = Tour(id="test-payment-100", agency_id=src.agency_id)
+    for col in Tour.__table__.columns:
+        if col.name not in ("id",):
+            setattr(t, col.name, getattr(src, col.name))
+    t.id = "test-payment-100"
+    t.price_from = 100
+    t.seats_left = None
+    db.add(t)
+    db.commit()
+    db.close()
+    res = client.post("/api/v1/bookings", json={
+        "tourId": "test-payment-100", "customerName": "Тест",
+        "customerPhone": "+7 701 000 00 01", "customerEmail": "t@test.kz",
+        "guestsCount": 1, "paymentMethod": "Kaspi Pay",
+    })
+    assert res.status_code == 201
+    assert res.json()["totalPrice"] == 100
+
+
 def test_old_mock_webhooks_removed():
     # Вебхуки заглушек Kaspi-direct и Halyk убраны: через них можно было
     # пометить бронь оплаченной без денег.
