@@ -1128,7 +1128,7 @@ def test_crm_call_center_and_voip_system():
     assert "call_id" in webhook_data
 
 
-def test_tickets_search_and_booking_flow():
+def test_tickets_search_and_booking_flow(fake_xpayment):
     """Тест модуля билетов: поиск авиа и ЖД рейсов, фильтры, бронирование и получение билетов."""
     # 1. Популярные города
     cities_res = client.get("/api/v1/tickets/cities")
@@ -1182,8 +1182,27 @@ def test_tickets_search_and_booking_flow():
     assert booking["total_price"] == target_flight["price"] * 2
     assert "ticket_number" in booking
     assert "seat_numbers" in booking
+    # Билет ждёт оплаты, места ещё не списаны
+    assert booking["status"] == "pending"
+    assert client.get(f"/api/v1/tickets/{target_flight['id']}").json()["available_seats"] == initial_seats
 
-    # Проверка списания мест
+    # Оплата Kaspi через xPayment
+    pay_res = client.post("/api/v1/payments/initiate", json={
+        "ticketBookingId": booking["id"], "paymentMethod": "Kaspi Pay",
+    })
+    assert pay_res.status_code == 201
+    pay = pay_res.json()
+    assert pay["ticketBookingId"] == booking["id"]
+    assert pay["bookingId"] is None
+    assert pay["amount"] == booking["total_price"]
+    assert pay["paymentUrl"]
+    # Пока xPayment не подтвердил — не оплачено
+    assert client.post(f"/api/v1/payments/{pay['paymentId']}/confirm").json()["status"] != "success"
+    ext_id = next(iter(fake_xpayment.payments))
+    fake_xpayment.payments[ext_id]["status"] = "COMPLETED"
+    assert client.post(f"/api/v1/payments/{pay['paymentId']}/confirm").json()["status"] == "success"
+
+    # Проверка списания мест после оплаты
     updated_flight_res = client.get(f"/api/v1/tickets/{target_flight['id']}")
     assert updated_flight_res.status_code == 200
     assert updated_flight_res.json()["available_seats"] == initial_seats - 2
@@ -1192,7 +1211,11 @@ def test_tickets_search_and_booking_flow():
     my_tickets = client.get("/api/v1/tickets/bookings/me?email=kasymkhan@sapar.kz")
     assert my_tickets.status_code == 200
     user_bookings = my_tickets.json()
-    assert any(b["id"] == booking["id"] for b in user_bookings)
+    assert any(b["id"] == booking["id"] and b["status"] == "paid" for b in user_bookings)
+
+    # Повторно оплатить уже оплаченный билет нельзя
+    again = client.post("/api/v1/payments/initiate", json={"ticketBookingId": booking["id"]})
+    assert again.status_code == 400
 
 
 # ==================== ЭПИК 12: КИБЕРБЕЗОПАСНОСТЬ (2FA, XSS, AUDIT) ====================

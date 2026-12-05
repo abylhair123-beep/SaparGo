@@ -4,7 +4,9 @@ from pydantic import BaseModel, Field
 
 
 class PaymentInitiateRequest(BaseModel):
-    booking_id: str = Field(alias="bookingId")
+    # Нужно одно из двух: бронь тура или бронь билета
+    booking_id: Optional[str] = Field(default=None, alias="bookingId")
+    ticket_booking_id: Optional[str] = Field(default=None, alias="ticketBookingId")
     payment_method: str = Field(default="Kaspi Pay", alias="paymentMethod")
     customer_phone: Optional[str] = Field(default=None, alias="customerPhone")
     customer_email: Optional[str] = Field(default=None, alias="customerEmail")
@@ -18,7 +20,8 @@ class PaymentInitiateRequest(BaseModel):
 
 class PaymentInitiateResponse(BaseModel):
     payment_id: str = Field(alias="paymentId")
-    booking_id: str = Field(alias="bookingId")
+    booking_id: Optional[str] = Field(default=None, alias="bookingId")
+    ticket_booking_id: Optional[str] = Field(default=None, alias="ticketBookingId")
     amount: int
     currency: str = "KZT"
     provider: str
@@ -37,7 +40,8 @@ class PaymentInitiateResponse(BaseModel):
 
 class PaymentStatusResponse(BaseModel):
     payment_id: str = Field(alias="paymentId")
-    booking_id: str = Field(alias="bookingId")
+    booking_id: Optional[str] = Field(default=None, alias="bookingId")
+    ticket_booking_id: Optional[str] = Field(default=None, alias="ticketBookingId")
     amount: int
     currency: str = "KZT"
     provider: str
@@ -59,7 +63,8 @@ class PaymentRefundRequest(BaseModel):
 
 class PaymentRefundResponse(BaseModel):
     payment_id: str = Field(alias="paymentId")
-    booking_id: str = Field(alias="bookingId")
+    booking_id: Optional[str] = Field(default=None, alias="bookingId")
+    ticket_booking_id: Optional[str] = Field(default=None, alias="ticketBookingId")
     status: str
     refunded_amount: int = Field(alias="refundedAmount")
     reason: str

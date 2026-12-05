@@ -10,7 +10,9 @@ class Payment(Base):
     __tablename__ = "payments"
 
     id = Column(String(50), primary_key=True, default=lambda: f"PAY-{uuid.uuid4().hex[:8].upper()}")
-    booking_id = Column(String(50), ForeignKey("bookings.id", ondelete="CASCADE"), nullable=False, index=True)
+    # Платёж относится либо к брони тура (booking_id), либо к билету (ticket_booking_id)
+    booking_id = Column(String(50), ForeignKey("bookings.id", ondelete="CASCADE"), nullable=True, index=True)
+    ticket_booking_id = Column(String(50), ForeignKey("ticket_bookings.id", ondelete="CASCADE"), nullable=True, index=True)
     user_id = Column(String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
 
     amount = Column(Integer, nullable=False)

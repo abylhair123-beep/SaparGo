@@ -173,6 +173,8 @@ class TicketBooking {
         return 'Подтверждён';
       case 'cancelled':
         return 'Отменён';
+      case 'pending':
+        return 'Ожидает оплаты';
       default:
         return 'Оформлен';
     }

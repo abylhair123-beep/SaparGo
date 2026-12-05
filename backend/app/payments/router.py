@@ -14,6 +14,7 @@ from app.database import get_db
 from app.dependencies import get_current_admin, get_current_user_optional
 from app.payments.models import Payment, XPaymentWebhookDelivery
 from app.payments.providers import get_payment_provider
+from app.tickets.models import TicketBooking
 from app.payments.providers.xpayment import XPaymentError, XPaymentProvider
 from app.payments.schemas import (
     PaymentInitiateRequest,
@@ -69,15 +70,31 @@ def _apply_xpayment_status(db: Session, payment: Payment, data: dict) -> None:
     payment.status = pay_status
     payment.updated_at = datetime.now(timezone.utc)
     if booking_status:
+        _set_order_status(db, payment, booking_status)
+
+
+def _set_order_status(db: Session, payment: Payment, booking_status: str) -> None:
+    """Переносит статус оплаты на заказ: бронь тура или билет."""
+    if payment.booking_id:
         booking = db.query(Booking).filter(Booking.id == payment.booking_id).first()
         if booking:
             booking.status = booking_status
+    if payment.ticket_booking_id:
+        ticket = db.query(TicketBooking).filter(TicketBooking.id == payment.ticket_booking_id).first()
+        if ticket and ticket.status != booking_status:
+            # Места списываем только когда билет реально оплачен, и возвращаем при отмене
+            if booking_status == "paid" and ticket.status != "paid" and ticket.flight:
+                ticket.flight.available_seats = max(0, ticket.flight.available_seats - ticket.passengers_count)
+            elif booking_status == "cancelled" and ticket.status == "paid" and ticket.flight:
+                ticket.flight.available_seats += ticket.passengers_count
+            ticket.status = booking_status
 
 
 def _payment_to_status_response(p: Payment) -> PaymentStatusResponse:
     return PaymentStatusResponse(
         paymentId=p.id,
         bookingId=p.booking_id,
+        ticketBookingId=p.ticket_booking_id,
         amount=p.amount,
         currency=p.currency,
         provider=p.provider,
@@ -127,26 +144,41 @@ def initiate_payment(
     Инициализация платежа Kaspi Pay через xPayment (QR-ссылка или счёт на телефон).
     Генерирует счет на оплату, Kaspi QR и ссылку на оплату.
     """
-    booking = db.query(Booking).filter(Booking.id == req.booking_id).first()
-    if not booking:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Бронирование не найдено",
-        )
+    booking = None
+    ticket = None
+    if req.booking_id:
+        booking = db.query(Booking).filter(Booking.id == req.booking_id).first()
+        if not booking:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Бронирование не найдено")
+        order = booking
+        amount = booking.total_price
+        description = f"Оплата тура по брони #{booking.id}"
+    elif req.ticket_booking_id:
+        ticket = db.query(TicketBooking).filter(TicketBooking.id == req.ticket_booking_id).first()
+        if not ticket:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Билет не найден")
+        order = ticket
+        amount = ticket.total_price
+        description = f"Оплата билета #{ticket.id}"
+    else:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Укажите bookingId или ticketBookingId")
+
+    if order.status in ("paid", "confirmed", "completed"):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Заказ уже оплачен")
 
     provider = get_payment_provider(req.payment_method)
     payment_id = f"PAY-{uuid.uuid4().hex[:8].upper()}"
 
-    phone = req.customer_phone or booking.customer_phone
-    email = req.customer_email or booking.customer_email
-    name = req.customer_name or booking.customer_name
+    phone = req.customer_phone or order.customer_phone
+    email = req.customer_email or order.customer_email
+    name = req.customer_name or order.customer_name
 
     try:
         init_res = provider.initiate_payment(
             payment_id=payment_id,
-            booking_id=booking.id,
-            amount=booking.total_price,
-            description=f"Оплата тура по брони #{booking.id}",
+            booking_id=order.id,
+            amount=amount,
+            description=description,
             customer_phone=phone,
             customer_email=email,
             customer_name=name,
@@ -160,9 +192,10 @@ def initiate_payment(
 
     payment = Payment(
         id=payment_id,
-        booking_id=booking.id,
-        user_id=current_user.id if current_user else booking.user_id,
-        amount=booking.total_price,
+        booking_id=booking.id if booking else None,
+        ticket_booking_id=ticket.id if ticket else None,
+        user_id=current_user.id if current_user else order.user_id,
+        amount=amount,
         currency="KZT",
         provider=provider.provider_name,
         payment_method=req.payment_method,
@@ -180,18 +213,13 @@ def initiate_payment(
     db.commit()
     db.refresh(payment)
 
-    deeplink_url = None
-    if payment.provider == "xpayment":
-        # qr_token из xPayment — ссылка, которая открывает оплату в Kaspi
-        deeplink_url = payment.payment_url
-    elif payment.provider == "kaspi":
-        deeplink_url = f"kaspi://pay?orderId={payment.id}&amount={payment.amount}"
-    elif payment.provider == "halyk":
-        deeplink_url = f"homebank://pay?invoice={payment.id}&amount={payment.amount}"
+    # qr_token из xPayment — ссылка, которая открывает оплату в Kaspi
+    deeplink_url = payment.payment_url
 
     return PaymentInitiateResponse(
         paymentId=payment.id,
         bookingId=payment.booking_id,
+        ticketBookingId=payment.ticket_booking_id,
         amount=payment.amount,
         currency=payment.currency,
         provider=payment.provider,
@@ -401,10 +429,9 @@ def refund_payment(
     payment.status = "refunded" if fully_refunded else "partially_refunded"
     payment.updated_at = datetime.now(timezone.utc)
 
-    # Бронь отменяется только при полном возврате
-    booking = db.query(Booking).filter(Booking.id == payment.booking_id).first()
-    if booking and fully_refunded:
-        booking.status = "cancelled"
+    # Бронь/билет отменяются только при полном возврате
+    if fully_refunded:
+        _set_order_status(db, payment, "cancelled")
 
     db.commit()
     db.refresh(payment)
@@ -412,6 +439,7 @@ def refund_payment(
     return PaymentRefundResponse(
         paymentId=payment.id,
         bookingId=payment.booking_id,
+        ticketBookingId=payment.ticket_booking_id,
         status=payment.status,
         refundedAmount=refund_amount,
         reason=req.reason,

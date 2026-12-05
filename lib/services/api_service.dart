@@ -1019,8 +1019,9 @@ class ApiService {
 
   /// Инициализация платежа Kaspi Pay через xPayment
   static Future<PaymentResponseData?> initiatePayment({
-    required String bookingId,
-    required String paymentMethod,
+    String? bookingId,
+    String? ticketBookingId,
+    String paymentMethod = 'Kaspi Pay',
     String? customerPhone,
     String? customerEmail,
     String? customerName,
@@ -1032,7 +1033,8 @@ class ApiService {
             uri,
             headers: _headers(withAuth: false),
             body: jsonEncode({
-              'bookingId': bookingId,
+              if (bookingId != null) 'bookingId': bookingId,
+              if (ticketBookingId != null) 'ticketBookingId': ticketBookingId,
               'paymentMethod': paymentMethod,
               'customerPhone': customerPhone,
               'customerEmail': customerEmail,
