@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sqlalchemy.orm import Session
 
 from app.auth.models import User
+from app.core.config import settings
 from app.bookings.models import Booking
 from app.database import get_db
 from app.dependencies import get_current_user
@@ -51,7 +52,7 @@ def _generate_unique_code(db: Session, base_name: str) -> str:
 
 def _to_partner_response(partner: ReferralPartner) -> ReferralPartnerResponse:
     # Базовый URL для реферальной ссылки
-    referral_url = f"https://sapar.kz/?ref={partner.code}"
+    referral_url = f"{settings.site_url.rstrip('/')}/?ref={partner.code}"
     return ReferralPartnerResponse(
         id=partner.id,
         userId=partner.user_id,
