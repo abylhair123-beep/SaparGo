@@ -1621,6 +1621,15 @@ def test_xpayment_webhook_compact_json_signature_200(monkeypatch):
     assert res.status_code == 200
 
 
+def test_raw_body_bypass_only_for_payment_webhooks():
+    # Сырое тело сохраняется только для подписанных платёжных вебхуков;
+    # остальные */webhook (например, CRM-телефония) по-прежнему санитизируются.
+    from app.core.security_middleware import RAW_BODY_WEBHOOK_PATHS
+
+    assert _XP_WEBHOOK_URL in RAW_BODY_WEBHOOK_PATHS
+    assert "/api/v1/crm/calls/webhook" not in RAW_BODY_WEBHOOK_PATHS
+
+
 def test_xpayment_webhook_updates_order(monkeypatch):
     monkeypatch.setattr(_settings, "xpayment_webhook_secret", _XP_TEST_SECRET)
     monkeypatch.setattr(
