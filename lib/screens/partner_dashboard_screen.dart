@@ -49,7 +49,7 @@ class _PartnerDashboardScreenState extends State<PartnerDashboardScreen> with Si
     } else {
       setState(() {
         _errorMessage = !ApiService.isLoggedIn || ApiService.lastReferralStatsStatus == 401
-            ? 'Войдите в аккаунт, чтобы открыть кабинет блогера'
+            ? 'Сессия истекла. Войдите в аккаунт заново, чтобы открыть кабинет блогера'
             : 'Не удалось загрузить данные партнёрского кабинета';
         _isLoading = false;
       });
@@ -477,12 +477,17 @@ class _PartnerDashboardScreenState extends State<PartnerDashboardScreen> with Si
                     children: [
                       const Icon(Icons.error_outline_rounded, size: 48, color: AppColors.coral),
                       const SizedBox(height: 12),
-                      Text(_errorMessage!, style: AppText.work(size: 14, color: AppColors.muted)),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 24),
+                        child: Text(_errorMessage!,
+                            textAlign: TextAlign.center, style: AppText.work(size: 14, color: AppColors.muted)),
+                      ),
                       const SizedBox(height: 16),
                       ElevatedButton(
-                        onPressed: _loadStats,
+                        // Без входа повтор бесполезен: возвращаемся в профиль к форме входа.
+                        onPressed: ApiService.isLoggedIn ? _loadStats : () => Navigator.of(context).pop(),
                         style: ElevatedButton.styleFrom(backgroundColor: AppColors.teal, foregroundColor: Colors.white),
-                        child: const Text('Повторить'),
+                        child: Text(ApiService.isLoggedIn ? 'Повторить' : 'Войти'),
                       ),
                     ],
                   ),

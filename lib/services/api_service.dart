@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
@@ -234,6 +235,8 @@ class ApiService {
       favoritesNotifier.value = Set.from(_localFavoriteIds);
 
       await detectWorkingBaseUrl();
+      // Проверяем сохранённый токен в фоне: если сервер его не принимает — выходим.
+      if (_token != null) unawaited(refreshCurrentUser());
       if (kIsWeb) await captureReferralFromUrl();
     } catch (e) {
       debugPrint('[ApiService] Init error: $e');
@@ -379,11 +382,20 @@ class ApiService {
   }
 
   /// Получение профиля текущего пользователя
+  /// Сервер отклонил сохранённый токен (истёк или старая сессия): выходим,
+  /// чтобы приложение не показывало «вошли», когда все личные разделы отвечают 401.
+  static Future<bool> _handleUnauthorized(http.Response response) async {
+    if (response.statusCode != 401 || _token == null) return false;
+    await logout();
+    return true;
+  }
+
   static Future<AppUser?> refreshCurrentUser() async {
     if (_token == null) return null;
     try {
       final uri = Uri.parse('$baseUrl/auth/me');
       final response = await http.get(uri, headers: _headers()).timeout(const Duration(seconds: 4));
+      if (await _handleUnauthorized(response)) return null;
       if (response.statusCode == 200) {
         final data = jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
         _currentUser = AppUser.fromJson(data);
@@ -1532,6 +1544,7 @@ class ApiService {
       final uri = Uri.parse('$baseUrl/referrals/stats');
       final response = await http.get(uri, headers: _headers()).timeout(const Duration(seconds: 10));
       lastReferralStatsStatus = response.statusCode;
+      await _handleUnauthorized(response);
       if (response.statusCode == 200) {
         final json = jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
         return ReferralStats.fromJson(json);
@@ -1547,6 +1560,7 @@ class ApiService {
     try {
       final uri = Uri.parse('$baseUrl/referrals/me');
       final response = await http.get(uri, headers: _headers()).timeout(const Duration(seconds: 6));
+      if (await _handleUnauthorized(response)) return [];
       if (response.statusCode == 200) {
         final list = jsonDecode(utf8.decode(response.bodyBytes)) as List<dynamic>;
         return list.map((e) => ReferralCampaign.fromJson(e as Map<String, dynamic>)).toList();
