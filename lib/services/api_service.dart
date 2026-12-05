@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
@@ -125,11 +126,7 @@ class ApiService {
   static const int _apiPort = 8000;
 
   static String get defaultBaseUrl {
-    if (kIsWeb) {
-      // В вебе берём хост текущей страницы (localhost при локальном запуске)
-      final host = Uri.base.host.isNotEmpty ? Uri.base.host : 'localhost';
-      return 'http://$host:$_apiPort/api/v1';
-    }
+    if (kIsWeb) return _webBaseUrl;
     // На Android всегда используем 127.0.0.1 (надежно работает через adb reverse по кабелю).
     if (defaultTargetPlatform == TargetPlatform.android) {
       return 'http://127.0.0.1:$_apiPort/api/v1';
@@ -137,7 +134,42 @@ class ApiService {
     return 'http://localhost:$_apiPort/api/v1';
   }
 
+  /// В вебе: при локальной разработке (localhost) — бэкенд на :8000,
+  /// на проде — тот же домен и протокол, /api проксирует Nginx.
+  static String get _webBaseUrl {
+    final host = Uri.base.host;
+    if (host.isEmpty || host == 'localhost' || host == '127.0.0.1') {
+      return 'http://${host.isEmpty ? 'localhost' : host}:$_apiPort/api/v1';
+    }
+    return Uri.base.resolve('/api/v1').toString();
+  }
+
   static String baseUrl = defaultBaseUrl;
+
+  /// Офлайн/демо-сессия (фейковый токен) — только для разработки. В релизе
+  /// такой токен бэкенд не принимает, и все приватные разделы отвечают 401.
+  static const _offlineTokenPrefix = 'local-offline-token-';
+  static bool get _allowOfflineSession => !kReleaseMode;
+
+  /// true, если последний приватный запрос получил 401 и сессия была сброшена.
+  static bool sessionExpired = false;
+
+  /// Сбрасывает сессию, если сервер ответил 401 на запрос с токеном.
+  static Future<bool> _handleUnauthorized(http.Response response) async {
+    if (response.statusCode != 401 || _token == null) return false;
+    sessionExpired = true;
+    await logout();
+    return true;
+  }
+
+  static String _detailMessage(http.Response response, String fallback) {
+    try {
+      final detail = (jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>)['detail'];
+      if (detail is String && detail.isNotEmpty) return detail;
+      if (response.statusCode == 422) return 'Проверьте правильность email и пароля';
+    } catch (_) {}
+    return fallback;
+  }
   static String? lastAuthError;
 
   // Сессия и токен
@@ -167,10 +199,7 @@ class ApiService {
   static bool get isLoggedIn => _token != null && _currentUser != null;
 
   static List<String> get _candidateUrls {
-    if (kIsWeb) {
-      final host = Uri.base.host.isNotEmpty ? Uri.base.host : 'localhost';
-      return ['http://$host:$_apiPort/api/v1'];
-    }
+    if (kIsWeb) return [_webBaseUrl];
     return [
       'http://127.0.0.1:$_apiPort/api/v1',
       'http://192.168.1.71:$_apiPort/api/v1',
@@ -220,6 +249,14 @@ class ApiService {
       favoritesNotifier.value = Set.from(_localFavoriteIds);
 
       await detectWorkingBaseUrl();
+
+      if (_token != null && _token!.startsWith(_offlineTokenPrefix) && !_allowOfflineSession) {
+        // Демо-сессия, созданная, когда сервер был недоступен: на проде она не работает.
+        await logout();
+      } else if (_token != null && !_token!.startsWith(_offlineTokenPrefix)) {
+        // Проверяем сохранённый токен в фоне: истёкший — сбрасываем, чтобы пользователь вошёл заново.
+        unawaited(refreshCurrentUser());
+      }
     } catch (e) {
       debugPrint('[ApiService] Init error: $e');
     }
@@ -310,7 +347,7 @@ class ApiService {
             headers: _headers(withAuth: false),
             body: jsonEncode({'email': cleanEmail, 'password': password}),
           )
-          .timeout(const Duration(seconds: 2));
+          .timeout(Duration(seconds: _allowOfflineSession ? 2 : 15));
 
       if (response.statusCode == 200) {
         final data = jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
@@ -328,24 +365,27 @@ class ApiService {
         final prefs = await SharedPreferences.getInstance();
         if (_token != null) await _persistToken(_token!);
         await prefs.setString('auth_user', jsonEncode(_currentUser!.toJson()));
+        sessionExpired = false;
 
         await syncFavorites();
         return _currentUser;
       } else if (response.statusCode == 400 || response.statusCode == 401 || response.statusCode == 422) {
-        try {
-          final data = jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
-          lastAuthError = data['detail'] as String? ?? 'Неверный email или пароль';
-        } catch (_) {
-          lastAuthError = 'Неверный email или пароль';
-        }
+        lastAuthError = _detailMessage(response, 'Неверный email или пароль');
+        return null;
+      } else if (!_allowOfflineSession) {
+        lastAuthError = _detailMessage(response, 'Не удалось войти (ошибка ${response.statusCode}). Попробуйте позже');
         return null;
       }
     } catch (e) {
       debugPrint('[ApiService] Server unreachable ($e), falling back to local offline user session');
+      if (!_allowOfflineSession) {
+        lastAuthError = 'Сервер недоступен. Проверьте интернет и попробуйте ещё раз';
+        return null;
+      }
     }
 
     // Офлайн/демо фоллбек: мгновенный гарантированный вход
-    _token = 'local-offline-token-${DateTime.now().millisecondsSinceEpoch}';
+    _token = '$_offlineTokenPrefix${DateTime.now().millisecondsSinceEpoch}';
     _currentUser = _createMockUser(email: cleanEmail);
     userNotifier.value = _currentUser;
 
@@ -385,7 +425,7 @@ class ApiService {
               'agency_name': agencyName?.trim(),
             }),
           )
-          .timeout(const Duration(seconds: 2));
+          .timeout(Duration(seconds: _allowOfflineSession ? 2 : 15));
 
       if (response.statusCode == 201 || response.statusCode == 200) {
         final data = jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
@@ -407,20 +447,22 @@ class ApiService {
 
         return _currentUser;
       } else if (response.statusCode == 400 || response.statusCode == 409 || response.statusCode == 422) {
-        try {
-          final data = jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
-          lastAuthError = data['detail'] as String? ?? 'Ошибка регистрации (${response.statusCode})';
-        } catch (_) {
-          lastAuthError = 'Ошибка регистрации (${response.statusCode})';
-        }
+        lastAuthError = _detailMessage(response, 'Ошибка регистрации (${response.statusCode})');
+        return null;
+      } else if (!_allowOfflineSession) {
+        lastAuthError = _detailMessage(response, 'Не удалось зарегистрироваться (ошибка ${response.statusCode}). Попробуйте позже');
         return null;
       }
     } catch (e) {
       debugPrint('[ApiService] Server unreachable ($e), registering locally in offline mode');
+      if (!_allowOfflineSession) {
+        lastAuthError = 'Сервер недоступен. Проверьте интернет и попробуйте ещё раз';
+        return null;
+      }
     }
 
-    // Офлайн регистрация: мгновенно создаем аккаунт локально
-    _token = 'local-offline-token-${DateTime.now().millisecondsSinceEpoch}';
+    // Офлайн регистрация (только в debug): мгновенно создаем аккаунт локально
+    _token = '$_offlineTokenPrefix${DateTime.now().millisecondsSinceEpoch}';
     _currentUser = AppUser(
       id: 'usr-local-${DateTime.now().millisecondsSinceEpoch}',
       email: cleanEmail,
@@ -444,6 +486,7 @@ class ApiService {
     try {
       final uri = Uri.parse('$baseUrl/auth/me');
       final response = await http.get(uri, headers: _headers()).timeout(const Duration(seconds: 4));
+      if (await _handleUnauthorized(response)) return null;
       if (response.statusCode == 200) {
         final data = jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
         _currentUser = AppUser.fromJson(data);
@@ -1567,7 +1610,8 @@ class ApiService {
   static Future<ReferralStats?> getReferralStats() async {
     try {
       final uri = Uri.parse('$baseUrl/referrals/stats');
-      final response = await http.get(uri, headers: _headers()).timeout(const Duration(seconds: 6));
+      final response = await http.get(uri, headers: _headers()).timeout(const Duration(seconds: 10));
+      if (await _handleUnauthorized(response)) return null;
       if (response.statusCode == 200) {
         final json = jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
         return ReferralStats.fromJson(json);
@@ -1582,7 +1626,8 @@ class ApiService {
   static Future<List<ReferralCampaign>> getReferralCampaigns() async {
     try {
       final uri = Uri.parse('$baseUrl/referrals/me');
-      final response = await http.get(uri, headers: _headers()).timeout(const Duration(seconds: 6));
+      final response = await http.get(uri, headers: _headers()).timeout(const Duration(seconds: 10));
+      if (await _handleUnauthorized(response)) return [];
       if (response.statusCode == 200) {
         final list = jsonDecode(utf8.decode(response.bodyBytes)) as List<dynamic>;
         return list.map((e) => ReferralCampaign.fromJson(e as Map<String, dynamic>)).toList();
