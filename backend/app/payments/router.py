@@ -3,7 +3,7 @@ import json
 import uuid
 import logging
 from typing import List, Optional
-from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from fastapi.concurrency import run_in_threadpool
 from sqlalchemy.orm import Session
 
@@ -14,14 +14,9 @@ from app.database import get_db
 from app.dependencies import get_current_admin, get_current_user_optional
 from app.payments.models import Payment, XPaymentWebhookDelivery
 from app.payments.providers import get_payment_provider
-from app.payments.providers.halyk import HalykPaymentProvider
-from app.payments.providers.kaspi import KaspiPaymentProvider
+from app.tickets.models import TicketBooking
 from app.payments.providers.xpayment import XPaymentError, XPaymentProvider
 from app.payments.schemas import (
-    HalykWebhookPayload,
-    HalykWebhookResponse,
-    KaspiWebhookPayload,
-    KaspiWebhookResponse,
     PaymentInitiateRequest,
     PaymentInitiateResponse,
     PaymentRefundRequest,
@@ -29,7 +24,7 @@ from app.payments.schemas import (
     PaymentStatusResponse,
 )
 
-router = APIRouter(prefix="/payments", tags=["Платежи (Kaspi Pay / Halyk Bank)"])
+router = APIRouter(prefix="/payments", tags=["Платежи (Kaspi Pay через xPayment)"])
 
 # Статус платежа xPayment -> (Payment.status, Booking.status | None)
 _XPAYMENT_ORDER_STATUS = {
@@ -75,15 +70,31 @@ def _apply_xpayment_status(db: Session, payment: Payment, data: dict) -> None:
     payment.status = pay_status
     payment.updated_at = datetime.now(timezone.utc)
     if booking_status:
+        _set_order_status(db, payment, booking_status)
+
+
+def _set_order_status(db: Session, payment: Payment, booking_status: str) -> None:
+    """Переносит статус оплаты на заказ: бронь тура или билет."""
+    if payment.booking_id:
         booking = db.query(Booking).filter(Booking.id == payment.booking_id).first()
         if booking:
             booking.status = booking_status
+    if payment.ticket_booking_id:
+        ticket = db.query(TicketBooking).filter(TicketBooking.id == payment.ticket_booking_id).first()
+        if ticket and ticket.status != booking_status:
+            # Места списываем только когда билет реально оплачен, и возвращаем при отмене
+            if booking_status == "paid" and ticket.status != "paid" and ticket.flight:
+                ticket.flight.available_seats = max(0, ticket.flight.available_seats - ticket.passengers_count)
+            elif booking_status == "cancelled" and ticket.status == "paid" and ticket.flight:
+                ticket.flight.available_seats += ticket.passengers_count
+            ticket.status = booking_status
 
 
 def _payment_to_status_response(p: Payment) -> PaymentStatusResponse:
     return PaymentStatusResponse(
         paymentId=p.id,
         bookingId=p.booking_id,
+        ticketBookingId=p.ticket_booking_id,
         amount=p.amount,
         currency=p.currency,
         provider=p.provider,
@@ -94,14 +105,12 @@ def _payment_to_status_response(p: Payment) -> PaymentStatusResponse:
     )
 
 
-@router.get("/config-status", tags=["Платежи (Kaspi Pay / Halyk Bank)"])
+@router.get("/config-status", tags=["Платежи (Kaspi Pay через xPayment)"])
 def get_payment_config_status():
     """
-    Возвращает текущее состояние интеграции с Kaspi Pay и Halyk Bank E-Pay.
+    Возвращает состояние интеграции Kaspi Pay через xPayment.
     Показывает, работает ли платежная система в тестовом режиме или боевом API.
     """
-    kaspi_provider = KaspiPaymentProvider()
-    halyk_provider = HalykPaymentProvider()
     xpayment_provider = XPaymentProvider()
     return {
         "xpayment": {
@@ -115,25 +124,6 @@ def get_payment_config_status():
             "apiUrl": settings.xpayment_base_url,
             "supportedMethods": ["Kaspi QR", "Счёт на телефон Kaspi"],
             "activationHint": "XPAYMENT_ENV=live, боевой ключ xapi_…, XPAYMENT_DEVICE_NAME=<имя боевой кассы> и XPAYMENT_WEBHOOK_SECRET в backend/.env",
-        },
-        "kaspi": {
-            "name": "Kaspi Pay (Kaspi QR / Удаленная оплата)",
-            "isConfigured": kaspi_provider.is_configured,
-            "isTestMode": kaspi_provider.is_test_mode,
-            "merchantId": settings.kaspi_merchant_id if kaspi_provider.is_configured else "Не задан (активен Sandbox)",
-            "apiUrl": settings.kaspi_api_url,
-            "supportedMethods": ["Kaspi QR", "Kaspi Gold", "Kaspi Ред", "Рассрочка 0-0-12"],
-            "activationHint": "Добавьте KASPI_API_KEY и KASPI_MERCHANT_ID в .env и установите KASPI_TEST_MODE=false",
-        },
-        "halyk": {
-            "name": "Halyk Bank E-Pay (epay.halykbank.kz)",
-            "isConfigured": halyk_provider.is_configured,
-            "isTestMode": halyk_provider.is_test_mode,
-            "clientId": settings.halyk_client_id if halyk_provider.is_configured else "Не задан (активен Sandbox)",
-            "terminalId": settings.halyk_terminal_id or "Тестовый терминал",
-            "apiUrl": settings.halyk_api_url,
-            "supportedMethods": ["Visa", "MasterCard", "Apple Pay", "Google Pay", "Halyk QR", "Halyk Рассрочка"],
-            "activationHint": "Добавьте HALYK_CLIENT_ID и HALYK_CLIENT_SECRET в .env и установите HALYK_TEST_MODE=false",
         },
         "compliance": {
             "publicOffer": "https://sapar.kz/legal/offer",
@@ -151,29 +141,44 @@ def initiate_payment(
     db: Session = Depends(get_db),
 ):
     """
-    Инициализация платежа (Kaspi Pay QR, банковская карта или Halyk Bank).
+    Инициализация платежа Kaspi Pay через xPayment (QR-ссылка или счёт на телефон).
     Генерирует счет на оплату, Kaspi QR и ссылку на оплату.
     """
-    booking = db.query(Booking).filter(Booking.id == req.booking_id).first()
-    if not booking:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Бронирование не найдено",
-        )
+    booking = None
+    ticket = None
+    if req.booking_id:
+        booking = db.query(Booking).filter(Booking.id == req.booking_id).first()
+        if not booking:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Бронирование не найдено")
+        order = booking
+        amount = booking.total_price
+        description = f"Оплата тура по брони #{booking.id}"
+    elif req.ticket_booking_id:
+        ticket = db.query(TicketBooking).filter(TicketBooking.id == req.ticket_booking_id).first()
+        if not ticket:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Билет не найден")
+        order = ticket
+        amount = ticket.total_price
+        description = f"Оплата билета #{ticket.id}"
+    else:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Укажите bookingId или ticketBookingId")
+
+    if order.status in ("paid", "confirmed", "completed"):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Заказ уже оплачен")
 
     provider = get_payment_provider(req.payment_method)
     payment_id = f"PAY-{uuid.uuid4().hex[:8].upper()}"
 
-    phone = req.customer_phone or booking.customer_phone
-    email = req.customer_email or booking.customer_email
-    name = req.customer_name or booking.customer_name
+    phone = req.customer_phone or order.customer_phone
+    email = req.customer_email or order.customer_email
+    name = req.customer_name or order.customer_name
 
     try:
         init_res = provider.initiate_payment(
             payment_id=payment_id,
-            booking_id=booking.id,
-            amount=booking.total_price,
-            description=f"Оплата тура по брони #{booking.id}",
+            booking_id=order.id,
+            amount=amount,
+            description=description,
             customer_phone=phone,
             customer_email=email,
             customer_name=name,
@@ -187,9 +192,10 @@ def initiate_payment(
 
     payment = Payment(
         id=payment_id,
-        booking_id=booking.id,
-        user_id=current_user.id if current_user else booking.user_id,
-        amount=booking.total_price,
+        booking_id=booking.id if booking else None,
+        ticket_booking_id=ticket.id if ticket else None,
+        user_id=current_user.id if current_user else order.user_id,
+        amount=amount,
         currency="KZT",
         provider=provider.provider_name,
         payment_method=req.payment_method,
@@ -207,18 +213,13 @@ def initiate_payment(
     db.commit()
     db.refresh(payment)
 
-    deeplink_url = None
-    if payment.provider == "xpayment":
-        # qr_token из xPayment — ссылка, которая открывает оплату в Kaspi
-        deeplink_url = payment.payment_url
-    elif payment.provider == "kaspi":
-        deeplink_url = f"kaspi://pay?orderId={payment.id}&amount={payment.amount}"
-    elif payment.provider == "halyk":
-        deeplink_url = f"homebank://pay?invoice={payment.id}&amount={payment.amount}"
+    # qr_token из xPayment — ссылка, которая открывает оплату в Kaspi
+    deeplink_url = payment.payment_url
 
     return PaymentInitiateResponse(
         paymentId=payment.id,
         bookingId=payment.booking_id,
+        ticketBookingId=payment.ticket_booking_id,
         amount=payment.amount,
         currency=payment.currency,
         provider=payment.provider,
@@ -275,100 +276,11 @@ def confirm_payment(
                 db.refresh(payment)
         return _payment_to_status_response(payment)
 
-    payment.status = "success"
-    payment.updated_at = datetime.now(timezone.utc)
-
-    # Обновляем статус бронирования
-    booking = db.query(Booking).filter(Booking.id == payment.booking_id).first()
-    if booking:
-        booking.status = "paid"
-
-    db.commit()
-    db.refresh(payment)
-    return _payment_to_status_response(payment)
-
-
-@router.post("/kaspi/webhook", response_model=KaspiWebhookResponse)
-def kaspi_webhook(
-    payload: KaspiWebhookPayload,
-    x_signature: Optional[str] = Header(None, alias="X-Signature"),
-    db: Session = Depends(get_db),
-):
-    """
-    Вебхук обратного вызова от Kaspi Pay.
-    Kaspi Pay отправляет уведомление сюда при оплате покупателем через Kaspi QR / Kaspi Gold.
-    """
-    kaspi_provider = KaspiPaymentProvider()
-    if not kaspi_provider.verify_webhook(payload.model_dump(), x_signature):
-        raise HTTPException(status_code=401, detail="Неверная подпись вебхука Kaspi")
-
-    # Ищем платеж по orderId или external_transaction_id
-    payment = (
-        db.query(Payment)
-        .filter((Payment.id == payload.order_id) | (Payment.external_transaction_id == payload.transaction_id))
-        .first()
-    )
-
-    if not payment:
-        raise HTTPException(status_code=404, detail="Платеж не найден")
-
-    if payload.status.lower() in ("paid", "success", "completed"):
-        payment.status = "success"
-        booking = db.query(Booking).filter(Booking.id == payment.booking_id).first()
-        if booking:
-            booking.status = "paid"
-    elif payload.status.lower() in ("cancelled", "canceled", "failed"):
-        payment.status = "failed"
-
-    payment.updated_at = datetime.now(timezone.utc)
-    db.commit()
-
-    return KaspiWebhookResponse(
-        result="ok",
-        orderId=payment.id,
-        status=payment.status,
-    )
-
-
-@router.post("/halyk/webhook", response_model=HalykWebhookResponse)
-def halyk_webhook(
-    payload: HalykWebhookPayload,
-    x_signature: Optional[str] = Header(None, alias="X-Signature"),
-    db: Session = Depends(get_db),
-):
-    """
-    Вебхук обратного вызова от Halyk Bank E-Pay (epay.halykbank.kz).
-    Вызывается банком при успешной оплате картой, Apple Pay / Google Pay или Halyk QR.
-    """
-    halyk_provider = HalykPaymentProvider()
-    if not halyk_provider.verify_webhook(payload.model_dump(), x_signature):
-        raise HTTPException(status_code=401, detail="Неверная HMAC-подпись вебхука Halyk E-Pay")
-
-    # Ищем платеж по invoiceId или external_transaction_id
-    payment = (
-        db.query(Payment)
-        .filter((Payment.id == payload.invoice_id) | (Payment.external_transaction_id == payload.reference))
-        .first()
-    )
-
-    if not payment:
-        raise HTTPException(status_code=404, detail="Платеж не найден")
-
-    if payload.status.lower() in ("paid", "success", "completed", "confirmed"):
-        payment.status = "success"
-        booking = db.query(Booking).filter(Booking.id == payment.booking_id).first()
-        if booking:
-            booking.status = "paid"
-    elif payload.status.lower() in ("cancelled", "canceled", "failed"):
-        payment.status = "failed"
-
-    payment.updated_at = datetime.now(timezone.utc)
-    db.commit()
-
-    return HalykWebhookResponse(
-        result="ok",
-        invoiceId=payment.id,
-        status=payment.status,
+    # Старые тестовые платежи (карта/Halyk/прямой Kaspi) больше не подтверждаем:
+    # они не проверялись у банка, и бронь стала бы «оплаченной» без денег.
+    raise HTTPException(
+        status_code=status.HTTP_400_BAD_REQUEST,
+        detail="Подтверждение доступно только для оплаты Kaspi через xPayment",
     )
 
 
@@ -460,6 +372,43 @@ async def xpayment_webhook(request: Request, db: Session = Depends(get_db)):
     return Response(status_code=200)
 
 
+@router.post("/{payment_id}/cancel", response_model=PaymentStatusResponse)
+def cancel_payment(payment_id: str, db: Session = Depends(get_db)):
+    """
+    Отмена неоплаченного платежа (клиент закрыл окно оплаты): QR/счёт
+    отменяется и в xPayment, чтобы по нему уже нельзя было заплатить.
+    Бронь остаётся ждать оплаты — можно оплатить заново.
+    """
+    payment = db.query(Payment).filter(Payment.id == payment_id).first()
+    if not payment:
+        raise HTTPException(status_code=404, detail="Платеж не найден")
+    if payment.status not in ("pending", "processing"):
+        return _payment_to_status_response(payment)
+
+    if payment.provider == "xpayment" and payment.external_transaction_id:
+        provider = XPaymentProvider()
+        try:
+            provider.cancel(payment.external_transaction_id, reason="Клиент отменил оплату на сайте")
+        except XPaymentError as e:
+            # Например, платёж уже оплачен/просрочен: берём актуальный статус из xPayment
+            logger.warning("[xPayment] cancel %s: %s", payment.id, e)
+        try:
+            data = provider.fetch_payment(payment.external_transaction_id)
+        except XPaymentError:
+            data = None
+        if data is not None:
+            _apply_xpayment_status(db, payment, data)
+            db.commit()
+            db.refresh(payment)
+            return _payment_to_status_response(payment)
+
+    payment.status = "cancelled"
+    payment.updated_at = datetime.now(timezone.utc)
+    db.commit()
+    db.refresh(payment)
+    return _payment_to_status_response(payment)
+
+
 @router.post("/{payment_id}/refund", response_model=PaymentRefundResponse)
 def refund_payment(
     payment_id: str,
@@ -517,10 +466,9 @@ def refund_payment(
     payment.status = "refunded" if fully_refunded else "partially_refunded"
     payment.updated_at = datetime.now(timezone.utc)
 
-    # Бронь отменяется только при полном возврате
-    booking = db.query(Booking).filter(Booking.id == payment.booking_id).first()
-    if booking and fully_refunded:
-        booking.status = "cancelled"
+    # Бронь/билет отменяются только при полном возврате
+    if fully_refunded:
+        _set_order_status(db, payment, "cancelled")
 
     db.commit()
     db.refresh(payment)
@@ -528,6 +476,7 @@ def refund_payment(
     return PaymentRefundResponse(
         paymentId=payment.id,
         bookingId=payment.booking_id,
+        ticketBookingId=payment.ticket_booking_id,
         status=payment.status,
         refundedAmount=refund_amount,
         reason=req.reason,

@@ -1,8 +1,5 @@
 from typing import Dict
 from app.payments.providers.base import BasePaymentProvider
-from app.payments.providers.card import CardPaymentProvider
-from app.payments.providers.halyk import HalykPaymentProvider
-from app.payments.providers.kaspi import KaspiPaymentProvider
 from app.payments.providers.xpayment import XPaymentProvider
 
 # Приём Kaspi Pay идёт через xpayment.kz (посредник к кассиру Kaspi Pay).
@@ -24,18 +21,11 @@ _PROVIDERS: Dict[str, BasePaymentProvider] = {
     "счёт": _xpayment_invoice,
     "invoice": _xpayment_invoice,
     "xpayment invoice": _xpayment_invoice,
-    # Прямой провайдер Kaspi (старый, нерабочий без договора) — оставлен на случай отката
-    "kaspi-direct": KaspiPaymentProvider(),
-    # Другие провайдеры
-    "card": CardPaymentProvider(),
-    "карта": CardPaymentProvider(),
-    "halyk": HalykPaymentProvider(),
-    "halyk bank": HalykPaymentProvider(),
-    "halyk epay": HalykPaymentProvider(),
-    "epay": HalykPaymentProvider(),
 }
 
 
+# Принимаем оплату ТОЛЬКО через Kaspi Pay (xPayment). Заглушки «карта», Halyk и
+# прямой Kaspi убраны: они подтверждали оплату без реальных денег.
 def get_payment_provider(method_name: str) -> BasePaymentProvider:
     key = (method_name or "kaspi").lower().strip()
     return _PROVIDERS.get(key, _PROVIDERS["kaspi"])

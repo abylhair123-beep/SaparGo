@@ -105,7 +105,11 @@ def book_ticket(
     current_user: Optional[User] = Depends(get_current_user_optional),
     db: Session = Depends(get_db),
 ):
-    """Оформление и мгновенная оплата электронного билета (Kaspi Pay / Карты)."""
+    """
+    Оформление билета. Билет создаётся в статусе "pending" (ждёт оплаты).
+    Оплата: POST /payments/initiate с ticketBookingId -> Kaspi через xPayment.
+    Статус "paid" и списание мест — только после подтверждения оплаты xPayment.
+    """
     if not payload.terms_accepted:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -121,9 +125,6 @@ def book_ticket(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=f"Недостаточно мест на рейсе: доступно {flight.available_seats}",
         )
-
-    # Списание мест
-    flight.available_seats = max(0, flight.available_seats - payload.passengers_count)
 
     # Генерация номера билета
     is_train = flight.transport_type == "train"
@@ -149,8 +150,8 @@ def book_ticket(
         document_number=payload.document_number,
         passengers_count=payload.passengers_count,
         total_price=total_price,
-        payment_method=payload.payment_method,
-        status="paid",
+        payment_method="Kaspi Pay",
+        status="pending",
         ticket_number=ticket_num,
         seat_numbers=seats_generated,
         created_at=datetime.now(timezone.utc),

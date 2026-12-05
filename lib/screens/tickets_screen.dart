@@ -4,6 +4,7 @@ import '../models/ticket_model.dart';
 import '../services/api_service.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_text_styles.dart';
+import '../widgets/kaspi_qr_sheet.dart';
 import '../widgets/primary_button.dart';
 import 'legal_docs_screen.dart';
 
@@ -991,27 +992,55 @@ class _TicketBookingSheetState extends State<_TicketBookingSheet> {
       customerEmail: email,
       documentNumber: doc,
       passengersCount: widget.passengersCount,
-      paymentMethod: _paymentMethod,
     );
 
     if (!mounted) return;
     setState(() => _isSubmitting = false);
 
-    if (res != null) {
-      widget.onBooked(res);
-      Navigator.of(context).pop();
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('🎉 Билет #${res.ticketNumber} успешно оплачен! Места: ${res.seatNumbers}'),
-          backgroundColor: AppColors.teal,
-          duration: const Duration(seconds: 4),
-        ),
-      );
-    } else {
+    if (res == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Не удалось оформить билет. Попробуйте еще раз.')),
       );
+      return;
     }
+
+    // Оплата билета: Kaspi Pay через xPayment. Билет считается купленным
+    // только после того, как xPayment подтвердит поступление денег.
+    setState(() => _isSubmitting = true);
+    final payment = await ApiService.initiatePayment(
+      ticketBookingId: res.id,
+      paymentMethod: _paymentMethod,
+      customerPhone: phone,
+      customerEmail: email,
+      customerName: name,
+    );
+    if (!mounted) return;
+    setState(() => _isSubmitting = false);
+
+    if (payment == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Не удалось создать оплату Kaspi. Проверьте интернет и попробуйте ещё раз.')),
+      );
+      return;
+    }
+
+    final messenger = ScaffoldMessenger.of(context);
+    final navigator = Navigator.of(context);
+    await KaspiQrSheet.show(
+      context: context,
+      payment: payment,
+      onPaymentSuccess: () {
+        widget.onBooked(res);
+        navigator.pop();
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text('🎉 Билет #${res.ticketNumber} оплачен! Места: ${res.seatNumbers}'),
+            backgroundColor: AppColors.teal,
+            duration: const Duration(seconds: 4),
+          ),
+        );
+      },
+    );
   }
 
   @override
@@ -1100,9 +1129,8 @@ class _TicketBookingSheetState extends State<_TicketBookingSheet> {
               spacing: 8,
               runSpacing: 8,
               children: [
-                _paymentChip('Kaspi Pay (QR)', 'Kaspi Pay', const Color(0xFFF14635)),
-                _paymentChip('Карта Visa/MC', 'Банковская карта', const Color(0xFF1E3A8A)),
-                _paymentChip('Halyk QR', 'Halyk Bank', const Color(0xFF007A33)),
+                _paymentChip('Kaspi QR', 'Kaspi Pay', const Color(0xFFF14635)),
+                _paymentChip('Счёт в Kaspi', 'Kaspi invoice', const Color(0xFFF14635)),
               ],
             ),
             const SizedBox(height: 18),

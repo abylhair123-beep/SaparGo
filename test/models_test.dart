@@ -8,7 +8,6 @@ import 'package:turfirm/models/review.dart';
 import 'package:turfirm/models/ticket_model.dart';
 import 'package:turfirm/models/tour.dart';
 import 'package:turfirm/models/user.dart';
-import 'package:turfirm/screens/payment_methods_screen.dart';
 import 'package:turfirm/services/api_service.dart';
 import 'package:turfirm/services/locale_service.dart';
 import 'package:turfirm/services/notification_service.dart';
@@ -456,25 +455,6 @@ void main() {
       expect(booking.seatNumber, '14B');
       expect(booking.statusLabel, 'Подтверждён');
       expect(booking.flight?.carrierName, 'Air Astana');
-    });
-
-    test('SavedCardItem serialization and default toggle', () {
-      final card = SavedCardItem(
-        id: 'c-1',
-        brand: 'Kaspi',
-        cardNumber: '•••• 4589',
-        cardHolder: 'SAPAR USER',
-        expiryDate: '09/27',
-        isDefault: true,
-      );
-
-      final json = card.toJson();
-      expect(json['brand'], 'Kaspi');
-      expect(json['cardNumber'], '•••• 4589');
-
-      final reconstructed = SavedCardItem.fromJson(json);
-      expect(reconstructed.id, 'c-1');
-      expect(reconstructed.isDefault, isTrue);
     });
   });
 

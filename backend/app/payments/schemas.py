@@ -1,10 +1,12 @@
 from datetime import datetime
-from typing import Any, Dict, Optional
+from typing import Optional
 from pydantic import BaseModel, Field
 
 
 class PaymentInitiateRequest(BaseModel):
-    booking_id: str = Field(alias="bookingId")
+    # Нужно одно из двух: бронь тура или бронь билета
+    booking_id: Optional[str] = Field(default=None, alias="bookingId")
+    ticket_booking_id: Optional[str] = Field(default=None, alias="ticketBookingId")
     payment_method: str = Field(default="Kaspi Pay", alias="paymentMethod")
     customer_phone: Optional[str] = Field(default=None, alias="customerPhone")
     customer_email: Optional[str] = Field(default=None, alias="customerEmail")
@@ -18,7 +20,8 @@ class PaymentInitiateRequest(BaseModel):
 
 class PaymentInitiateResponse(BaseModel):
     payment_id: str = Field(alias="paymentId")
-    booking_id: str = Field(alias="bookingId")
+    booking_id: Optional[str] = Field(default=None, alias="bookingId")
+    ticket_booking_id: Optional[str] = Field(default=None, alias="ticketBookingId")
     amount: int
     currency: str = "KZT"
     provider: str
@@ -37,7 +40,8 @@ class PaymentInitiateResponse(BaseModel):
 
 class PaymentStatusResponse(BaseModel):
     payment_id: str = Field(alias="paymentId")
-    booking_id: str = Field(alias="bookingId")
+    booking_id: Optional[str] = Field(default=None, alias="bookingId")
+    ticket_booking_id: Optional[str] = Field(default=None, alias="ticketBookingId")
     amount: int
     currency: str = "KZT"
     provider: str
@@ -52,53 +56,6 @@ class PaymentStatusResponse(BaseModel):
     }
 
 
-class KaspiWebhookPayload(BaseModel):
-    order_id: str = Field(alias="orderId")
-    transaction_id: Optional[str] = Field(default=None, alias="transactionId")
-    status: str  # "paid", "cancelled", "failed"
-    amount: Optional[int] = None
-    signature: Optional[str] = None
-
-    model_config = {
-        "populate_by_name": True,
-    }
-
-
-class KaspiWebhookResponse(BaseModel):
-    result: str = "ok"
-    order_id: str = Field(alias="orderId")
-    status: str
-
-    model_config = {
-        "populate_by_name": True,
-    }
-
-
-class HalykWebhookPayload(BaseModel):
-    invoice_id: str = Field(alias="invoiceId")
-    order_id: Optional[str] = Field(default=None, alias="orderId")
-    status: str  # "paid", "success", "confirmed", "failed", "cancelled"
-    amount: int
-    currency: str = "KZT"
-    reference: Optional[str] = None
-    approval_code: Optional[str] = Field(default=None, alias="approvalCode")
-    signature: Optional[str] = None
-
-    model_config = {
-        "populate_by_name": True,
-    }
-
-
-class HalykWebhookResponse(BaseModel):
-    result: str = "ok"
-    invoice_id: str = Field(alias="invoiceId")
-    status: str
-
-    model_config = {
-        "populate_by_name": True,
-    }
-
-
 class PaymentRefundRequest(BaseModel):
     reason: str = Field(default="Запрос на возврат средств клиентом")
     amount: Optional[int] = Field(default=None, description="Частичный или полный возврат (в тенге)")
@@ -106,7 +63,8 @@ class PaymentRefundRequest(BaseModel):
 
 class PaymentRefundResponse(BaseModel):
     payment_id: str = Field(alias="paymentId")
-    booking_id: str = Field(alias="bookingId")
+    booking_id: Optional[str] = Field(default=None, alias="bookingId")
+    ticket_booking_id: Optional[str] = Field(default=None, alias="ticketBookingId")
     status: str
     refunded_amount: int = Field(alias="refundedAmount")
     reason: str

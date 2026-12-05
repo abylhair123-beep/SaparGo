@@ -6,7 +6,15 @@ from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoin
 from starlette.requests import Request
 from starlette.responses import Response
 
+from app.core.config import settings
+
 logger = logging.getLogger("sapar.security")
+
+# Платёжные вебхуки, чья подпись считается по сырому телу запроса.
+RAW_BODY_WEBHOOK_PATHS = frozenset(
+    f"{settings.api_v1_prefix}/payments/{provider}/webhook"
+    for provider in ("xpayment",)
+)
 
 # Регулярные выражения для обнаружения и нейтрализации опасных XSS инъекций
 DANGEROUS_XSS_PATTERNS = [
@@ -73,6 +81,13 @@ class InputSanitizationMiddleware(BaseHTTPMiddleware):
     """Проверяет входящие JSON-запросы на наличие XSS-пейлоадов и санитизирует тело."""
 
     async def dispatch(self, request: Request, call_next: RequestResponseEndpoint) -> Response:
+        # Вебхуки платёжных систем подписываются по СЫРОМУ телу (HMAC).
+        # Пересборка JSON меняет байты (пробелы, экранирование) и ломает подпись,
+        # поэтому тело платёжных вебхуков передаём в обработчик без изменений.
+        # Только точный список платёжных путей: другие вебхуки (например, CRM)
+        # по-прежнему проходят санитизацию.
+        if request.url.path in RAW_BODY_WEBHOOK_PATHS:
+            return await call_next(request)
         if request.method in ("POST", "PUT", "PATCH"):
             content_type = request.headers.get("content-type", "")
             if "application/json" in content_type:

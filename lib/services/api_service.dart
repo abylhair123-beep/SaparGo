@@ -985,25 +985,11 @@ class ApiService {
         return BookingResult.fromJson(data);
       }
     } catch (e) {
-      debugPrint('[ApiService] Booking API error ($e), fallback to local confirmation.');
+      debugPrint('[ApiService] Booking API error: $e');
     }
 
-    // Фоллбек
-    return BookingResult(
-      id: 'BK-${DateTime.now().millisecondsSinceEpoch.toString().substring(7)}',
-      tourId: request.tourId,
-      agencyId: 'agency-fallback',
-      customerName: request.customerName,
-      customerPhone: request.customerPhone,
-      customerEmail: request.customerEmail,
-      guestsCount: request.guestsCount,
-      paymentMethod: request.paymentMethod,
-      tourPrice: 245000,
-      serviceFee: 9800,
-      totalPrice: (245000 * request.guestsCount) + 9800,
-      status: 'paid',
-      createdAt: DateTime.now(),
-    );
+    // Без сервера бронь не создаём: раньше здесь была фейковая «оплаченная» бронь.
+    throw Exception('Не удалось оформить бронь. Проверьте интернет и попробуйте ещё раз.');
   }
 
   /// Получение списка бронирований текущего пользователя
@@ -1026,32 +1012,16 @@ class ApiService {
       debugPrint('[ApiService] getMyBookings error: $e');
     }
 
-    // Демо-бронирования для офлайна
-    return [
-      BookingResult(
-        id: 'BK-782109',
-        tourId: 'antalya-all-inclusive-7n',
-        agencyId: 'agn-turan-travel',
-        customerName: _currentUser?.fullName ?? 'Айгерим Сериковна',
-        customerPhone: _currentUser?.phone ?? '+7 701 234 56 78',
-        customerEmail: _currentUser?.email ?? 'aigerim@mail.kz',
-        guestsCount: 2,
-        paymentMethod: 'Kaspi Pay',
-        tourPrice: 245000,
-        serviceFee: 9800,
-        totalPrice: 499800,
-        status: 'paid',
-        createdAt: DateTime.now().subtract(const Duration(days: 2)),
-      ),
-    ];
+    return [];
   }
 
   // ==================== ПЛАТЕЖИ ====================
 
-  /// Инициализация платежа (Kaspi Pay QR, Карта, Halyk)
+  /// Инициализация платежа Kaspi Pay через xPayment
   static Future<PaymentResponseData?> initiatePayment({
-    required String bookingId,
-    required String paymentMethod,
+    String? bookingId,
+    String? ticketBookingId,
+    String paymentMethod = 'Kaspi Pay',
     String? customerPhone,
     String? customerEmail,
     String? customerName,
@@ -1063,7 +1033,8 @@ class ApiService {
             uri,
             headers: _headers(withAuth: false),
             body: jsonEncode({
-              'bookingId': bookingId,
+              if (bookingId != null) 'bookingId': bookingId,
+              if (ticketBookingId != null) 'ticketBookingId': ticketBookingId,
               'paymentMethod': paymentMethod,
               'customerPhone': customerPhone,
               'customerEmail': customerEmail,
@@ -1080,19 +1051,8 @@ class ApiService {
       debugPrint('[ApiService] Payment initiation error: $e');
     }
 
-    // В релизной сборке не показываем фейковый QR: клиент заплатил бы «в никуда».
-    if (kReleaseMode) return null;
-
-    // Фоллбек для демонстрации в оффлайне (только debug/profile)
-    return PaymentResponseData(
-      paymentId: 'pay-${DateTime.now().millisecondsSinceEpoch}',
-      bookingId: bookingId,
-      amount: 499800,
-      provider: paymentMethod,
-      status: 'pending',
-      qrCodeData: 'https://kaspi.kz/pay?service_id=sapar&order_id=$bookingId&amount=499800',
-      paymentUrl: 'https://kaspi.kz/pay?service_id=sapar&order_id=$bookingId',
-    );
+    // Без ответа сервера оплату не показываем: фейковый QR = оплата «в никуда».
+    return null;
   }
 
   /// Проверка/подтверждение платежа. Возвращает статус платежа с сервера
@@ -1109,13 +1069,27 @@ class ApiService {
       }
     } catch (e) {
       debugPrint('[ApiService] Payment confirmation error: $e');
-      // Офлайн-демо только в debug-сборке
-      if (!kReleaseMode && paymentId.startsWith('pay-')) return 'success';
     }
     return null;
   }
 
-  /// Получение статуса шлюзов Kaspi Pay & Halyk E-Pay
+  /// Отмена неоплаченного платежа (QR/счёт отменяется и в xPayment).
+  /// Возвращает итоговый статус платежа или null при ошибке сети.
+  static Future<String?> cancelPayment(String paymentId) async {
+    try {
+      final uri = Uri.parse('$baseUrl/payments/$paymentId/cancel');
+      final response = await http.post(uri, headers: _headers(withAuth: false)).timeout(const Duration(seconds: 15));
+      if (response.statusCode == 200) {
+        final data = jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
+        return data['status'] as String?;
+      }
+    } catch (e) {
+      debugPrint('[ApiService] cancelPayment error: $e');
+    }
+    return null;
+  }
+
+  /// Получение статуса шлюза Kaspi Pay (xPayment)
   static Future<Map<String, dynamic>?> getPaymentConfigStatus() async {
     try {
       final uri = Uri.parse('$baseUrl/payments/config-status');

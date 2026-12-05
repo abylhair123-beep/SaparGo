@@ -1,7 +1,8 @@
 // SAPAR — Custom Service Worker for PWA
 // Provides offline caching, app shell caching, and network-first strategy for API
 
-const CACHE_NAME = 'sapar-cache-v1';
+// Меняйте версию при изменении стратегии: старые кэши удаляются в activate.
+const CACHE_NAME = 'sapar-cache-v2';
 const OFFLINE_URL = 'offline.html';
 
 // App shell — critical assets cached on install
@@ -74,28 +75,19 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Static assets: stale-while-revalidate
+  // Static assets: network-first, кэш только как запасной вариант офлайн.
+  // (Раньше было stale-while-revalidate: после деплоя клиенты видели старую
+  // версию сайта, например старые способы оплаты.)
   event.respondWith(
-    caches.match(request).then((cachedResponse) => {
-      const fetchPromise = fetch(request)
-        .then((networkResponse) => {
-          // Cache the new version
-          if (networkResponse && networkResponse.status === 200) {
-            const responseClone = networkResponse.clone();
-            caches.open(CACHE_NAME).then((cache) => {
-              cache.put(request, responseClone);
-            });
-          }
-          return networkResponse;
-        })
-        .catch(() => {
-          // Network failed, return cached if available
-          return cachedResponse;
-        });
-
-      // Return cached immediately, update in background
-      return cachedResponse || fetchPromise;
-    })
+    fetch(request)
+      .then((networkResponse) => {
+        if (networkResponse && networkResponse.status === 200) {
+          const responseClone = networkResponse.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(request, responseClone));
+        }
+        return networkResponse;
+      })
+      .catch(() => caches.match(request))
   );
 });
 

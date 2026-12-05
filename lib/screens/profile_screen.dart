@@ -710,7 +710,7 @@ class _AuthenticatedView extends StatelessWidget {
         _menuTile(
           icon: Icons.credit_card_rounded,
           title: 'Способы оплаты',
-          subtitle: 'Kaspi Pay, Visa, Mastercard, Halyk',
+          subtitle: 'Kaspi Pay',
           onTap: () {
             Navigator.of(context).push(
               MaterialPageRoute(builder: (_) => const PaymentMethodsScreen()),

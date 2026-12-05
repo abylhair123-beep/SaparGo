@@ -49,6 +49,15 @@ def ensure_marketing_schema(db: Session) -> None:
         return  # для sqlite таблица создаётся целиком через create_all
     for col, ddl in _MARKETING_COLUMNS.items():
         db.execute(text(f"ALTER TABLE tours ADD COLUMN IF NOT EXISTS {col} {ddl}"))
+    # Оплата билетов через xPayment: платёж может относиться к билету, а не к брони тура
+    db.execute(text("ALTER TABLE payments ALTER COLUMN booking_id DROP NOT NULL"))
+    db.execute(text(
+        "ALTER TABLE payments ADD COLUMN IF NOT EXISTS ticket_booking_id VARCHAR(50) "
+        "REFERENCES ticket_bookings(id) ON DELETE CASCADE"
+    ))
+    db.execute(text(
+        "CREATE INDEX IF NOT EXISTS ix_payments_ticket_booking_id ON payments (ticket_booking_id)"
+    ))
     db.commit()
 
 

@@ -62,7 +62,7 @@ class TicketBooking(Base):
     total_price = Column(Integer, nullable=False)
     payment_method = Column(String(50), default="Kaspi Pay", nullable=False)
 
-    status = Column(String(30), default="paid", nullable=False)  # "paid", "pending", "cancelled"
+    status = Column(String(30), default="pending", nullable=False)  # "pending" (ждёт оплаты), "paid", "cancelled"
     ticket_number = Column(String(50), nullable=False)  # Электронный номер билета
     seat_numbers = Column(String(100), nullable=True)   # "14A", "14B"
 
