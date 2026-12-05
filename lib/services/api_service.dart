@@ -124,12 +124,17 @@ class ApiService {
   // Порт Sapar-бэкенда.
   static const int _apiPort = 8000;
 
+  /// В вебе API отдаётся тем же сайтом (nginx проксирует /api на бэкенд),
+  /// а при локальном запуске (localhost) — напрямую с порта бэкенда.
+  static String get _webBaseUrl {
+    final host = Uri.base.host.isNotEmpty ? Uri.base.host : 'localhost';
+    final isLocal = host == 'localhost' || host == '127.0.0.1' || host.startsWith('192.168.');
+    if (isLocal) return 'http://$host:$_apiPort/api/v1';
+    return Uri.base.resolve('/api/v1').toString();
+  }
+
   static String get defaultBaseUrl {
-    if (kIsWeb) {
-      // В вебе берём хост текущей страницы (localhost при локальном запуске)
-      final host = Uri.base.host.isNotEmpty ? Uri.base.host : 'localhost';
-      return 'http://$host:$_apiPort/api/v1';
-    }
+    if (kIsWeb) return _webBaseUrl;
     // На Android всегда используем 127.0.0.1 (надежно работает через adb reverse по кабелю).
     if (defaultTargetPlatform == TargetPlatform.android) {
       return 'http://127.0.0.1:$_apiPort/api/v1';
@@ -167,10 +172,7 @@ class ApiService {
   static bool get isLoggedIn => _token != null && _currentUser != null;
 
   static List<String> get _candidateUrls {
-    if (kIsWeb) {
-      final host = Uri.base.host.isNotEmpty ? Uri.base.host : 'localhost';
-      return ['http://$host:$_apiPort/api/v1'];
-    }
+    if (kIsWeb) return [_webBaseUrl];
     return [
       'http://127.0.0.1:$_apiPort/api/v1',
       'http://192.168.1.71:$_apiPort/api/v1',
@@ -232,6 +234,7 @@ class ApiService {
       favoritesNotifier.value = Set.from(_localFavoriteIds);
 
       await detectWorkingBaseUrl();
+      if (kIsWeb) await captureReferralFromUrl();
     } catch (e) {
       debugPrint('[ApiService] Init error: $e');
     }
@@ -1479,17 +1482,56 @@ class ApiService {
   /// Активный реферальный код, сохраненный при переходе по ссылке
   static String? get activeReferralCode => _activeReferralCode;
 
+  static const _referralPrefsKey = 'active_referral_code';
+
   static void setActiveReferralCode(String? code) {
     if (code != null && code.trim().isNotEmpty) {
       _activeReferralCode = code.trim().toUpperCase();
+      SharedPreferences.getInstance()
+          .then((prefs) => prefs.setString(_referralPrefsKey, _activeReferralCode!))
+          .catchError((_) => false);
     }
   }
+
+  /// Переход по ссылке блогера (`?ref=КОД`): запоминаем код, чтобы он
+  /// подставился при бронировании, и засчитываем переход в статистику блогера.
+  /// Без ссылки восстанавливаем код, сохранённый при прошлом визите.
+  static Future<void> captureReferralFromUrl() async {
+    try {
+      final uri = Uri.base;
+      var code = uri.queryParameters['ref'];
+      String? tourId = uri.queryParameters['tour'];
+      final segments = uri.pathSegments.where((p) => p.isNotEmpty).toList();
+      if (segments.length >= 2 && segments[0] == 'tours') tourId = segments[1];
+      // Hash-маршруты Flutter: https://site/#/tours/id?ref=CODE
+      if ((code == null || code.isEmpty) && uri.fragment.contains('?')) {
+        final frag = Uri.tryParse(uri.fragment);
+        code = frag?.queryParameters['ref'];
+      }
+      if (code != null && code.trim().isNotEmpty) {
+        setActiveReferralCode(code);
+        // Не задерживаем запуск приложения ожиданием ответа.
+        trackReferralClick(code, tourId: tourId, referrerUrl: uri.toString()).ignore();
+        return;
+      }
+      final prefs = await SharedPreferences.getInstance();
+      final saved = prefs.getString(_referralPrefsKey);
+      if (saved != null && saved.isNotEmpty) _activeReferralCode = saved;
+    } catch (e) {
+      debugPrint('[ApiService] captureReferralFromUrl error: $e');
+    }
+  }
+
+  /// Код ответа последнего запроса статистики блогера (401 — не вошёл в аккаунт).
+  static int? lastReferralStatsStatus;
 
   /// Получение сводной статистики и реферальных ссылок блогера
   static Future<ReferralStats?> getReferralStats() async {
     try {
+      lastReferralStatsStatus = null;
       final uri = Uri.parse('$baseUrl/referrals/stats');
-      final response = await http.get(uri, headers: _headers()).timeout(const Duration(seconds: 6));
+      final response = await http.get(uri, headers: _headers()).timeout(const Duration(seconds: 10));
+      lastReferralStatsStatus = response.statusCode;
       if (response.statusCode == 200) {
         final json = jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
         return ReferralStats.fromJson(json);

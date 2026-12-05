@@ -547,8 +547,10 @@ class _HeroState extends State<_Hero> {
             right: 62,
             child: GestureDetector(
               onTap: () {
-                final refCode = ApiService.activeReferralCode ?? 'SAPAR';
-                final shareUrl = 'https://sapar.kz/tours/${tour.id}?ref=$refCode';
+                final refCode = ApiService.activeReferralCode;
+                final shareUrl = refCode != null
+                    ? 'https://sapargo.kz/?ref=$refCode&tour=${tour.id}'
+                    : 'https://sapargo.kz/?tour=${tour.id}';
                 Clipboard.setData(ClipboardData(text: shareUrl));
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(

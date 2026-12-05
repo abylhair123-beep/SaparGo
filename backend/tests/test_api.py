@@ -971,7 +971,7 @@ def test_referral_system_blogger_flow():
     campaigns = me_res.json()
     assert len(campaigns) >= 1
     initial_code = campaigns[0]["code"]
-    assert "https://sapar.kz/?ref=" in campaigns[0]["referralUrl"]
+    assert "https://sapargo.kz/?ref=" in campaigns[0]["referralUrl"]
 
     # 3. Создание кастомной кампании
     custom_code = "ALIKHAN_INSTA"

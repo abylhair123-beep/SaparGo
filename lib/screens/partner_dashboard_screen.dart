@@ -48,7 +48,9 @@ class _PartnerDashboardScreenState extends State<PartnerDashboardScreen> with Si
       });
     } else {
       setState(() {
-        _errorMessage = 'Не удалось загрузить данные партнёрского кабинета';
+        _errorMessage = !ApiService.isLoggedIn || ApiService.lastReferralStatsStatus == 401
+            ? 'Войдите в аккаунт, чтобы открыть кабинет блогера'
+            : 'Не удалось загрузить данные партнёрского кабинета';
         _isLoading = false;
       });
     }
