@@ -992,7 +992,6 @@ class _TicketBookingSheetState extends State<_TicketBookingSheet> {
       customerEmail: email,
       documentNumber: doc,
       passengersCount: widget.passengersCount,
-      paymentMethod: _paymentMethod,
     );
 
     if (!mounted) return;
@@ -1010,6 +1009,7 @@ class _TicketBookingSheetState extends State<_TicketBookingSheet> {
     setState(() => _isSubmitting = true);
     final payment = await ApiService.initiatePayment(
       ticketBookingId: res.id,
+      paymentMethod: _paymentMethod,
       customerPhone: phone,
       customerEmail: email,
       customerName: name,
@@ -1129,7 +1129,8 @@ class _TicketBookingSheetState extends State<_TicketBookingSheet> {
               spacing: 8,
               runSpacing: 8,
               children: [
-                _paymentChip('Kaspi Pay (QR)', 'Kaspi Pay', const Color(0xFFF14635)),
+                _paymentChip('Kaspi QR', 'Kaspi Pay', const Color(0xFFF14635)),
+                _paymentChip('Счёт в Kaspi', 'Kaspi invoice', const Color(0xFFF14635)),
               ],
             ),
             const SizedBox(height: 18),

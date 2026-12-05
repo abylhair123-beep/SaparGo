@@ -372,6 +372,43 @@ async def xpayment_webhook(request: Request, db: Session = Depends(get_db)):
     return Response(status_code=200)
 
 
+@router.post("/{payment_id}/cancel", response_model=PaymentStatusResponse)
+def cancel_payment(payment_id: str, db: Session = Depends(get_db)):
+    """
+    Отмена неоплаченного платежа (клиент закрыл окно оплаты): QR/счёт
+    отменяется и в xPayment, чтобы по нему уже нельзя было заплатить.
+    Бронь остаётся ждать оплаты — можно оплатить заново.
+    """
+    payment = db.query(Payment).filter(Payment.id == payment_id).first()
+    if not payment:
+        raise HTTPException(status_code=404, detail="Платеж не найден")
+    if payment.status not in ("pending", "processing"):
+        return _payment_to_status_response(payment)
+
+    if payment.provider == "xpayment" and payment.external_transaction_id:
+        provider = XPaymentProvider()
+        try:
+            provider.cancel(payment.external_transaction_id, reason="Клиент отменил оплату на сайте")
+        except XPaymentError as e:
+            # Например, платёж уже оплачен/просрочен: берём актуальный статус из xPayment
+            logger.warning("[xPayment] cancel %s: %s", payment.id, e)
+        try:
+            data = provider.fetch_payment(payment.external_transaction_id)
+        except XPaymentError:
+            data = None
+        if data is not None:
+            _apply_xpayment_status(db, payment, data)
+            db.commit()
+            db.refresh(payment)
+            return _payment_to_status_response(payment)
+
+    payment.status = "cancelled"
+    payment.updated_at = datetime.now(timezone.utc)
+    db.commit()
+    db.refresh(payment)
+    return _payment_to_status_response(payment)
+
+
 @router.post("/{payment_id}/refund", response_model=PaymentRefundResponse)
 def refund_payment(
     payment_id: str,

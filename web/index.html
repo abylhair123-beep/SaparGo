@@ -133,7 +133,17 @@
     // ============ Service Worker Registration ============
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('sw.js').then((registration) => {
+        // Новый service worker взял управление -> один раз перезагружаем страницу,
+        // чтобы клиент сразу получил свежую версию сайта
+        let reloadedForNewSw = false;
+        const hadController = !!navigator.serviceWorker.controller;
+        navigator.serviceWorker.addEventListener('controllerchange', () => {
+          if (reloadedForNewSw || !hadController) return;
+          reloadedForNewSw = true;
+          window.location.reload();
+        });
+        navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then((registration) => {
+          registration.update();
           console.log('[SAPAR] Service Worker registered, scope:', registration.scope);
 
           // Check for updates periodically (every 60 min)

@@ -41,8 +41,9 @@ class _BookingScreenState extends State<BookingScreen> {
   bool _isCheckingReferral = false;
   bool _termsAccepted = true;
 
-  // Приём денег только через Kaspi Pay (xPayment).
-  static const _paymentMethods = ['Kaspi Pay'];
+  // Приём денег только через Kaspi Pay (xPayment): QR-код/ссылка или счёт на номер в Kaspi.
+  static const _paymentMethods = ['Kaspi QR', 'Счёт в Kaspi'];
+  static const _apiPaymentMethods = {'Kaspi QR': 'Kaspi Pay', 'Счёт в Kaspi': 'Kaspi invoice'};
   static const _serviceFee = 9800;
 
   int get _tourTotal => widget.tour.priceFrom * _guests;
@@ -156,6 +157,14 @@ class _BookingScreenState extends State<BookingScreen> {
       return;
     }
 
+    final phoneDigits = _phoneController.text.replaceAll(RegExp(r'\D'), '');
+    if (_paymentMethods[_paymentIndex] == 'Счёт в Kaspi' && phoneDigits.length < 10) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Укажите номер телефона, привязанный к Kaspi: на него придёт счёт')),
+      );
+      return;
+    }
+
     if (!_termsAccepted) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -169,14 +178,14 @@ class _BookingScreenState extends State<BookingScreen> {
     setState(() => _isSubmitting = true);
 
     try {
-      final method = _paymentMethods[_paymentIndex];
+      final method = _apiPaymentMethods[_paymentMethods[_paymentIndex]]!;
       final req = BookingRequest(
         tourId: widget.tour.id,
         customerName: _nameController.text.trim(),
         customerPhone: _phoneController.text.trim(),
         customerEmail: _emailController.text.trim(),
         guestsCount: _guests,
-        paymentMethod: method,
+        paymentMethod: 'Kaspi Pay',
         referralCode: _appliedReferralCode,
         termsAccepted: _termsAccepted,
       );

@@ -216,12 +216,20 @@ class _FakeXPayment:
                 "status": "PENDING",
                 "amount": json_body["amount"],
                 "merchant_order_id": json_body.get("merchant_order_id"),
+                "payer_phone": json_body.get("payer_phone"),
                 "environment": "sandbox",
             }
             res = dict(self.payments[pid])
             if path == "/v2/payments/link":
                 res["qr_token"] = f"https://pay.kaspi.kz/pay/{pid}"
             return res
+        if method == "POST" and path.endswith("/cancel"):
+            pid = path.split("/")[3]
+            if self.payments[pid]["status"] != "PENDING":
+                from app.payments.providers.xpayment import XPaymentError
+                raise XPaymentError(409, "xPayment 409: NOT_PENDING")
+            self.payments[pid]["status"] = "CANCELLED"
+            return dict(self.payments[pid])
         if method == "POST" and path.endswith("/refund"):
             pid = path.split("/")[3]
             self.refunds.append((pid, json_body))
@@ -354,6 +362,50 @@ def test_xpayment_config_problem_blocks_misconfigured_live(monkeypatch):
     monkeypatch.setattr(s, "xpayment_webhook_secret", "secret")
     assert p.config_problem() is None
     assert p.is_test_mode is False
+
+
+def test_kaspi_invoice_to_phone_and_cancel(fake_xpayment):
+    # Счёт на номер Kaspi: номер нормализуется в +7XXXXXXXXXX, QR нет
+    b_res = client.post("/api/v1/bookings", json={
+        "tourId": "antalya-7n",
+        "customerName": "Счёт Клиент",
+        "customerPhone": "8 (701) 234-56-78",
+        "customerEmail": "invoice@test.kz",
+        "guestsCount": 1,
+        "paymentMethod": "Kaspi Pay",
+    })
+    booking_id = b_res.json()["id"]
+    res = client.post("/api/v1/payments/initiate", json={
+        "bookingId": booking_id, "paymentMethod": "Kaspi invoice",
+    })
+    assert res.status_code == 201
+    pay = res.json()
+    assert pay["qrCodeData"] is None
+    ext_id = next(iter(fake_xpayment.payments))
+    assert fake_xpayment.payments[ext_id]["payer_phone"] == "+77012345678"
+
+    # Клиент закрыл окно: платёж отменяется и в xPayment, бронь не оплачена
+    c = client.post(f"/api/v1/payments/{pay['paymentId']}/cancel")
+    assert c.status_code == 200
+    assert c.json()["status"] == "failed"
+    assert fake_xpayment.payments[ext_id]["status"] == "CANCELLED"
+    assert client.get(f"/api/v1/bookings/{booking_id}").json()["status"] != "paid"
+
+
+def test_kaspi_invoice_rejects_bad_phone(fake_xpayment):
+    b_res = client.post("/api/v1/bookings", json={
+        "tourId": "antalya-7n",
+        "customerName": "Плохой Номер",
+        "customerPhone": "12345",
+        "customerEmail": "badphone@test.kz",
+        "guestsCount": 1,
+        "paymentMethod": "Kaspi Pay",
+    })
+    res = client.post("/api/v1/payments/initiate", json={
+        "bookingId": b_res.json()["id"], "paymentMethod": "Kaspi invoice",
+    })
+    assert res.status_code == 502
+    assert fake_xpayment.payments == {}
 
 
 def test_old_mock_webhooks_removed():

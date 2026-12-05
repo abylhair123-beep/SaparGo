@@ -26,6 +26,9 @@ class KaspiQrSheet extends StatefulWidget {
     return showModalBottomSheet(
       context: context,
       isScrollControlled: true,
+      // Закрыть можно только кнопкой «Отменить»: тогда платёж отменяется и в xPayment
+      isDismissible: false,
+      enableDrag: false,
       backgroundColor: Colors.transparent,
       builder: (_) => KaspiQrSheet(
         payment: payment,
@@ -96,6 +99,24 @@ class _KaspiQrSheetState extends State<KaspiQrSheet> {
 
   Future<void> _handleConfirm() => _check();
 
+  Future<void> _cancel() async {
+    _pollTimer?.cancel();
+    final navigator = Navigator.of(context);
+    final status = await ApiService.cancelPayment(widget.payment.paymentId);
+    if (!mounted || _done) return;
+    // Если клиент всё-таки успел оплатить — засчитываем оплату
+    if (status == 'success') {
+      _done = true;
+      navigator.pop();
+      widget.onPaymentSuccess();
+      return;
+    }
+    navigator.pop();
+  }
+
+  /// Счёт на номер телефона (без QR): клиент подтверждает его в приложении Kaspi.
+  bool get _isInvoice => widget.payment.qrCodeData == null || widget.payment.qrCodeData!.isEmpty;
+
   Future<void> _openKaspi() async {
     final link = widget.payment.deeplinkUrl ?? widget.payment.paymentUrl;
     if (link == null || link.isEmpty) return;
@@ -106,8 +127,7 @@ class _KaspiQrSheetState extends State<KaspiQrSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final qrData = widget.payment.qrCodeData ??
-        'https://kaspi.kz/pay?order_id=${widget.payment.bookingId}&amount=${widget.payment.amount}';
+    final qrData = widget.payment.qrCodeData ?? '';
 
     return Container(
       decoration: const BoxDecoration(
@@ -152,18 +172,23 @@ class _KaspiQrSheetState extends State<KaspiQrSheet> {
               ),
               const SizedBox(width: 8),
               Text(
-                'Оплата тура по QR',
+                _isInvoice ? 'Счёт отправлен в Kaspi' : 'Оплата по QR',
                 style: AppText.h3.copyWith(fontSize: 18),
               ),
             ],
           ),
           const SizedBox(height: 8),
           Text(
-            'Отсканируйте QR-код в приложении Kaspi.kz\nдля мгновенной оплаты',
+            _isInvoice
+                ? 'Откройте приложение Kaspi.kz: счёт придёт в уведомления\nи в раздел «Платежи». Подтвердите оплату там.'
+                : 'Отсканируйте QR-код в приложении Kaspi.kz\nили откройте ссылку на этом телефоне',
             textAlign: TextAlign.center,
             style: AppText.work(size: 13, color: AppColors.muted),
           ),
           const SizedBox(height: 20),
+          if (_isInvoice)
+            const Icon(Icons.mark_email_unread_outlined, size: 72, color: Color(0xFFF14635))
+          else
           Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
@@ -217,14 +242,20 @@ class _KaspiQrSheetState extends State<KaspiQrSheet> {
               ),
             ),
           const SizedBox(height: 8),
+          Text(
+            'Ждём подтверждения оплаты от Kaspi. Окно закроется само, как только деньги поступят.',
+            textAlign: TextAlign.center,
+            style: AppText.work(size: 12, color: AppColors.muted),
+          ),
+          const SizedBox(height: 8),
           PrimaryButton(
-            title: _isConfirming ? 'Проверка оплаты...' : 'Я оплатил в Kaspi',
+            title: _isConfirming ? 'Проверка оплаты...' : 'Проверить оплату',
             isLoading: _isConfirming,
             onTap: _handleConfirm,
           ),
           const SizedBox(height: 8),
           TextButton(
-            onPressed: () => Navigator.of(context).pop(),
+            onPressed: _cancel,
             child: Text(
               'Отменить',
               style: AppText.work(size: 14, color: AppColors.muted),

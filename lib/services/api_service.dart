@@ -1073,6 +1073,22 @@ class ApiService {
     return null;
   }
 
+  /// Отмена неоплаченного платежа (QR/счёт отменяется и в xPayment).
+  /// Возвращает итоговый статус платежа или null при ошибке сети.
+  static Future<String?> cancelPayment(String paymentId) async {
+    try {
+      final uri = Uri.parse('$baseUrl/payments/$paymentId/cancel');
+      final response = await http.post(uri, headers: _headers(withAuth: false)).timeout(const Duration(seconds: 15));
+      if (response.statusCode == 200) {
+        final data = jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
+        return data['status'] as String?;
+      }
+    } catch (e) {
+      debugPrint('[ApiService] cancelPayment error: $e');
+    }
+    return null;
+  }
+
   /// Получение статуса шлюза Kaspi Pay (xPayment)
   static Future<Map<String, dynamic>?> getPaymentConfigStatus() async {
     try {

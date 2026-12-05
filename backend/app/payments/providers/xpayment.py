@@ -47,6 +47,18 @@ XPAYMENT_STATUS_MAP: Dict[str, str] = {
 }
 
 
+def normalize_kz_phone(phone: Optional[str]) -> Optional[str]:
+    """Приводит номер к виду +77XXXXXXXXX (так его ждёт Kaspi/xPayment). None — если номер не похож на казахстанский."""
+    digits = "".join(ch for ch in (phone or "") if ch.isdigit())
+    if len(digits) == 11 and digits[0] in "78":
+        digits = "7" + digits[1:]
+    elif len(digits) == 10:
+        digits = "7" + digits
+    if len(digits) != 11 or not digits.startswith("7"):
+        return None
+    return "+" + digits
+
+
 class XPaymentError(RuntimeError):
     """Ошибка обращения к xPayment. status_code=0 — сеть/таймаут (ответа нет)."""
 
@@ -161,9 +173,10 @@ class XPaymentProvider(BasePaymentProvider):
         merchant_order_id = payment_id  # наш внутренний id платежа (PAY-...)
 
         if self.mode == "invoice":
+            customer_phone = normalize_kz_phone(customer_phone)
             if not customer_phone:
                 raise XPaymentError(
-                    0, "Для счёта на телефон нужен номер телефона клиента"
+                    0, "Для счёта в Kaspi нужен номер телефона в формате +7XXXXXXXXXX"
                 )
             body: Dict[str, Any] = {
                 "amount": amount,
@@ -250,6 +263,11 @@ class XPaymentProvider(BasePaymentProvider):
         return self._request(
             "POST", f"/v2/payments/{external_id}/refund", json_body=body or None
         )
+
+    def cancel(self, external_id: str, reason: Optional[str] = None) -> Dict[str, Any]:
+        """POST /v2/payments/{id}/cancel — отмена ещё не оплаченного платежа (QR или счёта)."""
+        body = {"reason": reason[:255]} if reason else None
+        return self._request("POST", f"/v2/payments/{external_id}/cancel", json_body=body)
 
     # --- Подпись вебхука ---
     @staticmethod
