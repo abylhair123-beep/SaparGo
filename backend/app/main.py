@@ -63,11 +63,6 @@ if settings.sentry_dsn:
 async def lifespan(app: FastAPI):
     # Initialize database tables and seed sample data
     Base.metadata.create_all(bind=engine)
-    from app.schema_sync import ensure_model_columns
-    try:
-        ensure_model_columns(engine)
-    except Exception:  # не роняем весь сайт из-за доращивания схемы
-        logging.getLogger(__name__).exception("Не удалось дорастить схему БД")
     db = SessionLocal()
     try:
         seed_data(db)
