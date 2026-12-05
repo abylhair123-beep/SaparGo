@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
@@ -21,9 +22,9 @@ class CreateTourScreen extends StatefulWidget {
 class _CreateTourScreenState extends State<CreateTourScreen> {
   final _formKey = GlobalKey<FormState>();
 
-  // Данные агентства (предзаполнены демо-агентством из сидов)
-  final _emailCtrl = TextEditingController(text: 'turan@sapar.kz');
-  final _passwordCtrl = TextEditingController(text: 'Agency123!');
+  // Данные агентства (в отладке предзаполнены демо-агентством из сидов)
+  final _emailCtrl = TextEditingController(text: kReleaseMode ? '' : 'turan@sapar.kz');
+  final _passwordCtrl = TextEditingController(text: kReleaseMode ? '' : 'Agency123!');
 
   // Поля тура
   final _titleCtrl = TextEditingController();
