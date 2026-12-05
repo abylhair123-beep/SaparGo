@@ -9,8 +9,8 @@ from sqlalchemy.orm import Session
 
 from app.auth.models import User
 from app.bookings.models import Booking
+from app.bookings.seats import apply_seat_change, seats_available
 from app.core.config import settings
-from app.core.cache import cache
 from app.database import get_db
 from app.dependencies import get_current_admin, get_current_user_optional
 from app.payments.models import Payment, XPaymentWebhookDelivery
@@ -79,14 +79,7 @@ def _set_order_status(db: Session, payment: Payment, booking_status: str) -> Non
     if payment.booking_id:
         booking = db.query(Booking).filter(Booking.id == payment.booking_id).first()
         if booking and booking.status != booking_status:
-            tour = booking.tour
-            # Места тура списываем при оплате и возвращаем при отмене оплаченной брони
-            if tour is not None and tour.seats_left is not None:
-                if booking_status == "paid" and booking.status != "paid":
-                    tour.seats_left = max(0, tour.seats_left - booking.guests_count)
-                elif booking_status == "cancelled" and booking.status == "paid":
-                    tour.seats_left += booking.guests_count
-                cache.delete_pattern("sapar:cache:tours:*")
+            apply_seat_change(booking, booking.status, booking_status)
             booking.status = booking_status
     if payment.ticket_booking_id:
         ticket = db.query(TicketBooking).filter(TicketBooking.id == payment.ticket_booking_id).first()
@@ -188,8 +181,13 @@ def initiate_payment(
     else:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Укажите bookingId или ticketBookingId")
 
-    if order.status in ("paid", "confirmed", "completed"):
+    if order.status in ("paid", "confirmed", "voucher_issued", "completed"):
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Заказ уже оплачен")
+    if booking is not None and not seats_available(booking):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Недостаточно свободных мест: осталось {booking.tour.seats_left}",
+        )
 
     provider = get_payment_provider(req.payment_method)
     payment_id = f"PAY-{uuid.uuid4().hex[:8].upper()}"

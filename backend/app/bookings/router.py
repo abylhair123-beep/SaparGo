@@ -4,6 +4,7 @@ from typing import List, Optional
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request, Response, status
 from sqlalchemy.orm import Session
 
+from app.bookings.seats import apply_seat_change
 from app.agencies.models import Agency
 from app.auth.models import User
 from app.bookings.models import Booking
@@ -287,6 +288,7 @@ def update_booking_status(
             raise HTTPException(status_code=403, detail="Нет прав на изменение статуса этого бронирования")
 
     previous_status = booking.status
+    apply_seat_change(booking, previous_status, status_in.status)
     booking.status = status_in.status
     db.commit()
     db.refresh(booking)

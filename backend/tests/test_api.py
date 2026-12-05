@@ -443,7 +443,8 @@ def test_tour_seats_taken_only_after_payment(fake_xpayment):
     # Неоплаченные брони места не занимают
     b1 = book()
     assert b1.status_code == 201
-    assert book().status_code == 201
+    b2 = book()
+    assert b2.status_code == 201
 
     pay = client.post("/api/v1/payments/initiate", json={"bookingId": b1.json()["id"]}).json()
     ext_id = next(iter(fake_xpayment.payments))
@@ -453,8 +454,21 @@ def test_tour_seats_taken_only_after_payment(fake_xpayment):
     db = TestingSessionLocal()
     assert db.query(Tour).filter(Tour.id == "antalya-7n").first().seats_left == 0
     db.close()
-    # Мест больше нет
+    # Мест больше нет: новую бронь и оплату второй брони не принимаем
     assert book().status_code == 400
+    assert client.post("/api/v1/payments/initiate", json={"bookingId": b2.json()["id"]}).status_code == 400
+
+    # Полный возврат оплаченной брони (даже уже подтверждённой агентством) возвращает места
+    from app.bookings.models import Booking
+    db = TestingSessionLocal()
+    db.query(Booking).filter(Booking.id == b1.json()["id"]).first().status = "confirmed"
+    db.commit()
+    db.close()
+    r = client.post(f"/api/v1/payments/{pay['paymentId']}/refund", json={}, headers=_admin_headers())
+    assert r.status_code == 200
+    db = TestingSessionLocal()
+    assert db.query(Tour).filter(Tour.id == "antalya-7n").first().seats_left == 2
+    db.close()
 
     db = TestingSessionLocal()
     db.query(Tour).filter(Tour.id == "antalya-7n").first().seats_left = original_seats

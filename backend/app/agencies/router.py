@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
+from app.bookings.seats import apply_seat_change
 from app.agencies.excel_export import generate_tourists_manifest_xlsx
 from app.agencies.models import Agency, AgencyPayoutRequest
 from app.agencies.schemas import (
@@ -272,6 +273,7 @@ def update_agency_booking_status(
         )
 
     old_status = booking.status
+    apply_seat_change(booking, old_status, payload.status)
     booking.status = payload.status
     if payload.note:
         timestamp_str = datetime.now().strftime("%Y-%m-%d %H:%M")
