@@ -13,7 +13,7 @@ logger = logging.getLogger("sapar.security")
 # Платёжные вебхуки, чья подпись считается по сырому телу запроса.
 RAW_BODY_WEBHOOK_PATHS = frozenset(
     f"{settings.api_v1_prefix}/payments/{provider}/webhook"
-    for provider in ("xpayment", "kaspi", "halyk")
+    for provider in ("xpayment",)
 )
 
 # Регулярные выражения для обнаружения и нейтрализации опасных XSS инъекций

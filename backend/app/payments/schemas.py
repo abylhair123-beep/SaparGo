@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import Any, Dict, Optional
+from typing import Optional
 from pydantic import BaseModel, Field
 
 
@@ -49,53 +49,6 @@ class PaymentStatusResponse(BaseModel):
     model_config = {
         "populate_by_name": True,
         "from_attributes": True,
-    }
-
-
-class KaspiWebhookPayload(BaseModel):
-    order_id: str = Field(alias="orderId")
-    transaction_id: Optional[str] = Field(default=None, alias="transactionId")
-    status: str  # "paid", "cancelled", "failed"
-    amount: Optional[int] = None
-    signature: Optional[str] = None
-
-    model_config = {
-        "populate_by_name": True,
-    }
-
-
-class KaspiWebhookResponse(BaseModel):
-    result: str = "ok"
-    order_id: str = Field(alias="orderId")
-    status: str
-
-    model_config = {
-        "populate_by_name": True,
-    }
-
-
-class HalykWebhookPayload(BaseModel):
-    invoice_id: str = Field(alias="invoiceId")
-    order_id: Optional[str] = Field(default=None, alias="orderId")
-    status: str  # "paid", "success", "confirmed", "failed", "cancelled"
-    amount: int
-    currency: str = "KZT"
-    reference: Optional[str] = None
-    approval_code: Optional[str] = Field(default=None, alias="approvalCode")
-    signature: Optional[str] = None
-
-    model_config = {
-        "populate_by_name": True,
-    }
-
-
-class HalykWebhookResponse(BaseModel):
-    result: str = "ok"
-    invoice_id: str = Field(alias="invoiceId")
-    status: str
-
-    model_config = {
-        "populate_by_name": True,
     }
 
 

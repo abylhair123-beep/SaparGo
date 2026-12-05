@@ -1101,8 +1101,6 @@ class _TicketBookingSheetState extends State<_TicketBookingSheet> {
               runSpacing: 8,
               children: [
                 _paymentChip('Kaspi Pay (QR)', 'Kaspi Pay', const Color(0xFFF14635)),
-                _paymentChip('Карта Visa/MC', 'Банковская карта', const Color(0xFF1E3A8A)),
-                _paymentChip('Halyk QR', 'Halyk Bank', const Color(0xFF007A33)),
               ],
             ),
             const SizedBox(height: 18),

@@ -187,17 +187,17 @@ def test_reviews():
     assert any(r["authorName"] == "Нурлан" for r in reviews)
 
 
-# --- Тесты платежной системы Kaspi Pay и Halyk Bank ---
+# --- Тесты платежной системы (только Kaspi Pay через xPayment) ---
 
 def test_payment_config_status():
     res = client.get("/api/v1/payments/config-status")
     assert res.status_code == 200
     data = res.json()
-    assert "kaspi" in data
-    assert "halyk" in data
+    assert "xpayment" in data
     assert "compliance" in data
-    assert data["kaspi"]["isTestMode"] is True
-    assert data["halyk"]["isTestMode"] is True
+    # Заглушки карты/Halyk/прямого Kaspi убраны
+    assert "kaspi" not in data
+    assert "halyk" not in data
     assert "ready_for_bank_review" in data["compliance"]["status"]
 
 
@@ -356,8 +356,18 @@ def test_xpayment_config_problem_blocks_misconfigured_live(monkeypatch):
     assert p.is_test_mode is False
 
 
-def test_kaspi_webhook():
-    # Старый прямой провайдер Kaspi (kaspi-direct) и его вебхук остаются рабочими
+def test_old_mock_webhooks_removed():
+    # Вебхуки заглушек Kaspi-direct и Halyk убраны: через них можно было
+    # пометить бронь оплаченной без денег.
+    for path in ("/api/v1/payments/kaspi/webhook", "/api/v1/payments/halyk/webhook"):
+        res = client.post(path, json={"orderId": "x", "invoiceId": "x", "status": "paid"})
+        assert res.status_code in (404, 405)
+
+
+@pytest.mark.parametrize("method", ["card", "Карта", "Halyk Bank", "kaspi-direct"])
+def test_any_method_goes_through_xpayment(fake_xpayment, method):
+    # Любой способ оплаты теперь идёт только через xPayment, а /confirm
+    # не делает бронь оплаченной, пока xPayment не подтвердит платёж.
     b_res = client.post("/api/v1/bookings", json={
         "tourId": "antalya-7n",
         "customerName": "Гульнар",
@@ -367,67 +377,15 @@ def test_kaspi_webhook():
         "paymentMethod": "Kaspi Pay",
     })
     booking_id = b_res.json()["id"]
-
     pay_res = client.post("/api/v1/payments/initiate", json={
         "bookingId": booking_id,
-        "paymentMethod": "kaspi-direct",
+        "paymentMethod": method,
     })
     assert pay_res.status_code == 201
+    assert pay_res.json()["provider"] == "xpayment"
     payment_id = pay_res.json()["paymentId"]
-
-    # Отправляем вебхук от Kaspi
-    webhook_res = client.post("/api/v1/payments/kaspi/webhook", json={
-        "orderId": payment_id,
-        "status": "paid",
-        "amount": 245000 + 9800,
-    })
-    assert webhook_res.status_code == 200
-    assert webhook_res.json()["status"] == "success"
-
-
-def test_halyk_epay_and_webhook_flow():
-    # 1. Создаем бронь с оплатой через Halyk Bank
-    b_res = client.post("/api/v1/bookings", json={
-        "tourId": "dubai-5n",
-        "customerName": "Нурлан Султанов",
-        "customerPhone": "+7 701 444 33 22",
-        "customerEmail": "nurlan@halyk.kz",
-        "guestsCount": 2,
-        "paymentMethod": "Halyk Bank",
-    })
-    assert b_res.status_code == 201
-    booking_id = b_res.json()["id"]
-
-    # 2. Инициируем платеж через Halyk E-Pay
-    pay_res = client.post("/api/v1/payments/initiate", json={
-        "bookingId": booking_id,
-        "paymentMethod": "Halyk Bank",
-    })
-    assert pay_res.status_code == 201
-    pay_data = pay_res.json()
-    payment_id = pay_data["paymentId"]
-    assert pay_data["provider"] == "halyk"
-    assert "epay.halykbank.kz" in pay_data["paymentUrl"]
-    assert "homebank://" in pay_data["deeplinkUrl"]
-    assert pay_data["status"] == "pending"
-
-    # 3. Эмулируем входящий вебхук от Halyk E-Pay после оплаты картой / Apple Pay
-    webhook_res = client.post("/api/v1/payments/halyk/webhook", json={
-        "invoiceId": payment_id,
-        "orderId": booking_id,
-        "status": "confirmed",
-        "amount": 350000 * 2,
-        "currency": "KZT",
-        "approvalCode": "HALYK123456",
-    })
-    assert webhook_res.status_code == 200
-    assert webhook_res.json()["result"] == "ok"
-    assert webhook_res.json()["status"] == "success"
-
-    # 4. Проверяем, что бронь стала 'paid'
-    check_booking = client.get(f"/api/v1/bookings/{booking_id}")
-    assert check_booking.status_code == 200
-    assert check_booking.json()["status"] == "paid"
+    assert client.post(f"/api/v1/payments/{payment_id}/confirm").json()["status"] != "success"
+    assert client.get(f"/api/v1/bookings/{booking_id}").json()["status"] != "paid"
 
 
 def test_payment_refund_flow(fake_xpayment):
