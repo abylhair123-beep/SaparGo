@@ -209,6 +209,9 @@ class _FakeXPayment:
         self.refunds = []
 
     def request(self, provider, method, path, *, json_body=None, idempotency_key=None):
+        if method == "POST" and path == "/v2/payments" and json_body.get("payer_phone") == "+77770000000":
+            from app.payments.providers.xpayment import XPaymentError
+            raise XPaymentError(422, "xPayment 422: KASPI_CLIENT_NOT_FOUND")
         if method == "POST" and path in ("/v2/payments/link", "/v2/payments"):
             pid = "xp-" + uuid_mod.uuid4().hex[:12]
             self.payments[pid] = {
@@ -406,6 +409,57 @@ def test_kaspi_invoice_rejects_bad_phone(fake_xpayment):
     })
     assert res.status_code == 502
     assert fake_xpayment.payments == {}
+
+
+def test_kaspi_invoice_unknown_number_friendly_error(fake_xpayment):
+    b_res = client.post("/api/v1/bookings", json={
+        "tourId": "antalya-7n", "customerName": "Нет Kaspi",
+        "customerPhone": "+7 777 000 00 00", "customerEmail": "nokaspi@test.kz",
+        "guestsCount": 1, "paymentMethod": "Kaspi Pay",
+    })
+    res = client.post("/api/v1/payments/initiate", json={
+        "bookingId": b_res.json()["id"], "paymentMethod": "Kaspi invoice",
+    })
+    assert res.status_code == 502
+    assert "не зарегистрирован в Kaspi" in res.json()["detail"]
+
+
+def test_tour_seats_taken_only_after_payment(fake_xpayment):
+    from app.tours.models import Tour
+    db = TestingSessionLocal()
+    tour = db.query(Tour).filter(Tour.id == "antalya-7n").first()
+    original_seats = tour.seats_left
+    tour.seats_left = 2
+    db.commit()
+    db.close()
+
+    def book():
+        return client.post("/api/v1/bookings", json={
+            "tourId": "antalya-7n", "customerName": "Места Тест",
+            "customerPhone": "+7 701 111 22 33", "customerEmail": "seats@test.kz",
+            "guestsCount": 2, "paymentMethod": "Kaspi Pay",
+        })
+
+    # Неоплаченные брони места не занимают
+    b1 = book()
+    assert b1.status_code == 201
+    assert book().status_code == 201
+
+    pay = client.post("/api/v1/payments/initiate", json={"bookingId": b1.json()["id"]}).json()
+    ext_id = next(iter(fake_xpayment.payments))
+    fake_xpayment.payments[ext_id]["status"] = "COMPLETED"
+    assert client.post(f"/api/v1/payments/{pay['paymentId']}/confirm").json()["status"] == "success"
+
+    db = TestingSessionLocal()
+    assert db.query(Tour).filter(Tour.id == "antalya-7n").first().seats_left == 0
+    db.close()
+    # Мест больше нет
+    assert book().status_code == 400
+
+    db = TestingSessionLocal()
+    db.query(Tour).filter(Tour.id == "antalya-7n").first().seats_left = original_seats
+    db.commit()
+    db.close()
 
 
 def test_old_mock_webhooks_removed():

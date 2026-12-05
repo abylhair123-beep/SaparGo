@@ -1019,7 +1019,9 @@ class _TicketBookingSheetState extends State<_TicketBookingSheet> {
 
     if (payment == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Не удалось создать оплату Kaspi. Проверьте интернет и попробуйте ещё раз.')),
+        SnackBar(
+          content: Text(ApiService.lastPaymentError ?? 'Не удалось создать оплату Kaspi. Проверьте интернет и попробуйте ещё раз.'),
+        ),
       );
       return;
     }
