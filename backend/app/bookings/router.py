@@ -87,7 +87,9 @@ def create_booking(
         )
 
     tour_price = tour.price_from
-    service_fee = 9800
+    # Тестовые туры (id начинается с "test-") — без сервисного сбора,
+    # чтобы можно было проверить реальную оплату на маленькую сумму.
+    service_fee = 0 if tour.id.startswith("test-") else 9800
     guests = max(1, booking_in.guests_count)
     total_price = (tour_price * guests) + service_fee
 

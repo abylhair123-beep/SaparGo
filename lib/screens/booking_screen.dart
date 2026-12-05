@@ -44,7 +44,8 @@ class _BookingScreenState extends State<BookingScreen> {
   // Приём денег только через Kaspi Pay (xPayment): QR-код/ссылка или счёт на номер в Kaspi.
   static const _paymentMethods = ['Kaspi QR', 'Счёт в Kaspi'];
   static const _apiPaymentMethods = {'Kaspi QR': 'Kaspi Pay', 'Счёт в Kaspi': 'Kaspi invoice'};
-  static const _serviceFee = 9800;
+  // Тестовые туры (id начинается с "test-") — без сервисного сбора (так же считает сервер)
+  int get _serviceFee => widget.tour.id.startsWith('test-') ? 0 : 9800;
 
   int get _tourTotal => widget.tour.priceFrom * _guests;
   int get _total => _tourTotal + _serviceFee; // полная сумма без скидок (для отображения)
