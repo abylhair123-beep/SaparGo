@@ -1120,11 +1120,30 @@ class ApiService {
         debugPrint('[ApiService] getFavorites error: $e');
       }
     }
-    // Гость: избранное хранится локально по id, сами туры берём из каталога
-    // (в отладке без сервера getTours вернёт демо-туры).
+    // Гость: избранное хранится локально по id — загружаем каждый тур по id,
+    // чтобы не зависеть от первой страницы каталога.
     if (_localFavoriteIds.isEmpty) return [];
-    final all = await getTours();
-    return all.where((t) => _localFavoriteIds.contains(t.id)).toList();
+    final ids = _localFavoriteIds.toList();
+    final loaded = await Future.wait(ids.map(_fetchTourById));
+    final tours = loaded.whereType<Tour>().toList();
+    if (tours.isEmpty && !kReleaseMode) {
+      // Отладка без сервера — демо-туры.
+      return mockTours.where((t) => _localFavoriteIds.contains(t.id)).toList();
+    }
+    return tours;
+  }
+
+  static Future<Tour?> _fetchTourById(String id) async {
+    try {
+      final uri = Uri.parse('$baseUrl/tours/${Uri.encodeComponent(id)}');
+      final response = await http.get(uri).timeout(const Duration(seconds: 4));
+      if (response.statusCode == 200) {
+        return Tour.fromJson(jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>);
+      }
+    } catch (e) {
+      debugPrint('[ApiService] fetchTourById($id) error: $e');
+    }
+    return null;
   }
 
   static Future<bool> toggleFavorite(String tourId) async {
