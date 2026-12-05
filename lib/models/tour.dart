@@ -101,7 +101,9 @@ class Tour {
 
   bool get hasDiscount => oldPrice != null && oldPrice! > priceFrom;
   String? get oldPriceFormatted => oldPrice != null ? '${_formatThousands(oldPrice!)} ₸' : null;
-  String? get monthlyFormatted => monthlyPayment != null ? '${_formatThousands(monthlyPayment!)} ₸' : null;
+  // Рассрочку сейчас не принимаем (оплата только Kaspi через xPayment),
+  // поэтому плашки «Рассрочка 0-0-12» не показываем нигде.
+  String? get monthlyFormatted => null;
 
   /// Список всех фото тура (если передан photoUrls — используем его,
   /// иначе оборачиваем одиночный photoUrl, либо пустой список).

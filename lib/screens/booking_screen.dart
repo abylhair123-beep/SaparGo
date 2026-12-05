@@ -207,8 +207,8 @@ class _BookingScreenState extends State<BookingScreen> {
       // Оплату создать не удалось — не показываем «успех», бронь ждёт оплаты
       if (paymentData == null) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Не удалось создать оплату Kaspi. Проверьте интернет и попробуйте ещё раз.'),
+          SnackBar(
+            content: Text(ApiService.lastPaymentError ?? 'Не удалось создать оплату Kaspi. Проверьте интернет и попробуйте ещё раз.'),
           ),
         );
         return;

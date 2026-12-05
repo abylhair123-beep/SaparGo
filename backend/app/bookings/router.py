@@ -4,12 +4,12 @@ from typing import List, Optional
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request, Response, status
 from sqlalchemy.orm import Session
 
+from app.bookings.seats import apply_seat_change
 from app.agencies.models import Agency
 from app.auth.models import User
 from app.bookings.models import Booking
 from app.bookings.schemas import BookingCreate, BookingResponse, BookingStatusUpdate
 from app.bookings.voucher import build_travel_voucher_pdf
-from app.core.cache import cache
 from app.database import get_db
 from app.dependencies import get_current_user, get_current_user_optional
 from app.notifications.service import (
@@ -146,15 +146,10 @@ def create_booking(
     )
     db.add(booking)
 
-    # Списываем забронированные места (если ведём учёт по туру)
-    if tour.seats_left is not None:
-        tour.seats_left = max(0, tour.seats_left - guests)
-
+    # Места списываются только после подтверждённой оплаты (см. payments/router.py):
+    # иначе неоплаченные/брошенные брони «съедали» места тура.
     db.commit()
     db.refresh(booking)
-
-    # Каталог кэшируется — сбрасываем кэш, чтобы новый остаток мест подтянулся
-    cache.delete_pattern("sapar:cache:tours:*")
 
     # Уведомления о новой брони (Telegram агентству + Email клиенту) — в фоне,
     # чтобы ответ не тормозил и сбой отправки не ломал бронирование.
@@ -293,6 +288,7 @@ def update_booking_status(
             raise HTTPException(status_code=403, detail="Нет прав на изменение статуса этого бронирования")
 
     previous_status = booking.status
+    apply_seat_change(booking, previous_status, status_in.status)
     booking.status = status_in.status
     db.commit()
     db.refresh(booking)

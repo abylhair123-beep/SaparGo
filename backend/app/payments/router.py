@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.auth.models import User
 from app.bookings.models import Booking
+from app.bookings.seats import apply_seat_change, seats_available
 from app.core.config import settings
 from app.database import get_db
 from app.dependencies import get_current_admin, get_current_user_optional
@@ -77,7 +78,8 @@ def _set_order_status(db: Session, payment: Payment, booking_status: str) -> Non
     """Переносит статус оплаты на заказ: бронь тура или билет."""
     if payment.booking_id:
         booking = db.query(Booking).filter(Booking.id == payment.booking_id).first()
-        if booking:
+        if booking and booking.status != booking_status:
+            apply_seat_change(booking, booking.status, booking_status)
             booking.status = booking_status
     if payment.ticket_booking_id:
         ticket = db.query(TicketBooking).filter(TicketBooking.id == payment.ticket_booking_id).first()
@@ -88,6 +90,22 @@ def _set_order_status(db: Session, payment: Payment, booking_status: str) -> Non
             elif booking_status == "cancelled" and ticket.status == "paid" and ticket.flight:
                 ticket.flight.available_seats += ticket.passengers_count
             ticket.status = booking_status
+
+
+_XPAYMENT_ERROR_TEXTS = {
+    "KASPI_CLIENT_NOT_FOUND": "Этот номер не зарегистрирован в Kaspi. Укажите номер, к которому привязан Kaspi, или выберите оплату по Kaspi QR.",
+    "INVALID_PHONE": "Неверный номер телефона. Укажите номер Kaspi в формате +7XXXXXXXXXX.",
+}
+
+
+def _friendly_payment_error(raw: str) -> str:
+    """Понятный клиенту текст вместо кода ошибки xPayment."""
+    for code, text in _XPAYMENT_ERROR_TEXTS.items():
+        if code in raw:
+            return text
+    if "номер телефона" in raw:
+        return raw
+    return "Не удалось создать оплату Kaspi. Попробуйте ещё раз или выберите другой способ (Kaspi QR / счёт)."
 
 
 def _payment_to_status_response(p: Payment) -> PaymentStatusResponse:
@@ -163,8 +181,13 @@ def initiate_payment(
     else:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Укажите bookingId или ticketBookingId")
 
-    if order.status in ("paid", "confirmed", "completed"):
+    if order.status in ("paid", "confirmed", "voucher_issued", "completed"):
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Заказ уже оплачен")
+    if booking is not None and not seats_available(booking):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Недостаточно свободных мест: осталось {booking.tour.seats_left}",
+        )
 
     provider = get_payment_provider(req.payment_method)
     payment_id = f"PAY-{uuid.uuid4().hex[:8].upper()}"
@@ -185,9 +208,10 @@ def initiate_payment(
             return_url=req.return_url,
         )
     except Exception as e:
+        logger.warning("[xPayment] не удалось создать платёж для %s (%s): %s", order.id, req.payment_method, e)
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
-            detail=f"Ошибка платежного провайдера: {str(e)}",
+            detail=_friendly_payment_error(str(e)),
         )
 
     payment = Payment(

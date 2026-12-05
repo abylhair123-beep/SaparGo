@@ -210,7 +210,19 @@ class ApiService {
       }
       // В любом случае убираем токен из открытого хранилища.
       await prefs.remove('auth_token');
-      final userJson = prefs.getString('auth_user');
+      // Старые «офлайн»-сессии (демо-вход без сервера, напр. «Айгерим Смагулова»)
+      // больше не поддерживаются: выходим из них, чтобы в брони не подставлялись чужие данные.
+      if (_token != null && _token!.startsWith('local-offline-token')) {
+        _token = null;
+        try {
+          await _secureStorage.delete(key: _tokenKey);
+        } catch (_) {}
+        await prefs.remove('auth_user');
+      }
+      final userJson = _token == null ? null : prefs.getString('auth_user');
+      if (userJson == null) {
+        await prefs.remove('auth_user');
+      }
       if (userJson != null) {
         _currentUser = AppUser.fromJson(jsonDecode(userJson) as Map<String, dynamic>);
         userNotifier.value = _currentUser;
@@ -243,59 +255,6 @@ class ApiService {
     return headers;
   }
 
-  static AppUser _createMockUser({
-    required String email,
-    String? fullName,
-    String? phone,
-    String? role,
-  }) {
-    final cleanEmail = email.trim().toLowerCase();
-    if (cleanEmail == 'aigerim@mail.kz' || cleanEmail.contains('aigerim')) {
-      return AppUser(
-        id: 'usr-client-1',
-        email: 'aigerim@mail.kz',
-        fullName: 'Айгерим Смагулова',
-        phone: phone ?? '+7 777 123 4567',
-        role: 'client',
-        isEmailVerified: true,
-        isPhoneVerified: true,
-      );
-    }
-    if (cleanEmail == 'turan@sapar.kz' || cleanEmail.contains('turan')) {
-      return AppUser(
-        id: 'usr-agency-1',
-        email: 'turan@sapar.kz',
-        fullName: 'Turan Travel (Ольга)',
-        phone: phone ?? '+7 701 555 7788',
-        role: 'agency',
-        isEmailVerified: true,
-        isPhoneVerified: true,
-      );
-    }
-    if (cleanEmail == 'admin@sapar.kz' || cleanEmail.contains('admin')) {
-      return AppUser(
-        id: 'usr-admin-1',
-        email: 'admin@sapar.kz',
-        fullName: 'Администратор SAPAR',
-        phone: phone ?? '+7 777 000 0001',
-        role: 'admin',
-        isEmailVerified: true,
-        isPhoneVerified: true,
-      );
-    }
-    return AppUser(
-      id: 'usr-local-${DateTime.now().millisecondsSinceEpoch}',
-      email: cleanEmail,
-      fullName: (fullName != null && fullName.trim().isNotEmpty)
-          ? fullName.trim()
-          : (cleanEmail.contains('@') ? cleanEmail.split('@').first : 'Пользователь'),
-      phone: phone?.trim(),
-      role: role ?? 'client',
-      isEmailVerified: true,
-      isPhoneVerified: true,
-    );
-  }
-
   /// Вход по логину и паролю
   static Future<AppUser?> login(String email, String password, {bool retry = false}) async {
     lastAuthError = null;
@@ -310,7 +269,7 @@ class ApiService {
             headers: _headers(withAuth: false),
             body: jsonEncode({'email': cleanEmail, 'password': password}),
           )
-          .timeout(const Duration(seconds: 2));
+          .timeout(const Duration(seconds: 10));
 
       if (response.statusCode == 200) {
         final data = jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
@@ -341,19 +300,12 @@ class ApiService {
         return null;
       }
     } catch (e) {
-      debugPrint('[ApiService] Server unreachable ($e), falling back to local offline user session');
+      debugPrint('[ApiService] login error: $e');
     }
 
-    // Офлайн/демо фоллбек: мгновенный гарантированный вход
-    _token = 'local-offline-token-${DateTime.now().millisecondsSinceEpoch}';
-    _currentUser = _createMockUser(email: cleanEmail);
-    userNotifier.value = _currentUser;
-
-    final prefs = await SharedPreferences.getInstance();
-    await _persistToken(_token!);
-    await prefs.setString('auth_user', jsonEncode(_currentUser!.toJson()));
-    await syncFavorites();
-    return _currentUser;
+    // Без сервера не входим: демо-вход подставлял чужие данные в брони и оплату.
+    lastAuthError ??= 'Нет связи с сервером. Проверьте интернет и попробуйте ещё раз.';
+    return null;
   }
 
   /// Регистрация нового аккаунта
@@ -385,7 +337,7 @@ class ApiService {
               'agency_name': agencyName?.trim(),
             }),
           )
-          .timeout(const Duration(seconds: 2));
+          .timeout(const Duration(seconds: 10));
 
       if (response.statusCode == 201 || response.statusCode == 200) {
         final data = jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
@@ -416,26 +368,11 @@ class ApiService {
         return null;
       }
     } catch (e) {
-      debugPrint('[ApiService] Server unreachable ($e), registering locally in offline mode');
+      debugPrint('[ApiService] register error: $e');
     }
 
-    // Офлайн регистрация: мгновенно создаем аккаунт локально
-    _token = 'local-offline-token-${DateTime.now().millisecondsSinceEpoch}';
-    _currentUser = AppUser(
-      id: 'usr-local-${DateTime.now().millisecondsSinceEpoch}',
-      email: cleanEmail,
-      fullName: fullName.trim(),
-      phone: phone?.trim(),
-      role: role,
-      isEmailVerified: true,
-      isPhoneVerified: true,
-    );
-    userNotifier.value = _currentUser;
-
-    final prefs = await SharedPreferences.getInstance();
-    await _persistToken(_token!);
-    await prefs.setString('auth_user', jsonEncode(_currentUser!.toJson()));
-    return _currentUser;
+    lastAuthError ??= 'Нет связи с сервером. Проверьте интернет и попробуйте ещё раз.';
+    return null;
   }
 
   /// Получение профиля текущего пользователя
@@ -1017,6 +954,9 @@ class ApiService {
 
   // ==================== ПЛАТЕЖИ ====================
 
+  /// Текст ошибки сервера при последней неудачной попытке создать оплату.
+  static String? lastPaymentError;
+
   /// Инициализация платежа Kaspi Pay через xPayment
   static Future<PaymentResponseData?> initiatePayment({
     String? bookingId,
@@ -1044,11 +984,19 @@ class ApiService {
           .timeout(const Duration(seconds: 6));
 
       if (response.statusCode == 200 || response.statusCode == 201) {
+        lastPaymentError = null;
         final data = jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
         return PaymentResponseData.fromJson(data);
       }
+      try {
+        final data = jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
+        lastPaymentError = data['detail']?.toString();
+      } catch (_) {
+        lastPaymentError = null;
+      }
     } catch (e) {
       debugPrint('[ApiService] Payment initiation error: $e');
+      lastPaymentError = null;
     }
 
     // Без ответа сервера оплату не показываем: фейковый QR = оплата «в никуда».
