@@ -73,6 +73,11 @@ class InputSanitizationMiddleware(BaseHTTPMiddleware):
     """Проверяет входящие JSON-запросы на наличие XSS-пейлоадов и санитизирует тело."""
 
     async def dispatch(self, request: Request, call_next: RequestResponseEndpoint) -> Response:
+        # Вебхуки платёжных систем подписываются по СЫРОМУ телу (HMAC).
+        # Пересборка JSON меняет байты (пробелы, экранирование) и ломает подпись,
+        # поэтому тело вебхуков передаём в обработчик без изменений.
+        if request.url.path.endswith("/webhook"):
+            return await call_next(request)
         if request.method in ("POST", "PUT", "PATCH"):
             content_type = request.headers.get("content-type", "")
             if "application/json" in content_type:

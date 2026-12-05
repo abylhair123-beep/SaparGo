@@ -1604,6 +1604,23 @@ def test_xpayment_webhook_valid_unknown_payment_200(monkeypatch):
     assert res.status_code == 200
 
 
+def test_xpayment_webhook_compact_json_signature_200(monkeypatch):
+    # xPayment шлёт компактный JSON (без пробелов). Подпись должна сойтись
+    # по сырым байтам: middleware не вправе пересобирать тело вебхука.
+    monkeypatch.setattr(_settings, "xpayment_webhook_secret", _XP_TEST_SECRET)
+    monkeypatch.setattr(
+        _XPProvider, "fetch_payment", lambda self, pid: {"status": "COMPLETED", "amount": 100}
+    )
+    body = _json.loads(_xp_event("pay-compact-" + _uuid.uuid4().hex, str(_uuid.uuid4())))
+    raw = _json.dumps(body, separators=(",", ":")).encode("utf-8")
+    res = client.post(
+        _XP_WEBHOOK_URL,
+        content=raw,
+        headers={"X-xPayment-Signature": _xp_sign(raw), "Content-Type": "application/json"},
+    )
+    assert res.status_code == 200
+
+
 def test_xpayment_webhook_updates_order(monkeypatch):
     monkeypatch.setattr(_settings, "xpayment_webhook_secret", _XP_TEST_SECRET)
     monkeypatch.setattr(
