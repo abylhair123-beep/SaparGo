@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
+import 'screens/auth_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/onboarding_screen.dart';
 import 'services/api_service.dart';
@@ -44,9 +45,24 @@ class SaparApp extends StatelessWidget {
             GlobalWidgetsLocalizations.delegate,
             GlobalCupertinoLocalizations.delegate,
           ],
-          home: ApiService.hasSeenOnboarding ? const HomeScreen() : const OnboardingScreen(),
+          home: _startScreen(),
         );
       },
+    );
+  }
+
+  /// Стартовый экран:
+  /// 1) не прошёл онбординг → онбординг;
+  /// 2) прошёл, но не вошёл → авторизация (а не каталог «как будто вошёл»);
+  /// 3) вошёл → каталог.
+  Widget _startScreen() {
+    if (!ApiService.hasSeenOnboarding) return const OnboardingScreen();
+    if (ApiService.isLoggedIn) return const HomeScreen();
+    return AuthScreen(
+      onSuccess: () =>
+          NotificationService.navigatorKey.currentState?.pushReplacement(
+        MaterialPageRoute(builder: (_) => const HomeScreen()),
+      ),
     );
   }
 }

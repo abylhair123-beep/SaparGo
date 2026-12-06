@@ -15,9 +15,10 @@ enum AuthMode {
 }
 
 class AuthScreen extends StatefulWidget {
-  const AuthScreen({super.key, this.onSuccess});
+  const AuthScreen({super.key, this.onSuccess, this.initialMode = AuthMode.login});
 
   final VoidCallback? onSuccess;
+  final AuthMode initialMode;
 
   @override
   State<AuthScreen> createState() => _AuthScreenState();
@@ -42,6 +43,12 @@ class _AuthScreenState extends State<AuthScreen> {
 
   String _selectedRole = 'client';
   String _activeResetIdentifier = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _mode = widget.initialMode;
+  }
 
   @override
   void dispose() {

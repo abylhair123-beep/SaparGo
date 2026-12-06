@@ -1,15 +1,85 @@
 import 'package:flutter/material.dart';
 import '../services/api_service.dart';
+import '../services/notification_service.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_text_styles.dart';
 import '../widgets/primary_button.dart';
+import '../widgets/sapar_logo.dart';
+import 'auth_screen.dart';
 import 'home_screen.dart';
 
-class OnboardingScreen extends StatelessWidget {
+class OnboardingScreen extends StatefulWidget {
   const OnboardingScreen({super.key});
 
   @override
+  State<OnboardingScreen> createState() => _OnboardingScreenState();
+}
+
+class _OnboardingScreenState extends State<OnboardingScreen> {
+  final _controller = PageController();
+  int _page = 0;
+
+  static const List<_SlideData> _slides = [
+    _SlideData(
+      title: 'Все туры —\nв одном приложении',
+      subtitle:
+          'Сравнивайте предложения турагентств и находите лучшее за пару '
+          'минут — без звонков и очередей.',
+    ),
+    _SlideData(
+      icon: Icons.sell_outlined,
+      title: 'Честные цены\nи онлайн-бронь',
+      subtitle:
+          'Следите за ценами, сравнивайте варианты и бронируйте тур прямо '
+          'с телефона в любое удобное время.',
+    ),
+    _SlideData(
+      icon: Icons.verified_user_outlined,
+      title: 'Безопасная оплата\nи электронные билеты',
+      subtitle:
+          'Оплата через Kaspi Pay, электронные ваучеры и поддержка на '
+          'связи на всех этапах поездки.',
+    ),
+  ];
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _next() {
+    if (_page < _slides.length - 1) {
+      _controller.nextPage(
+        duration: const Duration(milliseconds: 280),
+        curve: Curves.easeOut,
+      );
+    } else {
+      _finish();
+    }
+  }
+
+  /// Завершение онбординга: переходим сразу к регистрации, чтобы не
+  /// показывать каталог так, будто пользователь уже вошёл.
+  void _finish() {
+    ApiService.markOnboardingSeen();
+    Navigator.of(context).pushReplacement(
+      MaterialPageRoute(
+        builder: (_) => AuthScreen(
+          initialMode: AuthMode.register,
+          onSuccess: () =>
+              NotificationService.navigatorKey.currentState?.pushReplacement(
+            MaterialPageRoute(builder: (_) => const HomeScreen()),
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final isLast = _page == _slides.length - 1;
+
     return Scaffold(
       backgroundColor: AppColors.tealDark,
       body: SafeArea(
@@ -21,17 +91,23 @@ class OnboardingScreen extends StatelessWidget {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(
-                    'SAPAR',
-                    style: AppText.sora(
-                      size: 15,
-                      weight: FontWeight.w800,
-                      color: Colors.white,
-                      letterSpacing: 1.2,
-                    ),
+                  Row(
+                    children: [
+                      const SaparLogo(size: 26),
+                      const SizedBox(width: 8),
+                      Text(
+                        'SAPAR',
+                        style: AppText.sora(
+                          size: 15,
+                          weight: FontWeight.w800,
+                          color: Colors.white,
+                          letterSpacing: 1.2,
+                        ),
+                      ),
+                    ],
                   ),
                   TextButton(
-                    onPressed: () => _goHome(context),
+                    onPressed: _finish,
                     child: Text(
                       'Пропустить',
                       style: AppText.work(
@@ -42,59 +118,36 @@ class OnboardingScreen extends StatelessWidget {
                   ),
                 ],
               ),
-              const Spacer(),
-              const _OnboardingIllustration(),
-              const SizedBox(height: 8),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 4),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Все туры Казахстана —\nв одном приложении',
-                      style: AppText.h1.copyWith(color: Colors.white, height: 1.28),
-                    ),
-                    const SizedBox(height: 12),
-                    Text(
-                      'Сравнивайте предложения турагентств, следите за ценами '
-                      'и бронируйте туры за пару минут — без звонков и очередей.',
-                      style: AppText.work(
-                        size: 15,
-                        color: Colors.white.withValues(alpha: 0.72),
-                      ),
-                    ),
-                  ],
+              Expanded(
+                child: PageView.builder(
+                  controller: _controller,
+                  itemCount: _slides.length,
+                  onPageChanged: (i) => setState(() => _page = i),
+                  itemBuilder: (_, i) =>
+                      _SlideView(data: _slides[i], showLogo: i == 0),
                 ),
               ),
-              const Spacer(),
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  _dot(active: true),
-                  const SizedBox(width: 6),
-                  _dot(active: false),
-                  const SizedBox(width: 6),
-                  _dot(active: false),
-                ],
+                children: List.generate(
+                  _slides.length,
+                  (i) => Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 3),
+                    child: _dot(active: i == _page),
+                  ),
+                ),
               ),
               const SizedBox(height: 18),
               PrimaryButton(
-                label: 'Продолжить',
+                title: isLast ? 'Создать аккаунт' : 'Далее',
                 variant: ButtonVariant.white,
-                onPressed: () => _goHome(context),
+                onTap: _next,
               ),
               const SizedBox(height: 24),
             ],
           ),
         ),
       ),
-    );
-  }
-
-  void _goHome(BuildContext context) {
-    ApiService.markOnboardingSeen();
-    Navigator.of(context).pushReplacement(
-      MaterialPageRoute(builder: (_) => const HomeScreen()),
     );
   }
 
@@ -111,75 +164,55 @@ class OnboardingScreen extends StatelessWidget {
   }
 }
 
-/// Простая декоративная иллюстрация: солнце + силуэты гор, тем же
-/// духом, что и в макете, но нарисована виджетами Flutter вместо SVG.
-class _OnboardingIllustration extends StatelessWidget {
-  const _OnboardingIllustration();
+class _SlideData {
+  const _SlideData({required this.title, required this.subtitle, this.icon});
+
+  final String title;
+  final String subtitle;
+  final IconData? icon;
+}
+
+class _SlideView extends StatelessWidget {
+  const _SlideView({required this.data, required this.showLogo});
+
+  final _SlideData data;
+  final bool showLogo;
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      height: 200,
-      child: Stack(
-        alignment: Alignment.bottomCenter,
-        children: [
-          Positioned(
-            top: 8,
-            right: 30,
-            child: Container(
-              width: 56,
-              height: 56,
-              decoration: const BoxDecoration(
-                color: AppColors.coral,
-                shape: BoxShape.circle,
-              ),
-            ),
+    return Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Center(
+          child: showLogo
+              ? const SaparLogo(size: 176, shape: SaparLogoShape.circle)
+              : Container(
+                  width: 150,
+                  height: 150,
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.08),
+                    shape: BoxShape.circle,
+                    border:
+                        Border.all(color: Colors.white.withValues(alpha: 0.15)),
+                  ),
+                  child: Icon(data.icon, size: 66, color: Colors.white),
+                ),
+        ),
+        const SizedBox(height: 40),
+        Text(
+          data.title,
+          style: AppText.h1.copyWith(color: Colors.white, height: 1.28),
+        ),
+        const SizedBox(height: 12),
+        Text(
+          data.subtitle,
+          style: AppText.work(
+            size: 15,
+            color: Colors.white.withValues(alpha: 0.72),
           ),
-          Positioned(
-            bottom: 20,
-            left: 0,
-            right: 0,
-            child: CustomPaint(
-              size: const Size(double.infinity, 120),
-              painter: _MountainsPainter(),
-            ),
-          ),
-        ],
-      ),
+        ),
+      ],
     );
   }
-}
-
-class _MountainsPainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final back = Paint()..color = Colors.white.withValues(alpha: 0.16);
-    final front = Paint()..color = Colors.white.withValues(alpha: 0.30);
-
-    final backPath = Path()
-      ..moveTo(0, size.height)
-      ..lineTo(size.width * 0.18, size.height * 0.28)
-      ..lineTo(size.width * 0.32, size.height * 0.62)
-      ..lineTo(size.width * 0.48, size.height * 0.12)
-      ..lineTo(size.width * 0.66, size.height * 0.62)
-      ..lineTo(size.width, size.height * 0.05)
-      ..lineTo(size.width, size.height)
-      ..close();
-
-    final frontPath = Path()
-      ..moveTo(0, size.height)
-      ..lineTo(size.width * 0.22, size.height * 0.42)
-      ..lineTo(size.width * 0.4, size.height * 0.72)
-      ..lineTo(size.width * 0.56, size.height * 0.30)
-      ..lineTo(size.width * 0.78, size.height * 0.72)
-      ..lineTo(size.width, size.height * 0.44)
-      ..lineTo(size.width, size.height)
-      ..close();
-
-    canvas.drawPath(backPath, back);
-    canvas.drawPath(frontPath, front);
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
