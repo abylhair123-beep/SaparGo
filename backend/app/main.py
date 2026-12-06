@@ -2,6 +2,7 @@ import logging
 import os
 from contextlib import asynccontextmanager
 from fastapi import FastAPI
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import RedirectResponse
 from fastapi.staticfiles import StaticFiles
@@ -26,6 +27,7 @@ from app.core.audit import AuditLog
 from app.core.cache import cache
 from app.core.config import settings
 from app.core.limiter import limiter
+from app.core.validation_errors import validation_exception_handler
 from app.core.security_middleware import (
     InputSanitizationMiddleware,
     SecurityHeadersMiddleware,
@@ -84,6 +86,7 @@ app = FastAPI(
 # Подключение Rate Limiting (slowapi)
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
+app.add_exception_handler(RequestValidationError, validation_exception_handler)
 app.add_middleware(SlowAPIMiddleware)
 
 # Кибербезопасность: HSTS, CSP, X-Frame-Options, защита от XSS инъекций

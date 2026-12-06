@@ -136,7 +136,9 @@ def register(
         hashed_password=get_password_hash(user_in.password),
         full_name=user_in.full_name.strip(),
         phone=clean_phone,
-        role=user_in.role if user_in.role in ("client", "agency", "admin") else "client",
+        # Через открытую регистрацию — только клиент или турагентство.
+        # Роль admin выдаётся вручную, иначе любой мог бы стать админом.
+        role=user_in.role if user_in.role in ("client", "agency") else "client",
         is_active=True,
         is_email_verified=False,
         is_phone_verified=False,

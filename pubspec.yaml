@@ -39,6 +39,8 @@ flutter_launcher_icons:
   min_sdk_android: 21
   adaptive_icon_background: "#0F6E56"
   adaptive_icon_foreground: "assets/branding/png/ic_adaptive_fg_1024.png"
+  # Передний слой уже с отступами safe-zone, поэтому inset меньше стандартных 16%
+  adaptive_icon_foreground_inset: 8
   ios: true
   remove_alpha_ios: true
   web:

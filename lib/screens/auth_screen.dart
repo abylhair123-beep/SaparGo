@@ -6,6 +6,22 @@ import '../theme/app_text_styles.dart';
 import '../widgets/primary_button.dart';
 import 'agency_dashboard_screen.dart';
 
+/// Проверка email до отправки на сервер. Возвращает текст ошибки или null.
+/// Сервер на неверный адрес отвечает 422, и человек не понимал, что не так.
+String? validateEmailInput(String raw) {
+  final email = raw.trim();
+  if (email.isEmpty) return 'Укажите email';
+  if (!email.contains('@')) {
+    final digits = email.replaceAll(RegExp(r'\D'), '');
+    if (digits.length >= 7) {
+      return 'В поле email указан номер телефона. Введите адрес почты, например name@mail.kz';
+    }
+  }
+  final ok = RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@.]{2,}$').hasMatch(email);
+  if (!ok) return 'Проверьте email: похоже, в адресе ошибка. Пример: name@mail.kz';
+  return null;
+}
+
 enum AuthMode {
   login,
   register,
@@ -138,6 +154,15 @@ class _AuthScreenState extends State<AuthScreen> {
   Future<void> _handleRegister() async {
     if (_nameController.text.trim().isEmpty) {
       setState(() => _errorMessage = 'Укажите ваше имя');
+      return;
+    }
+    final emailError = validateEmailInput(_emailController.text);
+    if (emailError != null) {
+      setState(() => _errorMessage = emailError);
+      return;
+    }
+    if (_passwordController.text.isEmpty) {
+      setState(() => _errorMessage = 'Придумайте пароль');
       return;
     }
 
