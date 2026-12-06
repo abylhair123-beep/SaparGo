@@ -951,6 +951,11 @@ class ApiService {
         final data = jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
         return BookingResult.fromJson(data);
       }
+      if (response.statusCode == 401) {
+        throw const _BookingAuthRequired();
+      }
+    } on _BookingAuthRequired {
+      throw Exception('Войдите или зарегистрируйтесь, чтобы купить тур');
     } catch (e) {
       debugPrint('[ApiService] Booking API error: $e');
     }
@@ -1001,7 +1006,7 @@ class ApiService {
       final response = await http
           .post(
             uri,
-            headers: _headers(withAuth: false),
+            headers: _headers(),
             body: jsonEncode({
               if (bookingId != null) 'bookingId': bookingId,
               if (ticketBookingId != null) 'ticketBookingId': ticketBookingId,
@@ -2113,4 +2118,10 @@ class ApiService {
     }
     return [];
   }
+}
+
+
+/// Сервер требует вход для покупки (401 при создании брони).
+class _BookingAuthRequired implements Exception {
+  const _BookingAuthRequired();
 }

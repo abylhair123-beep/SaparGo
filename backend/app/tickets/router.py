@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.auth.models import User
 from app.database import get_db
-from app.dependencies import get_current_user_optional
+from app.dependencies import get_current_buyer, get_current_user_optional
 from app.tickets.models import TicketBooking, TicketFlight
 from app.tickets.schemas import (
     CityOption,
@@ -102,7 +102,7 @@ def get_ticket_flight(flight_id: str, db: Session = Depends(get_db)):
 @router.post("/book", response_model=TicketBookingResponse, status_code=status.HTTP_201_CREATED)
 def book_ticket(
     payload: TicketBookingCreate,
-    current_user: Optional[User] = Depends(get_current_user_optional),
+    current_user: User = Depends(get_current_buyer),
     db: Session = Depends(get_db),
 ):
     """
@@ -139,7 +139,7 @@ def book_ticket(
 
     total_price = flight.price * payload.passengers_count
 
-    user_id = current_user.id if current_user else None
+    user_id = current_user.id
 
     booking = TicketBooking(
         flight_id=flight.id,

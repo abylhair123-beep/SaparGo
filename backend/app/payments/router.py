@@ -188,6 +188,18 @@ def initiate_payment(
     else:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Укажите bookingId или ticketBookingId")
 
+    # Покупка только для зарегистрированных: гостевые заказы (без аккаунта) не оплачиваются.
+    if order.user_id is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Войдите или зарегистрируйтесь, чтобы купить тур или билет",
+        )
+    # Оплатить заказ из чужого аккаунта нельзя (администратору можно).
+    # Без токена оплату не блокируем: старая версия сайта не передаёт его в этот запрос,
+    # а сам заказ создать без входа уже нельзя.
+    if current_user is not None and current_user.role != "admin" and order.user_id != current_user.id:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Это не ваш заказ")
+
     if order.status in ("paid", "confirmed", "voucher_issued", "completed"):
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Заказ уже оплачен")
     if booking is not None and not seats_available(booking):
@@ -225,7 +237,7 @@ def initiate_payment(
         id=payment_id,
         booking_id=booking.id if booking else None,
         ticket_booking_id=ticket.id if ticket else None,
-        user_id=current_user.id if current_user else order.user_id,
+        user_id=order.user_id,
         amount=amount,
         currency="KZT",
         provider=provider.provider_name,

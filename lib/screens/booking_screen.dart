@@ -7,6 +7,7 @@ import '../theme/app_colors.dart';
 import '../theme/app_text_styles.dart';
 import '../widgets/app_icon.dart';
 import '../widgets/icon_circle_button.dart';
+import '../widgets/auth_guard.dart';
 import '../widgets/kaspi_qr_sheet.dart';
 import '../widgets/primary_button.dart';
 import 'legal_docs_screen.dart';
@@ -151,6 +152,9 @@ class _BookingScreenState extends State<BookingScreen> {
   }
 
   Future<void> _handlePayment() async {
+    // Покупка только для зарегистрированных пользователей
+    if (!await ensureLoggedInForPurchase(context)) return;
+    if (!mounted) return;
     if (_nameController.text.trim().isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Пожалуйста, укажите имя и фамилию')),

@@ -37,6 +37,14 @@ def setup_database():
     db = TestingSessionLocal()
     seed_data(db)
     db.close()
+    # Покупать туры и билеты могут только зарегистрированные пользователи:
+    # по умолчанию тесты работают от имени обычного покупателя.
+    res = client.post("/api/v1/auth/register", json={
+        "email": "buyer@test.kz", "password": "BuyerPass2026!", "fullName": "Покупатель Тестов",
+        "phone": "+77019990000", "role": "client",
+    })
+    assert res.status_code == 201, res.text
+    client.headers["Authorization"] = f"Bearer {res.json()['access_token']}"
     yield
     Base.metadata.drop_all(bind=engine)
 
@@ -566,7 +574,7 @@ def test_payment_refund_flow(fake_xpayment):
 
     reason = "Аннуляция тура за 15 дней до вылета (полный возврат)"
     # 2. Возврат без прав администратора запрещён
-    anon = client.post(f"/api/v1/payments/{payment_id}/refund", json={"reason": reason})
+    anon = TestClient(app).post(f"/api/v1/payments/{payment_id}/refund", json={"reason": reason})
     assert anon.status_code == 401
     assert fake_xpayment.refunds == []
 
@@ -1077,7 +1085,7 @@ def test_admin_financial_balance_and_records():
     - Детализация по категориям и динамика
     """
     # 1. Попытка неавторизованного доступа и доступа клиентом
-    unauth = client.get("/api/v1/admin/finances/summary")
+    unauth = TestClient(app).get("/api/v1/admin/finances/summary")
     assert unauth.status_code == 401
 
     client_login = client.post("/api/v1/auth/login", json={
@@ -2079,3 +2087,50 @@ def test_delete_account_keeps_paid_bookings():
         assert kept is not None and kept.user_id is None
     finally:
         db.close()
+
+
+def test_guest_cannot_buy_tour_or_ticket():
+    guest = TestClient(app)
+    res = guest.post("/api/v1/bookings", json={
+        "tourId": "antalya-7n", "customerName": "Гость", "customerPhone": "+77010000020",
+        "customerEmail": "guest@test.kz", "guestsCount": 1,
+    })
+    assert res.status_code == 401
+    assert "Войдите" in res.json()["detail"]
+    flight_id = client.get("/api/v1/tickets/search").json()[0]["id"]
+    res = guest.post("/api/v1/tickets/book", json={
+        "flight_id": flight_id, "customer_name": "Гость", "customer_phone": "+77010000020", "document_number": "990101300000",
+        "customer_email": "guest@test.kz", "passengers_count": 1,
+    })
+    assert res.status_code == 401
+
+
+def test_cannot_pay_someone_elses_booking(fake_xpayment):
+    b = client.post("/api/v1/bookings", json={
+        "tourId": "antalya-7n", "customerName": "Чужая", "customerPhone": "+77010000021",
+        "customerEmail": "own@test.kz", "guestsCount": 1,
+    }).json()
+    other = client.post("/api/v1/auth/register", json={
+        "email": "other_buyer@test.kz", "password": "OtherPass2026!", "fullName": "Другой",
+        "phone": "+77019990001", "role": "client",
+    }).json()["access_token"]
+    res = client.post("/api/v1/payments/initiate", headers={"Authorization": f"Bearer {other}"}, json={
+        "bookingId": b["id"], "paymentMethod": "Kaspi Pay", "customerPhone": "+77010000021",
+    })
+    assert res.status_code == 403
+
+
+def test_guest_order_cannot_be_paid(fake_xpayment):
+    from app.bookings.models import Booking
+    b = client.post("/api/v1/bookings", json={
+        "tourId": "antalya-7n", "customerName": "Старая гостевая", "customerPhone": "+77010000022",
+        "customerEmail": "old_guest@test.kz", "guestsCount": 1,
+    }).json()
+    db = TestingSessionLocal()
+    db.query(Booking).filter(Booking.id == b["id"]).update({Booking.user_id: None})
+    db.commit()
+    db.close()
+    res = TestClient(app).post("/api/v1/payments/initiate", json={
+        "bookingId": b["id"], "paymentMethod": "Kaspi Pay", "customerPhone": "+77010000022",
+    })
+    assert res.status_code == 401

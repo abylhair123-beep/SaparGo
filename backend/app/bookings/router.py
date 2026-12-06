@@ -11,7 +11,7 @@ from app.bookings.models import Booking
 from app.bookings.schemas import BookingCreate, BookingResponse, BookingStatusUpdate
 from app.bookings.voucher import build_travel_voucher_pdf
 from app.database import get_db
-from app.dependencies import get_current_user, get_current_user_optional
+from app.dependencies import get_current_buyer, get_current_user, get_current_user_optional
 from app.promo.router import find_valid_promo
 from app.referrals.rewards import revoke_referral_reward
 from app.notifications.service import (
@@ -81,7 +81,7 @@ def create_booking(
     booking_in: BookingCreate,
     background_tasks: BackgroundTasks,
     request: Request,
-    current_user: Optional[User] = Depends(get_current_user_optional),
+    current_user: User = Depends(get_current_buyer),
     db: Session = Depends(get_db),
 ):
     if not booking_in.terms_accepted:
@@ -152,7 +152,7 @@ def create_booking(
     booking = Booking(
         tour_id=tour.id,
         agency_id=tour.agency_id,
-        user_id=current_user.id if current_user else None,
+        user_id=current_user.id,
         customer_name=booking_in.customer_name,
         customer_phone=booking_in.customer_phone,
         customer_email=booking_in.customer_email.lower(),
