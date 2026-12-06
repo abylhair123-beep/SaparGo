@@ -9,6 +9,7 @@ import '../theme/app_text_styles.dart';
 import '../widgets/app_icon.dart';
 import '../widgets/category_chip.dart';
 import '../widgets/icon_circle_button.dart';
+import '../widgets/sapar_logo.dart';
 import '../widgets/tour_card.dart';
 import 'bookings_list_screen.dart';
 import 'create_tour_screen.dart';
@@ -466,9 +467,57 @@ class _TopBar extends StatelessWidget {
         final displayName = user?.fullName.isNotEmpty == true ? user!.fullName.split(' ').first : LocaleService.tr('guest');
         final initial = displayName.isNotEmpty ? displayName[0].toUpperCase() : 'А';
 
-        return Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        return Column(
           children: [
+            // Брендовая строка: знак Sapar + действия
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Row(
+                  children: [
+                    const SaparLogo(size: 30),
+                    const SizedBox(width: 8),
+                    Text(
+                      'SAPAR',
+                      style: AppText.sora(
+                        size: 16,
+                        weight: FontWeight.w800,
+                        color: AppColors.ink,
+                        letterSpacing: 1.2,
+                      ),
+                    ),
+                  ],
+                ),
+                Row(
+                  children: [
+                    IconCircleButton(
+                      svg: AppIcons.heart,
+                      background: Colors.white,
+                      border: AppColors.border,
+                      iconColor: const Color(0xFFE53935),
+                      onTap: () {
+                        Navigator.of(context).push(
+                          MaterialPageRoute(builder: (_) => const FavoritesScreen()),
+                        );
+                      },
+                    ),
+                    const SizedBox(width: 8),
+                    IconCircleButton(
+                      svg: AppIcons.bell,
+                      background: Colors.white,
+                      border: AppColors.border,
+                      onTap: () {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(content: Text(LocaleService.tr('notifications_empty'))),
+                        );
+                      },
+                    ),
+                  ],
+                ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            // Приветствие пользователя
             Row(
               children: [
                 CircleAvatar(
@@ -480,38 +529,14 @@ class _TopBar extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 10),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('${LocaleService.tr('hello')}, $displayName', style: AppText.work(size: 13, color: AppColors.muted)),
-                    Text(LocaleService.tr('where_to_fly'), style: AppText.h4.copyWith(fontSize: 16)),
-                  ],
-                ),
-              ],
-            ),
-            Row(
-              children: [
-                IconCircleButton(
-                  svg: AppIcons.heart,
-                  background: Colors.white,
-                  border: AppColors.border,
-                  iconColor: const Color(0xFFE53935),
-                  onTap: () {
-                    Navigator.of(context).push(
-                      MaterialPageRoute(builder: (_) => const FavoritesScreen()),
-                    );
-                  },
-                ),
-                const SizedBox(width: 8),
-                IconCircleButton(
-                  svg: AppIcons.bell,
-                  background: Colors.white,
-                  border: AppColors.border,
-                  onTap: () {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text(LocaleService.tr('notifications_empty'))),
-                    );
-                  },
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('${LocaleService.tr('hello')}, $displayName', style: AppText.work(size: 13, color: AppColors.muted)),
+                      Text(LocaleService.tr('where_to_fly'), style: AppText.h4.copyWith(fontSize: 16)),
+                    ],
+                  ),
                 ),
               ],
             ),

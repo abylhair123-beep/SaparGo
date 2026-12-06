@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import '../models/tour.dart';
 import '../services/api_service.dart';
+import '../services/locale_service.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_text_styles.dart';
 import '../widgets/tour_card.dart';
@@ -149,7 +150,7 @@ class _SearchScreenState extends State<SearchScreen> {
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
-        title: Text('Поиск и фильтры', style: AppText.h3.copyWith(fontSize: 18)),
+        title: Text(LocaleService.tr('search_title'), style: AppText.h3.copyWith(fontSize: 18)),
         centerTitle: true,
       ),
       body: SafeArea(
@@ -192,7 +193,7 @@ class _SearchScreenState extends State<SearchScreen> {
                                     }
                                   },
                                   decoration: InputDecoration(
-                                    hintText: 'Страна, город, отель или турагентство...',
+                                    hintText: LocaleService.tr('search_field_hint'),
                                     hintStyle: AppText.work(size: 13.5, color: AppColors.mutedLight),
                                     border: InputBorder.none,
                                     contentPadding: const EdgeInsets.symmetric(vertical: 12),
@@ -230,7 +231,7 @@ class _SearchScreenState extends State<SearchScreen> {
                     : _tours.isEmpty
                         ? Center(
                             child: Text(
-                              'По вашему запросу ничего не найдено',
+                              LocaleService.tr('search_no_results'),
                               style: AppText.work(size: 14, color: AppColors.muted),
                             ),
                           )
@@ -410,7 +411,7 @@ class _SearchScreenState extends State<SearchScreen> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text('Фильтры', style: AppText.h3.copyWith(fontSize: 18)),
+                        Text(LocaleService.tr('filters'), style: AppText.h3.copyWith(fontSize: 18)),
                         TextButton(
                           onPressed: () => setSheet(() {
                             city = 'Любой';
@@ -420,7 +421,7 @@ class _SearchScreenState extends State<SearchScreen> {
                             amenities.clear();
                             starRating = 0;
                           }),
-                          child: Text('Сбросить', style: AppText.work(size: 13, color: AppColors.muted)),
+                          child: Text(LocaleService.tr('reset'), style: AppText.work(size: 13, color: AppColors.muted)),
                         ),
                       ],
                     ),
@@ -429,14 +430,14 @@ class _SearchScreenState extends State<SearchScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            sectionTitle('Город вылета'),
+                            sectionTitle(LocaleService.tr('f_departure_city')),
                             Wrap(
                               spacing: 8,
                               runSpacing: 8,
                               children: [
                                 for (final c in _cities)
                                   ChoiceChip(
-                                    label: Text(c),
+                                    label: Text(c == 'Любой' ? LocaleService.tr('city_any') : c),
                                     selected: city == c,
                                     onSelected: (v) => setSheet(() => city = c),
                                     selectedColor: AppColors.teal,
@@ -451,14 +452,22 @@ class _SearchScreenState extends State<SearchScreen> {
                               ],
                             ),
                             const SizedBox(height: 14),
-                            sectionTitle('Бюджет'),
+                            sectionTitle(LocaleService.tr('f_budget')),
                             Wrap(
                               spacing: 8,
                               runSpacing: 8,
                               children: [
                                 for (final item in _priceFilters)
                                   ChoiceChip(
-                                    label: Text(item.$2),
+                                    label: Text(
+                                      item.$1 == null
+                                          ? LocaleService.tr('price_any')
+                                          : item.$1 == 250000
+                                              ? LocaleService.tr('price_250')
+                                              : item.$1 == 400000
+                                                  ? LocaleService.tr('price_400')
+                                                  : LocaleService.tr('price_600'),
+                                    ),
                                     selected: maxPrice == item.$1,
                                     onSelected: (v) => setSheet(() => maxPrice = item.$1),
                                     selectedColor: AppColors.teal,
@@ -473,20 +482,20 @@ class _SearchScreenState extends State<SearchScreen> {
                               ],
                             ),
                             const SizedBox(height: 14),
-                            sectionTitle('Гости'),
+                            sectionTitle(LocaleService.tr('f_guests')),
                             Row(
                               children: [
                                 Expanded(
-                                  child: _guestStepper('Взрослые', adults, 1, (v) => setSheet(() => adults = v)),
+                                  child: _guestStepper(LocaleService.tr('f_adults'), adults, 1, (v) => setSheet(() => adults = v)),
                                 ),
                                 const SizedBox(width: 10),
                                 Expanded(
-                                  child: _guestStepper('Дети', children, 0, (v) => setSheet(() => children = v)),
+                                  child: _guestStepper(LocaleService.tr('f_children'), children, 0, (v) => setSheet(() => children = v)),
                                 ),
                               ],
                             ),
                             const SizedBox(height: 14),
-                            sectionTitle('Звёзды отеля'),
+                            sectionTitle(LocaleService.tr('f_hotel_stars')),
                             Row(
                               children: [
                                 for (var i = 1; i <= 5; i++)
@@ -512,7 +521,7 @@ class _SearchScreenState extends State<SearchScreen> {
                               ],
                             ),
                             const SizedBox(height: 14),
-                            sectionTitle('Удобства'),
+                            sectionTitle(LocaleService.tr('f_amenities')),
                             Wrap(
                               spacing: 8,
                               runSpacing: 8,
@@ -568,7 +577,7 @@ class _SearchScreenState extends State<SearchScreen> {
                           Navigator.pop(ctx);
                           _search();
                         },
-                        child: Text('Готово', style: AppText.work(size: 15, weight: FontWeight.w700, color: Colors.white)),
+                        child: Text(LocaleService.tr('done'), style: AppText.work(size: 15, weight: FontWeight.w700, color: Colors.white)),
                       ),
                     ),
                   ],
@@ -593,13 +602,13 @@ class _SearchScreenState extends State<SearchScreen> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text('Недавние', style: AppText.work(size: 12, weight: FontWeight.w600, color: AppColors.muted)),
+                Text(LocaleService.tr('recent'), style: AppText.work(size: 12, weight: FontWeight.w600, color: AppColors.muted)),
                 GestureDetector(
                   onTap: () async {
                     await ApiService.clearRecentSearches();
                     setState(() => _recent = []);
                   },
-                  child: Text('Очистить', style: AppText.work(size: 12, color: AppColors.teal)),
+                  child: Text(LocaleService.tr('clear'), style: AppText.work(size: 12, color: AppColors.teal)),
                 ),
               ],
             ),
@@ -613,7 +622,7 @@ class _SearchScreenState extends State<SearchScreen> {
             const SizedBox(height: 12),
           ],
           if (_popular.isNotEmpty) ...[
-            Text('Популярные направления', style: AppText.work(size: 12, weight: FontWeight.w600, color: AppColors.muted)),
+            Text(LocaleService.tr('popular_destinations'), style: AppText.work(size: 12, weight: FontWeight.w600, color: AppColors.muted)),
             const SizedBox(height: 4),
             for (final p in _popular)
               _SuggestionTile(
@@ -627,7 +636,7 @@ class _SearchScreenState extends State<SearchScreen> {
               padding: const EdgeInsets.only(top: 24),
               child: Center(
                 child: Text(
-                  'Начните вводить — покажем подсказки',
+                  LocaleService.tr('start_typing'),
                   style: AppText.work(size: 13, color: AppColors.mutedLight),
                 ),
               ),
@@ -646,7 +655,7 @@ class _SearchScreenState extends State<SearchScreen> {
     if (_suggestions.isEmpty) {
       return Center(
         child: Text(
-          'Ничего не найдено по «$query»',
+          '${LocaleService.tr('nothing_found_for')} «$query»',
           style: AppText.work(size: 13, color: AppColors.mutedLight),
         ),
       );
@@ -684,13 +693,13 @@ class _SearchScreenState extends State<SearchScreen> {
   static String? _labelForType(String type) {
     switch (type) {
       case 'tour':
-        return 'Тур';
+        return LocaleService.tr('badge_tour');
       case 'agency':
-        return 'Агентство';
+        return LocaleService.tr('badge_agency');
       case 'category':
-        return 'Категория';
+        return LocaleService.tr('badge_category');
       case 'destination':
-        return 'Направление';
+        return LocaleService.tr('badge_destination');
       default:
         return null;
     }

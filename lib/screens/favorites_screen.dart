@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../models/tour.dart';
 import '../services/api_service.dart';
+import '../services/locale_service.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_text_styles.dart';
 import '../widgets/tour_card.dart';
@@ -41,7 +42,7 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
-        title: Text('Избранные туры', style: AppText.h3.copyWith(fontSize: 18)),
+        title: Text(LocaleService.tr('my_favorites'), style: AppText.h3.copyWith(fontSize: 18)),
         centerTitle: true,
       ),
       body: SafeArea(
@@ -92,12 +93,12 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
               ),
               const SizedBox(height: 16),
               Text(
-                'В избранном пока пусто',
+                LocaleService.tr('fav_empty_title'),
                 style: AppText.h3.copyWith(fontSize: 17),
               ),
               const SizedBox(height: 6),
               Text(
-                'Нажимайте на сердечко в карточке тура,\nчтобы сохранить понравившиеся варианты',
+                LocaleService.tr('fav_empty_desc'),
                 textAlign: TextAlign.center,
                 style: AppText.work(size: 13, color: AppColors.muted),
               ),

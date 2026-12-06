@@ -95,14 +95,12 @@ void _confirmDeleteAccount(BuildContext context) {
   showDialog(
     context: context,
     builder: (ctx) => AlertDialog(
-      title: const Text('Удаление аккаунта'),
-      content: const Text(
-        'Вы уверены, что хотите удалить аккаунт SAPAR? Все ваши бронирования, избранное и персональные данные будут удалены безвозвратно.',
-      ),
+      title: Text(LocaleService.tr('delete_account_title')),
+      content: Text(LocaleService.tr('delete_account_desc')),
       actions: [
         TextButton(
           onPressed: () => Navigator.of(ctx).pop(),
-          child: const Text('Отмена'),
+          child: Text(LocaleService.tr('cancel')),
         ),
         TextButton(
           onPressed: () async {
@@ -112,13 +110,13 @@ void _confirmDeleteAccount(BuildContext context) {
               ScaffoldMessenger.of(context).showSnackBar(
                 SnackBar(
                   content: Text(ok
-                      ? 'Ваш аккаунт был успешно удален.'
-                      : 'Не удалось удалить аккаунт. Проверьте интернет и попробуйте ещё раз.'),
+                      ? LocaleService.tr('account_deleted_ok')
+                      : LocaleService.tr('account_deleted_fail')),
                 ),
               );
             }
           },
-          child: const Text('Удалить', style: TextStyle(color: Colors.red)),
+          child: Text(LocaleService.tr('delete'), style: const TextStyle(color: Colors.red)),
         ),
       ],
     ),
@@ -190,7 +188,7 @@ class _UnauthenticatedView extends StatelessWidget {
                     );
                   },
                   icon: const Icon(Icons.credit_card_rounded, size: 16, color: AppColors.ink),
-                  label: const Text('Оплата', style: TextStyle(color: AppColors.ink, fontSize: 13)),
+                  label: Text(LocaleService.tr('payment_short'), style: const TextStyle(color: AppColors.ink, fontSize: 13)),
                   style: OutlinedButton.styleFrom(
                     padding: const EdgeInsets.symmetric(vertical: 12),
                     side: const BorderSide(color: AppColors.border),
@@ -207,7 +205,7 @@ class _UnauthenticatedView extends StatelessWidget {
                     );
                   },
                   icon: const Icon(Icons.support_agent_rounded, size: 16, color: AppColors.teal),
-                  label: const Text('Забота 24/7', style: TextStyle(color: AppColors.teal, fontSize: 13)),
+                  label: Text(LocaleService.tr('support_short'), style: const TextStyle(color: AppColors.teal, fontSize: 13)),
                   style: OutlinedButton.styleFrom(
                     padding: const EdgeInsets.symmetric(vertical: 12),
                     side: const BorderSide(color: AppColors.border),
@@ -225,7 +223,7 @@ class _UnauthenticatedView extends StatelessWidget {
               );
             },
             icon: const Icon(Icons.gavel_rounded, size: 15, color: AppColors.muted),
-            label: const Text('Публичная оферта и возврат средств', style: TextStyle(color: AppColors.muted, fontSize: 12)),
+            label: Text(LocaleService.tr('offer_refund_link'), style: const TextStyle(color: AppColors.muted, fontSize: 12)),
           ),
         ],
       ),
@@ -289,10 +287,10 @@ class _AuthenticatedView extends StatelessWidget {
                           ),
                           child: Text(
                             user.isAdmin == true
-                                ? 'Администратор'
+                                ? LocaleService.tr('role_admin')
                                 : user.isAgency == true
-                                    ? 'Турагентство'
-                                    : 'Турист',
+                                    ? LocaleService.tr('role_agency')
+                                    : LocaleService.tr('role_tourist'),
                             style: AppText.work(
                               size: 11,
                               weight: FontWeight.bold,
@@ -314,8 +312,8 @@ class _AuthenticatedView extends StatelessWidget {
                           ),
                           child: Text(
                             user.isEmailVerified == true
-                                ? '✓ Email подтвержден'
-                                : '⚠ Email не подтвержден',
+                                ? LocaleService.tr('email_verified')
+                                : LocaleService.tr('email_not_verified'),
                             style: AppText.work(
                               size: 11,
                               weight: FontWeight.w600,
@@ -383,7 +381,7 @@ class _AuthenticatedView extends StatelessWidget {
                             Row(
                               children: [
                                 Text(
-                                  'Баланс платформы',
+                                  LocaleService.tr('platform_balance'),
                                   style: AppText.sora(size: 15, weight: FontWeight.w700, color: Colors.white),
                                 ),
                                 const SizedBox(width: 6),
@@ -399,7 +397,7 @@ class _AuthenticatedView extends StatelessWidget {
                             ),
                             const SizedBox(height: 4),
                             Text(
-                              'Приход, расход, выплаты агентствам и чистая прибыль',
+                              LocaleService.tr('platform_balance_desc'),
                               style: AppText.work(size: 12, color: Colors.white70),
                             ),
                           ],
@@ -454,7 +452,7 @@ class _AuthenticatedView extends StatelessWidget {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  'Аналитика продаж, Канбан туристов, экспорт в Excel и управление турами',
+                  LocaleService.tr('agency_panel_desc'),
                   style: AppText.work(size: 12.5, color: const Color(0xFFBFEAE4)),
                 ),
                 const SizedBox(height: 14),
@@ -468,9 +466,9 @@ class _AuthenticatedView extends StatelessWidget {
                           );
                         },
                         icon: const Icon(Icons.dashboard_rounded, color: Color(0xFF0E7C77), size: 18),
-                        label: const Text(
-                          'Панель B2B',
-                          style: TextStyle(color: Color(0xFF0E7C77), fontWeight: FontWeight.bold),
+                        label: Text(
+                          LocaleService.tr('panel_b2b'),
+                          style: const TextStyle(color: Color(0xFF0E7C77), fontWeight: FontWeight.bold),
                         ),
                         style: ElevatedButton.styleFrom(
                           backgroundColor: Colors.white,
@@ -513,9 +511,9 @@ class _AuthenticatedView extends StatelessWidget {
                       );
                     },
                     icon: const Icon(Icons.headset_mic_rounded, color: Colors.white, size: 18),
-                    label: const Text(
-                      'Мини-CRM & Обзвон клиентов',
-                      style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                    label: Text(
+                      LocaleService.tr('crm_calls_label'),
+                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
                     ),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: Colors.white.withValues(alpha: 0.22),
@@ -538,9 +536,9 @@ class _AuthenticatedView extends StatelessWidget {
                       );
                     },
                     icon: const Icon(Icons.desktop_windows_rounded, color: Colors.white, size: 18),
-                    label: const Text(
-                      '🖥️ Отдельный Десктоп-портал (B2B Web)',
-                      style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                    label: Text(
+                      LocaleService.tr('desktop_portal_label'),
+                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
                     ),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: Colors.white.withValues(alpha: 0.28),
@@ -606,7 +604,7 @@ class _AuthenticatedView extends StatelessWidget {
                           Row(
                             children: [
                               Text(
-                                'Кабинет блогера',
+                                LocaleService.tr('blogger_cabinet'),
                                 style: AppText.sora(size: 15, weight: FontWeight.w700, color: Colors.white),
                               ),
                               const SizedBox(width: 6),
@@ -622,7 +620,7 @@ class _AuthenticatedView extends StatelessWidget {
                           ),
                           const SizedBox(height: 4),
                           Text(
-                            'Реферальные ссылки, статистика и вывод бонусов',
+                            LocaleService.tr('blogger_desc'),
                             style: AppText.work(size: 12, color: Colors.white70),
                           ),
                         ],
@@ -640,7 +638,7 @@ class _AuthenticatedView extends StatelessWidget {
         _menuTile(
           icon: Icons.confirmation_number_outlined,
           title: LocaleService.tr('nav_bookings'),
-          subtitle: 'История поездок и активные билеты',
+          subtitle: LocaleService.tr('menu_bookings_sub'),
           onTap: () {
             Navigator.of(context).push(
               MaterialPageRoute(builder: (_) => const BookingsListScreen()),
@@ -650,8 +648,8 @@ class _AuthenticatedView extends StatelessWidget {
         const SizedBox(height: 10),
         _menuTile(
           icon: Icons.airplane_ticket_outlined,
-          title: 'Билеты: Авиа & ЖД',
-          subtitle: 'Рейсы Air Astana, SCAT, FlyArystan и поезда КТЖ',
+          title: LocaleService.tr('menu_tickets_title'),
+          subtitle: LocaleService.tr('menu_tickets_sub'),
           onTap: () {
             Navigator.of(context).push(
               MaterialPageRoute(builder: (_) => const TicketsScreen()),
@@ -662,7 +660,7 @@ class _AuthenticatedView extends StatelessWidget {
         _menuTile(
           icon: Icons.favorite_border_rounded,
           title: LocaleService.tr('my_favorites'),
-          subtitle: 'Сохраненные варианты для отпуска',
+          subtitle: LocaleService.tr('menu_fav_sub'),
           onTap: () {
             Navigator.of(context).push(
               MaterialPageRoute(builder: (_) => const FavoritesScreen()),
@@ -683,26 +681,26 @@ class _AuthenticatedView extends StatelessWidget {
         _menuTile(
           icon: Icons.notifications_active_outlined,
           title: LocaleService.tr('notifications_title'),
-          subtitle: kReleaseMode ? 'Бронирования и напоминания' : LocaleService.tr('test_notification'),
+          subtitle: kReleaseMode ? LocaleService.tr('notif_sub_release') : LocaleService.tr('test_notification'),
           trailing: kReleaseMode
               ? const Icon(Icons.keyboard_arrow_right_rounded, color: AppColors.muted)
               : IconButton(
             icon: const Icon(Icons.send_rounded, size: 18, color: AppColors.teal),
-            tooltip: 'Отправить тест',
+            tooltip: LocaleService.tr('send_test_tooltip'),
             onPressed: () {
               NotificationService.simulateBookingConfirmed(destination: 'Анталия, Турция 5★');
               ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
+                SnackBar(
                   content: Row(
                     children: [
-                      Icon(Icons.check_circle_rounded, color: Colors.white, size: 20),
-                      SizedBox(width: 8),
-                      Expanded(child: Text('🔔 Тестовое уведомление показано!')),
+                      const Icon(Icons.check_circle_rounded, color: Colors.white, size: 20),
+                      const SizedBox(width: 8),
+                      Expanded(child: Text(LocaleService.tr('test_shown'))),
                     ],
                   ),
                   backgroundColor: AppColors.teal,
                   behavior: SnackBarBehavior.floating,
-                  duration: Duration(seconds: 3),
+                  duration: const Duration(seconds: 3),
                 ),
               );
             },
@@ -716,8 +714,8 @@ class _AuthenticatedView extends StatelessWidget {
         const SizedBox(height: 10),
         _menuTile(
           icon: Icons.credit_card_rounded,
-          title: 'Способы оплаты',
-          subtitle: 'Kaspi Pay',
+          title: LocaleService.tr('menu_payments_title'),
+          subtitle: LocaleService.tr('menu_payments_sub'),
           onTap: () {
             Navigator.of(context).push(
               MaterialPageRoute(builder: (_) => const PaymentMethodsScreen()),
@@ -727,8 +725,8 @@ class _AuthenticatedView extends StatelessWidget {
         const SizedBox(height: 10),
         _menuTile(
           icon: Icons.support_agent_rounded,
-          title: 'Служба заботы 24/7',
-          subtitle: 'Помощь с бронированием и авиабилетами',
+          title: LocaleService.tr('menu_support_title'),
+          subtitle: LocaleService.tr('menu_support_sub'),
           onTap: () {
             Navigator.of(context).push(
               MaterialPageRoute(builder: (_) => const SupportCareScreen()),
@@ -738,8 +736,8 @@ class _AuthenticatedView extends StatelessWidget {
         const SizedBox(height: 10),
         _menuTile(
           icon: Icons.gavel_rounded,
-          title: 'Правовая информация & Оферта',
-          subtitle: 'Публичный договор, возврат средств и ПДН',
+          title: LocaleService.tr('menu_legal_title'),
+          subtitle: LocaleService.tr('menu_legal_sub'),
           onTap: () {
             Navigator.of(context).push(
               MaterialPageRoute(builder: (_) => const LegalDocsScreen()),
@@ -763,9 +761,9 @@ class _AuthenticatedView extends StatelessWidget {
         // Удаление аккаунта (Apple App Store Guideline 5.1.1(v))
         TextButton(
           onPressed: () => _confirmDeleteAccount(context),
-          child: const Text(
-            'Удалить аккаунт',
-            style: TextStyle(
+          child: Text(
+            LocaleService.tr('delete_account_btn'),
+            style: const TextStyle(
               color: AppColors.muted,
               fontSize: 13,
               decoration: TextDecoration.underline,

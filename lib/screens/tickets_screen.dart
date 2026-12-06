@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../models/ticket_model.dart';
 import '../services/api_service.dart';
+import '../services/locale_service.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_text_styles.dart';
 import '../widgets/auth_guard.dart';
@@ -83,7 +84,7 @@ class _TicketsScreenState extends State<TicketsScreen> with SingleTickerProvider
       _flights = results;
       _isLoading = false;
       if (results.isEmpty) {
-        _errorMessage = 'Рейсов по выбранному маршруту не найдено. Попробуйте изменить даты или города.';
+        _errorMessage = LocaleService.tr('no_flights_found');
       }
     });
   }
@@ -134,9 +135,9 @@ class _TicketsScreenState extends State<TicketsScreen> with SingleTickerProvider
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Билеты: Авиа & ЖД', style: AppText.sora(size: 18, weight: FontWeight.w700)),
+            Text(LocaleService.tr('menu_tickets_title'), style: AppText.sora(size: 18, weight: FontWeight.w700)),
             const SizedBox(height: 1),
-            Text('Прямые рейсы, чартеры и поезда «Тальго»', style: AppText.work(size: 11.5, color: AppColors.muted)),
+            Text(LocaleService.tr('tickets_subtitle'), style: AppText.work(size: 11.5, color: AppColors.muted)),
           ],
         ),
         backgroundColor: Colors.white,
@@ -148,9 +149,9 @@ class _TicketsScreenState extends State<TicketsScreen> with SingleTickerProvider
           indicatorColor: AppColors.teal,
           indicatorWeight: 3,
           labelStyle: AppText.sora(size: 13, weight: FontWeight.w700),
-          tabs: const [
-            Tab(text: 'Поиск билетов'),
-            Tab(text: 'Мои билеты'),
+          tabs: [
+            Tab(text: LocaleService.tr('tab_search_tickets')),
+            Tab(text: LocaleService.tr('tab_my_tickets')),
           ],
           onTap: (idx) {
             if (idx == 1) _loadMyBookings();
@@ -182,7 +183,7 @@ class _TicketsScreenState extends State<TicketsScreen> with SingleTickerProvider
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Text(
-              'Найдено вариантов: ${_flights.length}',
+              '${LocaleService.tr('found_options')}: ${_flights.length}',
               style: AppText.sora(size: 14.5, weight: FontWeight.w700),
             ),
             if (_isLoading)
@@ -228,7 +229,7 @@ class _TicketsScreenState extends State<TicketsScreen> with SingleTickerProvider
                     });
                     _searchTickets();
                   },
-                  child: const Text('Сбросить фильтры', style: TextStyle(color: AppColors.teal)),
+                  child: Text(LocaleService.tr('reset_filters'), style: const TextStyle(color: AppColors.teal)),
                 ),
               ],
             ),
@@ -263,11 +264,11 @@ class _TicketsScreenState extends State<TicketsScreen> with SingleTickerProvider
           // Переключатель типа транспорта (Авиа / ЖД / Все)
           Row(
             children: [
-              _transportPill(label: 'Все', value: 'all', icon: Icons.all_inclusive_rounded),
+              _transportPill(label: LocaleService.tr('t_all'), value: 'all', icon: Icons.all_inclusive_rounded),
               const SizedBox(width: 8),
-              _transportPill(label: 'Авиабилеты', value: 'flight', icon: Icons.flight_rounded),
+              _transportPill(label: LocaleService.tr('svc_flights'), value: 'flight', icon: Icons.flight_rounded),
               const SizedBox(width: 8),
-              _transportPill(label: 'ЖД билеты', value: 'train', icon: Icons.train_rounded),
+              _transportPill(label: LocaleService.tr('svc_trains'), value: 'train', icon: Icons.train_rounded),
             ],
           ),
           const SizedBox(height: 14),
@@ -277,7 +278,7 @@ class _TicketsScreenState extends State<TicketsScreen> with SingleTickerProvider
             children: [
               Expanded(
                 child: _citySelectBox(
-                  label: 'Откуда',
+                  label: LocaleService.tr('from_city'),
                   value: _departureCity,
                   onChanged: (val) {
                     setState(() => _departureCity = val);
@@ -288,11 +289,11 @@ class _TicketsScreenState extends State<TicketsScreen> with SingleTickerProvider
               IconButton(
                 onPressed: _swapCities,
                 icon: const Icon(Icons.swap_horiz_rounded, color: AppColors.teal, size: 26),
-                tooltip: 'Поменять местами',
+                tooltip: LocaleService.tr('swap_cities'),
               ),
               Expanded(
                 child: _citySelectBox(
-                  label: 'Куда',
+                  label: LocaleService.tr('to_city'),
                   value: _arrivalCity,
                   onChanged: (val) {
                     setState(() => _arrivalCity = val);
@@ -327,7 +328,7 @@ class _TicketsScreenState extends State<TicketsScreen> with SingleTickerProvider
                         Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Text('Дата поездки', style: TextStyle(fontSize: 10, color: AppColors.muted)),
+                            Text(LocaleService.tr('trip_date'), style: const TextStyle(fontSize: 10, color: AppColors.muted)),
                             Text(
                               DateFormat('d MMMM, EE', 'ru').format(_selectedDate),
                               style: AppText.work(size: 12.5, weight: FontWeight.w600),
@@ -356,8 +357,8 @@ class _TicketsScreenState extends State<TicketsScreen> with SingleTickerProvider
                       Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text('Пассажиры', style: TextStyle(fontSize: 10, color: AppColors.muted)),
-                          Text('$_passengersCount чел.', style: AppText.work(size: 12.5, weight: FontWeight.w600)),
+                          Text(LocaleService.tr('passengers'), style: const TextStyle(fontSize: 10, color: AppColors.muted)),
+                          Text('$_passengersCount ${LocaleService.tr('passengers_suffix')}', style: AppText.work(size: 12.5, weight: FontWeight.w600)),
                         ],
                       ),
                       Row(
@@ -404,7 +405,7 @@ class _TicketsScreenState extends State<TicketsScreen> with SingleTickerProvider
                         _searchTickets();
                       },
                     ),
-                    const Text('Прямой рейс', style: TextStyle(fontSize: 12)),
+                    Text(LocaleService.tr('direct_flight'), style: const TextStyle(fontSize: 12)),
                   ],
                 ),
               ),
@@ -424,7 +425,7 @@ class _TicketsScreenState extends State<TicketsScreen> with SingleTickerProvider
                         _searchTickets();
                       },
                     ),
-                    const Text('С багажом', style: TextStyle(fontSize: 12)),
+                    Text(LocaleService.tr('with_baggage'), style: const TextStyle(fontSize: 12)),
                   ],
                 ),
               ),
@@ -437,7 +438,7 @@ class _TicketsScreenState extends State<TicketsScreen> with SingleTickerProvider
             child: ElevatedButton.icon(
               onPressed: _searchTickets,
               icon: const Icon(Icons.search_rounded, size: 18),
-              label: const Text('Найти билеты', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+              label: Text(LocaleService.tr('find_tickets'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppColors.teal,
                 foregroundColor: Colors.white,
@@ -587,7 +588,7 @@ class _TicketsScreenState extends State<TicketsScreen> with SingleTickerProvider
                   children: [
                     Text(flight.carrierName, style: AppText.sora(size: 13.5, weight: FontWeight.w700)),
                     Text(
-                      '${flight.flightNumber} • ${flight.aircraftOrTrainModel ?? (isTrain ? "Поезд" : "Самолет")}',
+                      '${flight.flightNumber} • ${flight.aircraftOrTrainModel ?? (isTrain ? LocaleService.tr('word_train') : LocaleService.tr('word_plane'))}',
                       style: AppText.work(size: 11.5, color: AppColors.muted),
                     ),
                   ],
@@ -601,7 +602,7 @@ class _TicketsScreenState extends State<TicketsScreen> with SingleTickerProvider
                     borderRadius: BorderRadius.circular(6),
                   ),
                   child: Text(
-                    'Осталось ${flight.availableSeats} мест!',
+                    '${LocaleService.tr('seats_left')} ${flight.availableSeats} ${LocaleService.tr('seats_left_suffix')}',
                     style: const TextStyle(color: AppColors.coral, fontSize: 10, fontWeight: FontWeight.bold),
                   ),
                 ),
@@ -642,7 +643,7 @@ class _TicketsScreenState extends State<TicketsScreen> with SingleTickerProvider
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    flight.isDirect ? 'Прямой' : '${flight.stopsCount} пересадка',
+                    flight.isDirect ? LocaleService.tr('direct') : '${flight.stopsCount} ${LocaleService.tr('transfer_suffix')}',
                     style: TextStyle(
                       fontSize: 10.5,
                       color: flight.isDirect ? const Color(0xFF2E7D32) : const Color(0xFFE65100),
@@ -676,7 +677,7 @@ class _TicketsScreenState extends State<TicketsScreen> with SingleTickerProvider
               ),
               const SizedBox(width: 4),
               Text(
-                flight.baggageIncluded ? 'Багаж ${flight.baggageWeightKg} кг' : 'Без багажа',
+                flight.baggageIncluded ? '${LocaleService.tr('baggage')} ${flight.baggageWeightKg} кг' : LocaleService.tr('no_baggage'),
                 style: TextStyle(
                   fontSize: 11,
                   color: flight.baggageIncluded ? const Color(0xFF2E7D32) : AppColors.muted,
@@ -686,10 +687,10 @@ class _TicketsScreenState extends State<TicketsScreen> with SingleTickerProvider
               const SizedBox(width: 12),
               const Icon(Icons.backpack_outlined, size: 14, color: AppColors.muted),
               const SizedBox(width: 4),
-              Text('Ручная кладь ${flight.handLuggageKg} кг', style: const TextStyle(fontSize: 11, color: AppColors.muted)),
+              Text('${LocaleService.tr('hand_luggage')} ${flight.handLuggageKg} кг', style: const TextStyle(fontSize: 11, color: AppColors.muted)),
               const Spacer(),
               Text(
-                'Класс: ${flight.seatClass.toUpperCase()}',
+                '${LocaleService.tr('class_label')}: ${flight.seatClass.toUpperCase()}',
                 style: const TextStyle(fontSize: 10.5, color: AppColors.teal, fontWeight: FontWeight.bold),
               ),
             ],
@@ -708,7 +709,7 @@ class _TicketsScreenState extends State<TicketsScreen> with SingleTickerProvider
                     style: AppText.sora(size: 18, weight: FontWeight.w800, color: AppColors.coral),
                   ),
                   Text(
-                    'от ${(flight.price / 12).round()} ₸/мес (0-0-12)',
+                    '${LocaleService.tr('price_from')} ${(flight.price / 12).round()} ${LocaleService.tr('per_month_suffix')}',
                     style: const TextStyle(fontSize: 10.5, color: AppColors.muted),
                   ),
                 ],
@@ -722,7 +723,7 @@ class _TicketsScreenState extends State<TicketsScreen> with SingleTickerProvider
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                   elevation: 0,
                 ),
-                child: const Text('Выбрать билет', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                child: Text(LocaleService.tr('choose_ticket'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
               ),
             ],
           ),
@@ -747,10 +748,10 @@ class _TicketsScreenState extends State<TicketsScreen> with SingleTickerProvider
             children: [
               const Icon(Icons.airplane_ticket_outlined, size: 54, color: AppColors.muted),
               const SizedBox(height: 12),
-              Text('У вас пока нет купленных билетов', style: AppText.sora(size: 16, weight: FontWeight.w700)),
+              Text(LocaleService.tr('no_tickets_title'), style: AppText.sora(size: 16, weight: FontWeight.w700)),
               const SizedBox(height: 6),
               Text(
-                'Все оформленные авиабилеты и маршрутные квитанции ЖД будут сохранены здесь.',
+                LocaleService.tr('no_tickets_desc'),
                 textAlign: TextAlign.center,
                 style: AppText.work(size: 13, color: AppColors.muted),
               ),
@@ -758,7 +759,7 @@ class _TicketsScreenState extends State<TicketsScreen> with SingleTickerProvider
               ElevatedButton(
                 onPressed: () => _tabController.animateTo(0),
                 style: ElevatedButton.styleFrom(backgroundColor: AppColors.teal),
-                child: const Text('Найти билеты', style: TextStyle(color: Colors.white)),
+                child: Text(LocaleService.tr('find_tickets'), style: const TextStyle(color: Colors.white)),
               ),
             ],
           ),
@@ -811,7 +812,7 @@ class _TicketsScreenState extends State<TicketsScreen> with SingleTickerProvider
                     Icon(isTrain ? Icons.train_rounded : Icons.flight_takeoff_rounded, color: Colors.white, size: 22),
                     const SizedBox(width: 8),
                     Text(
-                      isTrain ? 'Электронный ЖД билет' : 'Электронный авиабилет',
+                      isTrain ? LocaleService.tr('eticket_train') : LocaleService.tr('eticket_air'),
                       style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14),
                     ),
                   ],
@@ -822,9 +823,9 @@ class _TicketsScreenState extends State<TicketsScreen> with SingleTickerProvider
                     color: Colors.white.withValues(alpha: 0.25),
                     borderRadius: BorderRadius.circular(6),
                   ),
-                  child: const Text(
-                    'ОПЛАЧЕНО',
-                    style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 10),
+                  child: Text(
+                    LocaleService.tr('paid_caps'),
+                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 10),
                   ),
                 ),
               ],
@@ -843,14 +844,14 @@ class _TicketsScreenState extends State<TicketsScreen> with SingleTickerProvider
                     Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text('Номер билета', style: TextStyle(fontSize: 10, color: AppColors.muted)),
+                        Text(LocaleService.tr('ticket_number'), style: const TextStyle(fontSize: 10, color: AppColors.muted)),
                         Text(booking.ticketNumber, style: AppText.sora(size: 13, weight: FontWeight.w700)),
                       ],
                     ),
                     Column(
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
-                        const Text('Рейс / Поезд', style: TextStyle(fontSize: 10, color: AppColors.muted)),
+                        Text(LocaleService.tr('flight_train'), style: const TextStyle(fontSize: 10, color: AppColors.muted)),
                         Text(flight?.flightNumber ?? 'KC-853', style: AppText.sora(size: 13, weight: FontWeight.w700)),
                       ],
                     ),
@@ -876,14 +877,14 @@ class _TicketsScreenState extends State<TicketsScreen> with SingleTickerProvider
                     Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text('Пассажир', style: TextStyle(fontSize: 10, color: AppColors.muted)),
+                        Text(LocaleService.tr('passenger'), style: const TextStyle(fontSize: 10, color: AppColors.muted)),
                         Text(booking.customerName, style: AppText.work(size: 12.5, weight: FontWeight.w600)),
                       ],
                     ),
                     Column(
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
-                        const Text('Место', style: TextStyle(fontSize: 10, color: AppColors.muted)),
+                        Text(LocaleService.tr('seat'), style: const TextStyle(fontSize: 10, color: AppColors.muted)),
                         Text(booking.seatNumbers ?? '14A', style: AppText.sora(size: 12.5, weight: FontWeight.w700, color: AppColors.teal)),
                       ],
                     ),
@@ -903,13 +904,13 @@ class _TicketsScreenState extends State<TicketsScreen> with SingleTickerProvider
                       onPressed: () {
                         ScaffoldMessenger.of(context).showSnackBar(
                           SnackBar(
-                            content: Text('Маршрутная квитанция #${booking.ticketNumber} готова к печати'),
+                            content: Text('${LocaleService.tr('receipt_ready_prefix')} #${booking.ticketNumber} ${LocaleService.tr('receipt_ready_suffix')}'),
                             backgroundColor: AppColors.teal,
                           ),
                         );
                       },
                       icon: const Icon(Icons.download_rounded, size: 16, color: AppColors.teal),
-                      label: const Text('Маршрут-квитанция', style: TextStyle(fontSize: 12, color: AppColors.teal)),
+                      label: Text(LocaleService.tr('route_receipt'), style: const TextStyle(fontSize: 12, color: AppColors.teal)),
                       style: OutlinedButton.styleFrom(
                         side: const BorderSide(color: AppColors.teal),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
@@ -971,16 +972,16 @@ class _TicketBookingSheetState extends State<_TicketBookingSheet> {
 
     if (name.isEmpty || phone.isEmpty || email.isEmpty || doc.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Пожалуйста, заполните все данные пассажира')),
+        SnackBar(content: Text(LocaleService.tr('fill_all_passenger'))),
       );
       return;
     }
 
     if (!_termsAccepted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Для оформления билета требуется подтвердить согласие с Правилами перевозки и обработкой ПДН'),
-          backgroundColor: Color(0xFFDC2626),
+        SnackBar(
+          content: Text(LocaleService.tr('terms_required_ticket')),
+          backgroundColor: const Color(0xFFDC2626),
         ),
       );
       return;
@@ -1002,7 +1003,7 @@ class _TicketBookingSheetState extends State<_TicketBookingSheet> {
 
     if (res == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Не удалось оформить билет. Попробуйте еще раз.')),
+        SnackBar(content: Text(LocaleService.tr('ticket_booking_failed'))),
       );
       return;
     }
@@ -1023,7 +1024,7 @@ class _TicketBookingSheetState extends State<_TicketBookingSheet> {
     if (payment == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(ApiService.lastPaymentError ?? 'Не удалось создать оплату Kaspi. Проверьте интернет и попробуйте ещё раз.'),
+          content: Text(ApiService.lastPaymentError ?? LocaleService.tr('payment_failed_kaspi')),
         ),
       );
       return;
@@ -1071,7 +1072,7 @@ class _TicketBookingSheetState extends State<_TicketBookingSheet> {
               ),
             ),
             const SizedBox(height: 16),
-            Text('Бронирование и оплата билета', style: AppText.sora(size: 17, weight: FontWeight.w700)),
+            Text(LocaleService.tr('booking_payment_ticket'), style: AppText.sora(size: 17, weight: FontWeight.w700)),
             const SizedBox(height: 2),
             Text(
               '${widget.flight.carrierName} • ${widget.flight.departureCity} ➔ ${widget.flight.arrivalCity}',
@@ -1082,18 +1083,18 @@ class _TicketBookingSheetState extends State<_TicketBookingSheet> {
             // Данные пассажира
             TextField(
               controller: _nameCtrl,
-              decoration: const InputDecoration(
-                labelText: 'ФИО пассажира (как в документе)',
-                border: OutlineInputBorder(),
+              decoration: InputDecoration(
+                labelText: LocaleService.tr('passenger_name_doc'),
+                border: const OutlineInputBorder(),
                 isDense: true,
               ),
             ),
             const SizedBox(height: 10),
             TextField(
               controller: _docCtrl,
-              decoration: const InputDecoration(
-                labelText: 'ИИН или номер паспорта',
-                border: OutlineInputBorder(),
+              decoration: InputDecoration(
+                labelText: LocaleService.tr('iin_passport'),
+                border: const OutlineInputBorder(),
                 isDense: true,
               ),
             ),
@@ -1104,9 +1105,9 @@ class _TicketBookingSheetState extends State<_TicketBookingSheet> {
                   child: TextField(
                     controller: _phoneCtrl,
                     keyboardType: TextInputType.phone,
-                    decoration: const InputDecoration(
-                      labelText: 'Телефон',
-                      border: OutlineInputBorder(),
+                    decoration: InputDecoration(
+                      labelText: LocaleService.tr('phone'),
+                      border: const OutlineInputBorder(),
                       isDense: true,
                     ),
                   ),
@@ -1116,9 +1117,9 @@ class _TicketBookingSheetState extends State<_TicketBookingSheet> {
                   child: TextField(
                     controller: _emailCtrl,
                     keyboardType: TextInputType.emailAddress,
-                    decoration: const InputDecoration(
-                      labelText: 'Email для билета',
-                      border: OutlineInputBorder(),
+                    decoration: InputDecoration(
+                      labelText: LocaleService.tr('email_for_ticket'),
+                      border: const OutlineInputBorder(),
                       isDense: true,
                     ),
                   ),
@@ -1128,14 +1129,14 @@ class _TicketBookingSheetState extends State<_TicketBookingSheet> {
             const SizedBox(height: 16),
 
             // Способ оплаты
-            Text('Способ оплаты:', style: AppText.sora(size: 13, weight: FontWeight.w600)),
+            Text(LocaleService.tr('payment_method_colon'), style: AppText.sora(size: 13, weight: FontWeight.w600)),
             const SizedBox(height: 8),
             Wrap(
               spacing: 8,
               runSpacing: 8,
               children: [
-                _paymentChip('Kaspi QR', 'Kaspi Pay', const Color(0xFFF14635)),
-                _paymentChip('Счёт в Kaspi', 'Kaspi invoice', const Color(0xFFF14635)),
+                _paymentChip(LocaleService.tr('kaspi_qr_chip'), 'Kaspi Pay', const Color(0xFFF14635)),
+                _paymentChip(LocaleService.tr('kaspi_invoice_chip'), 'Kaspi invoice', const Color(0xFFF14635)),
               ],
             ),
             const SizedBox(height: 18),
@@ -1153,11 +1154,11 @@ class _TicketBookingSheetState extends State<_TicketBookingSheet> {
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('К оплате (${widget.passengersCount} пасс.):', style: const TextStyle(fontSize: 12, color: AppColors.muted)),
+                      Text('${LocaleService.tr('to_pay')} (${widget.passengersCount} ${LocaleService.tr('pax_short')}):', style: const TextStyle(fontSize: 12, color: AppColors.muted)),
                       Text('$total ₸', style: AppText.sora(size: 18, weight: FontWeight.w800, color: AppColors.coral)),
                     ],
                   ),
-                  const Text('0% комиссии', style: TextStyle(color: Color(0xFF2E7D32), fontWeight: FontWeight.bold, fontSize: 12)),
+                  Text(LocaleService.tr('no_commission'), style: const TextStyle(color: Color(0xFF2E7D32), fontWeight: FontWeight.bold, fontSize: 12)),
                 ],
               ),
             ),
@@ -1191,7 +1192,7 @@ class _TicketBookingSheetState extends State<_TicketBookingSheet> {
                         text: TextSpan(
                           style: const TextStyle(fontSize: 11, color: AppColors.ink, height: 1.4),
                           children: [
-                            const TextSpan(text: 'Согласен(на) с '),
+                            TextSpan(text: LocaleService.tr('agree_with')),
                             WidgetSpan(
                               alignment: PlaceholderAlignment.baseline,
                               baseline: TextBaseline.alphabetic,
@@ -1199,13 +1200,13 @@ class _TicketBookingSheetState extends State<_TicketBookingSheet> {
                                 onTap: () => Navigator.of(context).push(
                                   MaterialPageRoute(builder: (_) => const LegalDocsScreen(initialDoc: LegalDocType.aviation)),
                                 ),
-                                child: const Text(
-                                  'Правилами перевозки (Приказ № 540)',
-                                  style: TextStyle(color: AppColors.teal, fontWeight: FontWeight.bold, decoration: TextDecoration.underline, fontSize: 11),
+                                child: Text(
+                                  LocaleService.tr('carriage_rules'),
+                                  style: const TextStyle(color: AppColors.teal, fontWeight: FontWeight.bold, decoration: TextDecoration.underline, fontSize: 11),
                                 ),
                               ),
                             ),
-                            const TextSpan(text: ', условиями невозвратных тарифов и '),
+                            TextSpan(text: LocaleService.tr('nonrefundable_and')),
                             WidgetSpan(
                               alignment: PlaceholderAlignment.baseline,
                               baseline: TextBaseline.alphabetic,
@@ -1213,13 +1214,13 @@ class _TicketBookingSheetState extends State<_TicketBookingSheet> {
                                 onTap: () => Navigator.of(context).push(
                                   MaterialPageRoute(builder: (_) => const LegalDocsScreen(initialDoc: LegalDocType.privacy)),
                                 ),
-                                child: const Text(
-                                  'обработкой ПДН',
-                                  style: TextStyle(color: AppColors.teal, fontWeight: FontWeight.bold, decoration: TextDecoration.underline, fontSize: 11),
+                                child: Text(
+                                  LocaleService.tr('pdn_processing'),
+                                  style: const TextStyle(color: AppColors.teal, fontWeight: FontWeight.bold, decoration: TextDecoration.underline, fontSize: 11),
                                 ),
                               ),
                             ),
-                            const TextSpan(text: ' по закону РК № 94-V.'),
+                            TextSpan(text: LocaleService.tr('by_law_rk')),
                           ],
                         ),
                       ),
@@ -1233,7 +1234,7 @@ class _TicketBookingSheetState extends State<_TicketBookingSheet> {
             SizedBox(
               width: double.infinity,
               child: PrimaryButton(
-                title: _isSubmitting ? 'Оформление...' : 'Оплатить $total ₸',
+                title: _isSubmitting ? LocaleService.tr('processing') : '${LocaleService.tr('pay_action')} $total ₸',
                 onTap: _isSubmitting ? () {} : _submitBooking,
               ),
             ),

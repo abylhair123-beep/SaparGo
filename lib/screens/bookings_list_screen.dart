@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../models/booking.dart';
 import '../services/api_service.dart';
+import '../services/locale_service.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_text_styles.dart';
 
@@ -56,7 +57,7 @@ class _BookingsListScreenState extends State<BookingsListScreen> {
         builder: (ctx, setDialogState) {
           return AlertDialog(
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-            title: Text('Оставить отзыв', style: AppText.h3.copyWith(fontSize: 18)),
+            title: Text(LocaleService.tr('leave_review'), style: AppText.h3.copyWith(fontSize: 18)),
             content: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -81,7 +82,7 @@ class _BookingsListScreenState extends State<BookingsListScreen> {
                   controller: commentController,
                   maxLines: 3,
                   decoration: InputDecoration(
-                    hintText: 'Поделитесь впечатлениями об отеле, перелете и сервисе турагентства...',
+                    hintText: LocaleService.tr('review_hint'),
                     hintStyle: AppText.work(size: 13, color: AppColors.mutedLight),
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12),
@@ -94,7 +95,7 @@ class _BookingsListScreenState extends State<BookingsListScreen> {
             actions: [
               TextButton(
                 onPressed: () => Navigator.of(ctx).pop(),
-                child: Text('Отмена', style: AppText.work(color: AppColors.muted)),
+                child: Text(LocaleService.tr('cancel'), style: AppText.work(color: AppColors.muted)),
               ),
               ElevatedButton(
                 style: ElevatedButton.styleFrom(
@@ -113,11 +114,11 @@ class _BookingsListScreenState extends State<BookingsListScreen> {
                   if (ctx.mounted) {
                     Navigator.of(ctx).pop();
                     messenger.showSnackBar(
-                      const SnackBar(content: Text('Спасибо за ваш отзыв!')),
+                      SnackBar(content: Text(LocaleService.tr('review_thanks'))),
                     );
                   }
                 },
-                child: const Text('Отправить', style: TextStyle(color: Colors.white)),
+                child: Text(LocaleService.tr('send'), style: const TextStyle(color: Colors.white)),
               ),
             ],
           );
@@ -133,7 +134,7 @@ class _BookingsListScreenState extends State<BookingsListScreen> {
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
-        title: Text('Мои бронирования', style: AppText.h3.copyWith(fontSize: 18)),
+        title: Text(LocaleService.tr('bookings_title'), style: AppText.h3.copyWith(fontSize: 18)),
         centerTitle: true,
       ),
       body: SafeArea(
@@ -176,12 +177,12 @@ class _BookingsListScreenState extends State<BookingsListScreen> {
               ),
               const SizedBox(height: 16),
               Text(
-                'У вас пока нет бронирований',
+                LocaleService.tr('bookings_empty_title'),
                 style: AppText.h3.copyWith(fontSize: 17),
               ),
               const SizedBox(height: 6),
               Text(
-                'Выберите подходящий тур в каталоге и оформите поездку',
+                LocaleService.tr('bookings_empty_desc'),
                 textAlign: TextAlign.center,
                 style: AppText.work(size: 13, color: AppColors.muted),
               ),
@@ -224,7 +225,7 @@ class _BookingsListScreenState extends State<BookingsListScreen> {
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Text(
-                  isPaid ? 'Оплачено' : 'Ожидает оплаты',
+                  isPaid ? LocaleService.tr('status_paid') : LocaleService.tr('status_pending'),
                   style: AppText.work(
                     size: 11.5,
                     weight: FontWeight.w600,
@@ -245,7 +246,7 @@ class _BookingsListScreenState extends State<BookingsListScreen> {
               const Icon(Icons.people_outline_rounded, size: 16, color: AppColors.muted),
               const SizedBox(width: 4),
               Text(
-                '${b.guestsCount} гостя',
+                '${b.guestsCount} ${LocaleService.tr('guests_suffix')}',
                 style: AppText.work(size: 13, color: AppColors.muted),
               ),
               const SizedBox(width: 14),
@@ -264,7 +265,7 @@ class _BookingsListScreenState extends State<BookingsListScreen> {
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Итоговая сумма', style: AppText.work(size: 11.5, color: AppColors.mutedLight)),
+                  Text(LocaleService.tr('total_sum'), style: AppText.work(size: 11.5, color: AppColors.mutedLight)),
                   Text(
                     _fmt(b.totalPrice),
                     style: AppText.sora(size: 16, weight: FontWeight.w700, color: AppColors.teal),
@@ -274,7 +275,7 @@ class _BookingsListScreenState extends State<BookingsListScreen> {
               OutlinedButton.icon(
                 onPressed: () => _showReviewDialog(b.tourId),
                 icon: const Icon(Icons.star_outline_rounded, size: 16, color: AppColors.teal),
-                label: const Text('Оставить отзыв', style: TextStyle(color: AppColors.teal, fontSize: 12)),
+                label: Text(LocaleService.tr('leave_review'), style: const TextStyle(color: AppColors.teal, fontSize: 12)),
                 style: OutlinedButton.styleFrom(
                   side: const BorderSide(color: AppColors.teal),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
