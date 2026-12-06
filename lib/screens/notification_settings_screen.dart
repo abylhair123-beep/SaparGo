@@ -63,7 +63,7 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
               Icon(Icons.check_circle_rounded, color: Colors.white, size: 20),
               SizedBox(width: 10),
               Expanded(
-                child: Text('🔔 Тестовое Push-уведомление успешно отправлено!'),
+                child: Text('🔔 Тестовое уведомление показано!'),
               ),
             ],
           ),
@@ -96,7 +96,7 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
           // Тестовые пуши — только в отладке, в сторах их видеть не должны.
           if (!kReleaseMode)
             IconButton(
-              tooltip: 'Тестовый Push',
+              tooltip: 'Тестовое уведомление',
               icon: const Icon(Icons.send_rounded, color: AppColors.teal, size: 22),
               onPressed: _sendTestPush,
             ),
@@ -147,12 +147,12 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'Push-уведомления',
+                              'Уведомления в приложении',
                               style: AppText.sora(size: 16, weight: FontWeight.w700, color: AppColors.ink),
                             ),
                             const SizedBox(height: 2),
                             Text(
-                              _masterEnabled ? 'Включены для этого устройства' : 'Отключены',
+                              _masterEnabled ? 'Показываются, пока приложение открыто' : 'Отключены',
                               style: AppText.work(
                                 size: 12.5,
                                 color: _masterEnabled ? AppColors.teal : AppColors.muted,
@@ -209,7 +209,7 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
                 _switchCard(
                   icon: Icons.volume_up_outlined,
                   title: 'Звуковые сигналы',
-                  subtitle: 'Воспроизводить фирменный звук Sapar при пуше',
+                  subtitle: 'Воспроизводить фирменный звук Sapar при уведомлении',
                   value: _masterEnabled && _soundEnabled,
                   enabled: _masterEnabled,
                   onChanged: (val) => _updatePref('notif_sound', val, () => _soundEnabled = val),
@@ -256,7 +256,7 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
                             Icon(Icons.send_rounded, color: Colors.white, size: 20),
                             SizedBox(width: 10),
                             Text(
-                              'Отправить тестовый Push сейчас',
+                              'Показать тестовое уведомление',
                               style: TextStyle(
                                 color: Colors.white,
                                 fontWeight: FontWeight.w700,
@@ -295,7 +295,7 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
                             Text(
                               kReleaseMode
                                   ? 'Здесь появятся уведомления о ваших бронированиях'
-                                  : 'Нажмите кнопку выше, чтобы отправить тестовый Push',
+                                  : 'Нажмите кнопку выше, чтобы показать тестовое уведомление',
                               textAlign: TextAlign.center,
                               style: AppText.work(size: 12, color: AppColors.mutedLight),
                             ),

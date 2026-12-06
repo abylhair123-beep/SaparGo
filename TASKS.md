@@ -62,7 +62,7 @@
 
 ### 2.5 Баги устойчивости — [BUG]
 - [x] ~~`agency_dashboard_screen.dart`: касты `as int`~~ — **ложная тревога**: читают локальный хардкод-список тарифов (числа в коде), а не JSON. Краша нет, правка не нужна.
-- [ ] **[FE]** Push-уведомления: сейчас `NotificationService` — **только in-app баннеры**, реального FCM нет. Либо подключить Firebase Cloud Messaging (`firebase_messaging` + `POST_NOTIFICATIONS` на Android 13+), либо переименовать, чтобы не заявлять несуществующую фичу.
+- [x] **[FE]** Push-уведомления: реального FCM нет, поэтому в UI (ru/kk/en) «Push-уведомления» переименованы в «Уведомления в приложении», убраны обещания системных пушей. FCM — отдельной задачей, когда будет Firebase-проект.
 - [x] **[FE]** Заменён deprecated `activeColor` → `activeThumbColor` в `notification_settings_screen.dart`.
 
 ---

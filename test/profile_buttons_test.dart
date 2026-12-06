@@ -33,10 +33,10 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // 1. Push notifications tile
-    expect(find.text('Push-уведомления'), findsOneWidget);
-    await tester.ensureVisible(find.text('Push-уведомления'));
-    await tester.tap(find.text('Push-уведомления'));
+    // 1. In-app notifications tile
+    expect(find.text('Уведомления в приложении'), findsOneWidget);
+    await tester.ensureVisible(find.text('Уведомления в приложении'));
+    await tester.tap(find.text('Уведомления в приложении'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.byType(NotificationSettingsScreen), findsOneWidget);

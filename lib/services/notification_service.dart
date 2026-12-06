@@ -23,7 +23,8 @@ class NotificationService {
   static final ValueNotifier<List<AppNotification>> notificationsNotifier =
       ValueNotifier<List<AppNotification>>([]);
 
-  /// Показ локального всплывающего Push-уведомления (In-App Banner)
+  /// Показ всплывающего уведомления внутри приложения (in-app баннер).
+  /// Это НЕ системный push: реального FCM/APNs в приложении нет.
   static void showNotification({
     required String title,
     required String body,
