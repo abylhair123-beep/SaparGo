@@ -264,6 +264,20 @@ class ApiService {
     } catch (_) {}
   }
 
+  /// Текст ошибки из ответа сервера. `detail` бывает строкой или списком
+  /// ошибок валидации (старый формат 422) — тогда берём понятное сообщение.
+  static String? _detailText(dynamic detail) {
+    if (detail is String && detail.trim().isNotEmpty) return detail;
+    if (detail is List && detail.isNotEmpty) {
+      final first = detail.first;
+      if (first is Map && first['loc'] is List && (first['loc'] as List).contains('email')) {
+        return 'Проверьте email: похоже, в адресе ошибка. Пример: name@mail.kz';
+      }
+      return 'Проверьте введённые данные';
+    }
+    return null;
+  }
+
   static Map<String, String> _headers({bool withAuth = true}) {
     final headers = <String, String>{
       'Content-Type': 'application/json; charset=utf-8',
@@ -311,7 +325,7 @@ class ApiService {
       } else if (response.statusCode == 400 || response.statusCode == 401 || response.statusCode == 422) {
         try {
           final data = jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
-          lastAuthError = data['detail'] as String? ?? 'Неверный email или пароль';
+          lastAuthError = _detailText(data['detail']) ?? 'Неверный email или пароль';
         } catch (_) {
           lastAuthError = 'Неверный email или пароль';
         }
@@ -378,7 +392,7 @@ class ApiService {
       } else if (response.statusCode == 400 || response.statusCode == 409 || response.statusCode == 422) {
         try {
           final data = jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
-          lastAuthError = data['detail'] as String? ?? 'Ошибка регистрации (${response.statusCode})';
+          lastAuthError = _detailText(data['detail']) ?? 'Ошибка регистрации (${response.statusCode})';
         } catch (_) {
           lastAuthError = 'Ошибка регистрации (${response.statusCode})';
         }

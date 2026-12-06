@@ -2134,3 +2134,42 @@ def test_guest_order_cannot_be_paid(fake_xpayment):
         "bookingId": b["id"], "paymentMethod": "Kaspi Pay", "customerPhone": "+77010000022",
     })
     assert res.status_code == 401
+
+
+def test_register_payload_from_app_snake_case():
+    """Приложение шлёт full_name/agency_name в snake_case — регистрация должна проходить."""
+    res = client.post("/api/v1/auth/register", json={
+        "email": "app_payload_user@gmail.com", "password": "Qwerty12345",
+        "full_name": "Айгерим Сериковна", "phone": "+7 701 234 56 78",
+        "role": "client", "agency_name": None,
+    })
+    assert res.status_code == 201, res.text
+    assert res.json()["full_name"] == "Айгерим Сериковна"
+
+
+def test_register_invalid_email_returns_readable_422():
+    """Опечатка в email: 422 с понятным текстом на русском в detail."""
+    res = client.post("/api/v1/auth/register", json={
+        "email": "user@gmail", "password": "Qwerty12345", "full_name": "Тест",
+    })
+    assert res.status_code == 422
+    body = res.json()
+    assert isinstance(body["detail"], str)
+    assert "email" in body["detail"]
+    assert body["errors"][0]["loc"] == ["body", "email"]
+
+    res = client.post("/api/v1/auth/register", json={
+        "email": "87011234567", "password": "Qwerty12345", "full_name": "Тест",
+    })
+    assert res.status_code == 422
+    assert "номер телефона" in res.json()["detail"]
+
+
+def test_register_cannot_self_assign_admin_role():
+    """Через открытую регистрацию нельзя получить роль admin."""
+    res = client.post("/api/v1/auth/register", json={
+        "email": "wannabe_admin@gmail.com", "password": "Qwerty12345",
+        "full_name": "Не Админ", "role": "admin",
+    })
+    assert res.status_code == 201, res.text
+    assert res.json()["role"] == "client"
