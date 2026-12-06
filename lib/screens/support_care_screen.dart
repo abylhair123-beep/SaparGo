@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_text_styles.dart';
+import '../config/company_info.dart';
 
 class _ChatMessage {
   const _ChatMessage({
@@ -347,24 +348,11 @@ class _SupportCareScreenState extends State<SupportCareScreen> with SingleTicker
           icon: Icons.chat_rounded,
           iconColor: const Color(0xFF25D366),
           title: 'Написать в WhatsApp',
-          subtitle: '+7 701 555 01 99 • Ответ за 1 минуту',
+          subtitle: CompanyInfo.phoneDisplay,
           actionLabel: 'Открыть чат',
           onTap: () => _openUrl(
-            'https://wa.me/77015550199?text=${Uri.encodeComponent('Здравствуйте! Мне нужна помощь по бронированию в SAPAR.')}',
-            fallbackText: '+7 701 555 01 99',
-          ),
-        ),
-        const SizedBox(height: 10),
-
-        _contactCard(
-          icon: Icons.send_rounded,
-          iconColor: const Color(0xFF0088CC),
-          title: 'Telegram-консультант',
-          subtitle: '@sapar_support_bot • Бот и живые менеджеры',
-          actionLabel: 'Написать',
-          onTap: () => _openUrl(
-            'https://t.me/sapar_support_bot',
-            fallbackText: '@sapar_support_bot',
+            'https://wa.me/${CompanyInfo.whatsAppNumber}?text=${Uri.encodeComponent('Здравствуйте! Мне нужна помощь по бронированию в SAPAR.')}',
+            fallbackText: CompanyInfo.phoneDisplay,
           ),
         ),
         const SizedBox(height: 10),
@@ -372,25 +360,12 @@ class _SupportCareScreenState extends State<SupportCareScreen> with SingleTicker
         _contactCard(
           icon: Icons.phone_in_talk_rounded,
           iconColor: AppColors.teal,
-          title: 'Круглосуточный телефон',
-          subtitle: '+7 (727) 300-11-22 (Бесплатно по Казахстану)',
+          title: 'Позвонить в поддержку',
+          subtitle: CompanyInfo.phoneDisplay,
           actionLabel: 'Позвонить',
           onTap: () => _openUrl(
-            'tel:+77273001122',
-            fallbackText: '+7 (727) 300-11-22',
-          ),
-        ),
-        const SizedBox(height: 10),
-
-        _contactCard(
-          icon: Icons.mail_outline_rounded,
-          iconColor: const Color(0xFFE65100),
-          title: 'Email службы заботы',
-          subtitle: 'support@sapar.travel • Официальные запросы и ваучеры',
-          actionLabel: 'Написать',
-          onTap: () => _openUrl(
-            'mailto:support@sapar.travel?subject=${Uri.encodeComponent('Запрос в службу заботы SAPAR')}',
-            fallbackText: 'support@sapar.travel',
+            'tel:${CompanyInfo.phoneE164}',
+            fallbackText: CompanyInfo.phoneDisplay,
           ),
         ),
 
@@ -414,7 +389,7 @@ class _SupportCareScreenState extends State<SupportCareScreen> with SingleTicker
         ),
         _faqAccordion(
           question: 'Как получить поддержку, находясь за границей?',
-          answer: 'Наш WhatsApp (+7 701 555 01 99) и Telegram (@sapar_support_bot) работают 24/7 без перерывов и праздников. Вам нужен только интернет (Wi-Fi в отеле или роуминг).',
+          answer: 'Напишите нам в WhatsApp: ${CompanyInfo.phoneDisplay}. Вам нужен только интернет (Wi-Fi в отеле или роуминг).',
         ),
 
         const SizedBox(height: 24),

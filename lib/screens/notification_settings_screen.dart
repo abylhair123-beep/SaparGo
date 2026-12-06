@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../services/locale_service.dart';
@@ -92,11 +93,13 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
           onPressed: () => Navigator.of(context).pop(),
         ),
         actions: [
-          IconButton(
-            tooltip: 'Тестовый Push',
-            icon: const Icon(Icons.send_rounded, color: AppColors.teal, size: 22),
-            onPressed: _sendTestPush,
-          ),
+          // Тестовые пуши — только в отладке, в сторах их видеть не должны.
+          if (!kReleaseMode)
+            IconButton(
+              tooltip: 'Тестовый Push',
+              icon: const Icon(Icons.send_rounded, color: AppColors.teal, size: 22),
+              onPressed: _sendTestPush,
+            ),
         ],
       ),
       body: _isLoading
@@ -222,8 +225,8 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
                 ),
                 const SizedBox(height: 24),
 
-                // Кнопка тестового пуша
-                Container(
+                // Кнопка тестового пуша (только в отладке)
+                if (!kReleaseMode) Container(
                   width: double.infinity,
                   decoration: BoxDecoration(
                     gradient: const LinearGradient(
@@ -290,7 +293,9 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
                             ),
                             const SizedBox(height: 4),
                             Text(
-                              'Нажмите кнопку выше, чтобы отправить тестовый Push',
+                              kReleaseMode
+                                  ? 'Здесь появятся уведомления о ваших бронированиях'
+                                  : 'Нажмите кнопку выше, чтобы отправить тестовый Push',
                               textAlign: TextAlign.center,
                               style: AppText.work(size: 12, color: AppColors.mutedLight),
                             ),

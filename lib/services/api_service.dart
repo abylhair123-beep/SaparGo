@@ -134,8 +134,20 @@ class ApiService {
     return Uri.base.resolve('/api/v1').toString();
   }
 
+  /// Боевой API для мобильных сборок. Можно переопределить при сборке:
+  /// flutter build ipa --dart-define=API_BASE_URL=https://staging.example/api/v1
+  static const String _prodBaseUrl = String.fromEnvironment(
+    'API_BASE_URL',
+    defaultValue: 'https://sapargo.kz/api/v1',
+  );
+
+  /// Локальные адреса и демо-туры — только для отладочных сборок.
+  /// Release-сборка для App Store / Google Play всегда ходит в боевой API.
+  static bool get _useLocalBackend => !kIsWeb && !kReleaseMode;
+
   static String get defaultBaseUrl {
     if (kIsWeb) return _webBaseUrl;
+    if (!_useLocalBackend) return _prodBaseUrl;
     // На Android всегда используем 127.0.0.1 (надежно работает через adb reverse по кабелю).
     if (defaultTargetPlatform == TargetPlatform.android) {
       return 'http://127.0.0.1:$_apiPort/api/v1';
@@ -184,6 +196,7 @@ class ApiService {
 
   /// Автоматический подбор живого адреса сервера
   static Future<void> detectWorkingBaseUrl() async {
+    if (kReleaseMode && !kIsWeb) return;
     for (final url in _candidateUrls) {
       try {
         final res = await http.get(Uri.parse('$url/tours')).timeout(const Duration(milliseconds: 600));
@@ -439,8 +452,8 @@ class ApiService {
     } catch (e) {
       debugPrint('[ApiService] Delete account error: $e');
     }
-    await logout();
-    return true;
+    // Сервер не подтвердил удаление: не выходим и не сообщаем об успехе.
+    return false;
   }
 
   /// Запрос 4-значного OTP-кода по SMS
@@ -739,7 +752,8 @@ class ApiService {
       debugPrint('[ApiService] Backend unavailable ($e), using local mock data fallback.');
     }
 
-    // Офлайн-фоллбек
+    // Офлайн-фоллбек на демо-туры — только в отладке, в релизе показываем пустой список.
+    if (kReleaseMode) return [];
     var filtered = List<Tour>.from(mockTours);
     if (category != null && category.isNotEmpty && category != 'Все') {
       filtered = filtered.where((t) => t.category == category).toList();
@@ -1106,8 +1120,30 @@ class ApiService {
         debugPrint('[ApiService] getFavorites error: $e');
       }
     }
-    // Из локального списка
-    return mockTours.where((t) => _localFavoriteIds.contains(t.id)).toList();
+    // Гость: избранное хранится локально по id — загружаем каждый тур по id,
+    // чтобы не зависеть от первой страницы каталога.
+    if (_localFavoriteIds.isEmpty) return [];
+    final ids = _localFavoriteIds.toList();
+    final loaded = await Future.wait(ids.map(_fetchTourById));
+    final tours = loaded.whereType<Tour>().toList();
+    if (tours.isEmpty && !kReleaseMode) {
+      // Отладка без сервера — демо-туры.
+      return mockTours.where((t) => _localFavoriteIds.contains(t.id)).toList();
+    }
+    return tours;
+  }
+
+  static Future<Tour?> _fetchTourById(String id) async {
+    try {
+      final uri = Uri.parse('$baseUrl/tours/${Uri.encodeComponent(id)}');
+      final response = await http.get(uri).timeout(const Duration(seconds: 4));
+      if (response.statusCode == 200) {
+        return Tour.fromJson(jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>);
+      }
+    } catch (e) {
+      debugPrint('[ApiService] fetchTourById($id) error: $e');
+    }
+    return null;
   }
 
   static Future<bool> toggleFavorite(String tourId) async {

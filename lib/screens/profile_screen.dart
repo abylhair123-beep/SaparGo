@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import '../services/api_service.dart';
 import '../services/locale_service.dart';
@@ -107,9 +108,13 @@ void _confirmDeleteAccount(BuildContext context) {
           onPressed: () async {
             Navigator.of(ctx).pop();
             final ok = await ApiService.deleteAccount();
-            if (context.mounted && ok) {
+            if (context.mounted) {
               ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Ваш аккаунт был успешно удален.')),
+                SnackBar(
+                  content: Text(ok
+                      ? 'Ваш аккаунт был успешно удален.'
+                      : 'Не удалось удалить аккаунт. Проверьте интернет и попробуйте ещё раз.'),
+                ),
               );
             }
           },
@@ -678,8 +683,10 @@ class _AuthenticatedView extends StatelessWidget {
         _menuTile(
           icon: Icons.notifications_active_outlined,
           title: LocaleService.tr('notifications_title'),
-          subtitle: LocaleService.tr('test_notification'),
-          trailing: IconButton(
+          subtitle: kReleaseMode ? 'Бронирования и напоминания' : LocaleService.tr('test_notification'),
+          trailing: kReleaseMode
+              ? const Icon(Icons.keyboard_arrow_right_rounded, color: AppColors.muted)
+              : IconButton(
             icon: const Icon(Icons.send_rounded, size: 18, color: AppColors.teal),
             tooltip: 'Отправить тест',
             onPressed: () {

@@ -22,6 +22,11 @@ from reportlab.platypus import (
     TableStyle,
 )
 
+# Реквизиты владельца сервиса SAPAR (см. также lib/config/company_info.dart)
+OWNER_LEGAL_NAME = "ИП ЖОЛДЫБАЙ"
+OWNER_IIN = "071104550476"
+SUPPORT_PHONE = "+7 747 495 32 50"
+
 # Регистрация Unicode шрифтов для корректного отображения кириллицы
 _FONT_REGULAR = "Helvetica"
 _FONT_BOLD = "Helvetica-Bold"
@@ -182,19 +187,19 @@ def build_travel_voucher_pdf(booking, tour, agency) -> bytes:
             Paragraph("Телефон:", label_style),
             Paragraph(str(booking.customer_phone), value_style),
             Paragraph("Телефон агентства:", label_style),
-            Paragraph(str(agency.phone if agency and agency.phone else "+7 (727) 300-40-50"), value_style),
+            Paragraph(str(agency.phone if agency and agency.phone else SUPPORT_PHONE), value_style),
         ],
         [
             Paragraph("Email:", label_style),
             Paragraph(str(booking.customer_email), value_style),
             Paragraph("Email агентства:", label_style),
-            Paragraph(str(agency.email if agency and agency.email else "support@sapar.kz"), value_style),
+            Paragraph(str(agency.email if agency and agency.email else "—"), value_style),
         ],
         [
             Paragraph("Количество гостей:", label_style),
             Paragraph(f"<b>{booking.guests_count} чел.</b>", value_style),
-            Paragraph("Лицензия / Статус:", label_style),
-            Paragraph("Сертифицированное турагентство Sapar", value_style),
+            Paragraph("Сервис бронирования:", label_style),
+            Paragraph(f"SAPAR · {OWNER_LEGAL_NAME} (ИИН {OWNER_IIN})", value_style),
         ],
     ]
 
@@ -281,7 +286,7 @@ def build_travel_voucher_pdf(booking, tour, agency) -> bytes:
             Paragraph("Тип трансфера:", label_style),
             Paragraph("Групповой Аэропорт - Отель - Аэропорт", value_style),
             Paragraph("Страховая компания:", label_style),
-            Paragraph("АО «СК Nomad Insurance»", value_style),
+            Paragraph("Указывается туроператором", value_style),
         ],
         [
             Paragraph("Место встречи:", label_style),
@@ -293,7 +298,7 @@ def build_travel_voucher_pdf(booking, tour, agency) -> bytes:
             Paragraph("Время обратного трансфера:", label_style),
             Paragraph("За 3.5 часа до вылета рейса (стойка ресепшн отеля)", value_style),
             Paragraph("Круглосуточный ассистанс:", label_style),
-            Paragraph("<b>+7 (727) 355-11-22</b> (24/7 Hotline / WhatsApp)", value_style),
+            Paragraph(f"<b>{SUPPORT_PHONE}</b> (телефон / WhatsApp)", value_style),
         ],
     ]
 
@@ -362,9 +367,9 @@ def build_travel_voucher_pdf(booking, tour, agency) -> bytes:
     notice_text = (
         "<b>Юридическая информация и гарантии прав туриста (Республика Казахстан):</b><br/>"
         f"1. Электронный акцепт публичной оферты и согласие на трансграничную передачу ПДН подтверждены в системе SAPAR (Законы РК № 211-II, № 94-V). Туркод фонда «Туристік Қамқор»: <b>{tour_code}</b>.<br/>"
-        "2. Страхование ГПО туроператора: АО «СК Nomad Insurance», полис № GP-2026-991201. Обязательная медицинская страховка туриста включена.<br/>"
+        "2. Страхование ГПО туроператора и медицинская страховка туриста обеспечиваются туроператором, оказывающим услуги по туру.<br/>"
         "3. Чартерная авиаперевозка регулируется Приказом МИИР РК № 540 и Варшавской/Монреальской конвенциями (ответственность за рейсы и багаж несет авиаперевозчик).<br/>"
-        "4. Претензионный порядок: 14 календарных дней с даты окончания тура на legal@sapar.kz. Круглосуточная поддержка: <b>+7 (727) 355-11-22</b> (24/7 Hotline/WhatsApp)."
+        f"4. Претензионный порядок: 14 календарных дней с даты окончания тура, в письменном виде через WhatsApp {SUPPORT_PHONE}. Поддержка SAPAR: <b>{SUPPORT_PHONE}</b>."
     )
     story.append(Paragraph(notice_text, legal_style))
 
