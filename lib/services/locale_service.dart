@@ -54,6 +54,20 @@ class LocaleService {
     return _translations[code]?[key] ?? _translations['ru']?[key] ?? key;
   }
 
+  /// Канонические (русские) названия категорий остаются для фильтра на
+  /// бэкенде; для отображения переводим их в текущий язык.
+  static const Map<String, String> _categoryKeys = {
+    'Пляжный отдых': 'cat_beach',
+    'Горы': 'cat_mountains',
+    'Визовые туры': 'cat_visa',
+    'Санатории': 'cat_resorts',
+    'Круизы': 'cat_cruises',
+    'Все': 'cat_all',
+  };
+
+  static String categoryLabel(String canonical) =>
+      tr(_categoryKeys[canonical] ?? canonical);
+
   static const Map<String, Map<String, String>> _translations = {
     'ru': {
       // Табы
@@ -72,6 +86,12 @@ class LocaleService {
       'promo_discount': 'СКИДКА ДО 15%',
       'not_found': 'Туров не найдено',
       'search_hint': 'Поиск страны, города, тура или агентства…',
+      'svc_tours': 'Туры',
+      'svc_flights': 'Авиабилеты',
+      'svc_trains': 'ЖД билеты',
+      'fab_tour': 'Тур',
+      'no_tours_in_category': 'Туров по этой категории не найдено',
+      'guest': 'Гость',
 
       // Категории
       'cat_beach': 'Пляжный отдых',
@@ -148,6 +168,12 @@ class LocaleService {
       'promo_discount': '15%-ҒА ДЕЙІН ЖЕҢІЛДІК',
       'not_found': 'Турлар табылмады',
       'search_hint': 'Ел, қала, тур немесе агенттік іздеу…',
+      'svc_tours': 'Турлар',
+      'svc_flights': 'Авиабилеттер',
+      'svc_trains': 'Теміржол билеттері',
+      'fab_tour': 'Тур',
+      'no_tours_in_category': 'Бұл санатта турлар табылмады',
+      'guest': 'Қонақ',
 
       // Категории
       'cat_beach': 'Жағажай демалысы',
@@ -224,6 +250,12 @@ class LocaleService {
       'promo_discount': 'UP TO 15% OFF',
       'not_found': 'No tours found',
       'search_hint': 'Search destination, hotel, tour or agency…',
+      'svc_tours': 'Tours',
+      'svc_flights': 'Flights',
+      'svc_trains': 'Train tickets',
+      'fab_tour': 'Tour',
+      'no_tours_in_category': 'No tours in this category',
+      'guest': 'Guest',
 
       // Категории
       'cat_beach': 'Beach Holidays',

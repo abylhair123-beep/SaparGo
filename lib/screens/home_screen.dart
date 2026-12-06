@@ -251,7 +251,7 @@ class _HomeCatalogTabState extends State<_HomeCatalogTab> {
             backgroundColor: AppColors.teal,
             foregroundColor: Colors.white,
             icon: const Icon(Icons.add),
-            label: Text('Тур', style: AppText.sora(size: 14, color: Colors.white)),
+            label: Text(LocaleService.tr('fab_tour'), style: AppText.sora(size: 14, color: Colors.white)),
           );
         },
       ),
@@ -283,7 +283,7 @@ class _HomeCatalogTabState extends State<_HomeCatalogTab> {
                 Expanded(
                   child: _serviceQuickButton(
                     icon: Icons.beach_access_rounded,
-                    label: 'Туры',
+                    label: LocaleService.tr('svc_tours'),
                     isActive: true,
                     onTap: () {},
                   ),
@@ -292,7 +292,7 @@ class _HomeCatalogTabState extends State<_HomeCatalogTab> {
                 Expanded(
                   child: _serviceQuickButton(
                     icon: Icons.flight_takeoff_rounded,
-                    label: 'Авиабилеты',
+                    label: LocaleService.tr('svc_flights'),
                     isActive: false,
                     onTap: () {
                       Navigator.of(context).push(
@@ -305,7 +305,7 @@ class _HomeCatalogTabState extends State<_HomeCatalogTab> {
                 Expanded(
                   child: _serviceQuickButton(
                     icon: Icons.train_rounded,
-                    label: 'ЖД билеты',
+                    label: LocaleService.tr('svc_trains'),
                     isActive: false,
                     onTap: () {
                       Navigator.of(context).push(
@@ -326,7 +326,7 @@ class _HomeCatalogTabState extends State<_HomeCatalogTab> {
                 itemBuilder: (context, i) {
                   final label = _categories[i];
                   return CategoryChip(
-                    label: label,
+                    label: LocaleService.categoryLabel(label),
                     active: label == _activeCategory,
                     onTap: () => _onCategorySelected(label),
                   );
@@ -374,7 +374,7 @@ class _HomeCatalogTabState extends State<_HomeCatalogTab> {
                       const Icon(Icons.search_off_rounded, size: 48, color: AppColors.mutedLight),
                       const SizedBox(height: 10),
                       Text(
-                        'Туров по этой категории не найдено',
+                        LocaleService.tr('no_tours_in_category'),
                         style: AppText.work(size: 14, color: AppColors.muted),
                       ),
                     ],
@@ -463,7 +463,7 @@ class _TopBar extends StatelessWidget {
     return ValueListenableBuilder(
       valueListenable: ApiService.userNotifier,
       builder: (context, user, _) {
-        final displayName = user?.fullName.isNotEmpty == true ? user!.fullName.split(' ').first : 'Асем';
+        final displayName = user?.fullName.isNotEmpty == true ? user!.fullName.split(' ').first : LocaleService.tr('guest');
         final initial = displayName.isNotEmpty ? displayName[0].toUpperCase() : 'А';
 
         return Row(
@@ -509,7 +509,7 @@ class _TopBar extends StatelessWidget {
                   border: AppColors.border,
                   onTap: () {
                     ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Новых уведомлений нет')),
+                      SnackBar(content: Text(LocaleService.tr('notifications_empty'))),
                     );
                   },
                 ),
@@ -584,7 +584,9 @@ class _PromoBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    return ValueListenableBuilder<Locale>(
+      valueListenable: LocaleService.localeNotifier,
+      builder: (context, _, __) => Container(
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
       decoration: BoxDecoration(
         gradient: const LinearGradient(
@@ -601,18 +603,19 @@ class _PromoBanner extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'СКИДКА ДО 15%',
+                LocaleService.tr('promo_discount'),
                 style: AppText.work(size: 12, weight: FontWeight.w600, color: const Color(0xFFBFEAE4)),
               ),
               const SizedBox(height: 4),
               Text(
-                'Турция и ОАЭ\nэтой осенью',
+                LocaleService.tr('promo_title'),
                 style: AppText.sora(size: 17, color: Colors.white),
               ),
             ],
           ),
           const Icon(Icons.flight_takeoff_rounded, color: Color(0xFFFF9A85), size: 40),
         ],
+      ),
       ),
     );
   }
