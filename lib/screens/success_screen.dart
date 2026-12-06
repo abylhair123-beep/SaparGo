@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../services/locale_service.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_text_styles.dart';
 import '../widgets/app_icon.dart';
@@ -38,14 +39,14 @@ class SuccessScreen extends StatelessWidget {
               ),
               const SizedBox(height: 22),
               Text(
-                'Бронь подтверждена!',
+                LocaleService.tr('booking_confirmed_title'),
                 style: AppText.h2.copyWith(fontSize: 20),
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 10),
               Text(
-                'Мы отправили билет и ваучер на $email. '
-                'Номер брони — $bookingId.',
+                '${LocaleService.tr('booking_confirmed_desc_1')} $email. '
+                '${LocaleService.tr('booking_confirmed_desc_2')} $bookingId.',
                 style: AppText.work(size: 14, color: AppColors.muted),
                 textAlign: TextAlign.center,
               ),
@@ -53,7 +54,7 @@ class SuccessScreen extends StatelessWidget {
               SizedBox(
                 width: double.infinity,
                 child: PrimaryButton(
-                  label: 'На главную',
+                  label: LocaleService.tr('go_home'),
                   variant: ButtonVariant.teal,
                   onPressed: () => Navigator.of(context).pushAndRemoveUntil(
                     MaterialPageRoute(builder: (_) => const HomeScreen()),

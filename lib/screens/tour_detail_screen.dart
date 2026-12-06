@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import '../models/review.dart';
 import '../models/tour.dart';
 import '../services/api_service.dart';
+import '../services/locale_service.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_text_styles.dart';
 import '../widgets/app_icon.dart';
@@ -55,7 +56,7 @@ class _TourDetailScreenState extends State<TourDetailScreen> {
         builder: (ctx, setDialogState) {
           return AlertDialog(
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-            title: Text('Оставить отзыв о туре', style: AppText.h3.copyWith(fontSize: 18)),
+            title: Text(LocaleService.tr('review_tour_title'), style: AppText.h3.copyWith(fontSize: 18)),
             content: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -80,7 +81,7 @@ class _TourDetailScreenState extends State<TourDetailScreen> {
                   controller: commentController,
                   maxLines: 3,
                   decoration: InputDecoration(
-                    hintText: 'Расскажите о впечатлениях, сервисе турагентства...',
+                    hintText: LocaleService.tr('review_tour_hint'),
                     hintStyle: AppText.work(size: 13, color: AppColors.mutedLight),
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12),
@@ -93,7 +94,7 @@ class _TourDetailScreenState extends State<TourDetailScreen> {
             actions: [
               TextButton(
                 onPressed: () => Navigator.of(ctx).pop(),
-                child: Text('Отмена', style: AppText.work(color: AppColors.muted)),
+                child: Text(LocaleService.tr('cancel'), style: AppText.work(color: AppColors.muted)),
               ),
               ElevatedButton(
                 style: ElevatedButton.styleFrom(
@@ -113,11 +114,11 @@ class _TourDetailScreenState extends State<TourDetailScreen> {
                   if (ctx.mounted) {
                     Navigator.of(ctx).pop();
                     messenger.showSnackBar(
-                      const SnackBar(content: Text('Отзыв успешно добавлен!')),
+                      SnackBar(content: Text(LocaleService.tr('review_added'))),
                     );
                   }
                 },
-                child: const Text('Отправить', style: TextStyle(color: Colors.white)),
+                child: Text(LocaleService.tr('send'), style: const TextStyle(color: Colors.white)),
               ),
             ],
           );
@@ -165,7 +166,7 @@ class _TourDetailScreenState extends State<TourDetailScreen> {
                       size: 18, color: AppColors.teal),
                   const SizedBox(width: 6),
                   Text(
-                    showAll ? 'Скрыть' : 'Ещё $hidden ${_amenityWord(hidden)}',
+                    showAll ? LocaleService.tr('hide') : '${LocaleService.tr('more_word')} $hidden ${LocaleService.tr('amenities_word')}',
                     style: AppText.work(size: 13, weight: FontWeight.w700, color: AppColors.teal),
                   ),
                 ],
@@ -177,21 +178,13 @@ class _TourDetailScreenState extends State<TourDetailScreen> {
     );
   }
 
-  static String _amenityWord(int n) {
-    final mod10 = n % 10;
-    final mod100 = n % 100;
-    if (mod10 == 1 && mod100 != 11) return 'удобство';
-    if (mod10 >= 2 && mod10 <= 4 && (mod100 < 10 || mod100 >= 20)) return 'удобства';
-    return 'удобств';
-  }
-
   // Блок «Об отеле»: название + звёзды, описание, фото и удобства по категориям.
   Widget _buildHotelBlock(Tour tour) {
     if (!tour.hasHotelInfo) return const SizedBox.shrink();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('Об отеле', style: AppText.h4),
+        Text(LocaleService.tr('about_hotel'), style: AppText.h4),
         const SizedBox(height: 10),
         Container(
           padding: const EdgeInsets.all(14),
@@ -314,7 +307,7 @@ class _TourDetailScreenState extends State<TourDetailScreen> {
                             style: AppText.work(size: 13.5, weight: FontWeight.w600),
                           ),
                           Text(
-                            ' · ${_reviews.length} отзывов',
+                            ' · ${_reviews.length} ${LocaleService.tr('reviews_count_suffix')}',
                             style: AppText.work(size: 13.5, color: AppColors.muted),
                           ),
                         ],
@@ -346,17 +339,17 @@ class _TourDetailScreenState extends State<TourDetailScreen> {
                       const SizedBox(height: 18),
                       Row(
                         children: [
-                          _InfoBox(icon: AppIcons.calendar, value: tour.dates, label: 'Даты'),
+                          _InfoBox(icon: AppIcons.calendar, value: tour.dates, label: LocaleService.tr('info_dates')),
                           const SizedBox(width: 8),
-                          _InfoBox(icon: AppIcons.moon, value: tour.nights, label: 'Длительность'),
+                          _InfoBox(icon: AppIcons.moon, value: tour.nights, label: LocaleService.tr('info_duration')),
                           const SizedBox(width: 8),
-                          _InfoBox(icon: AppIcons.food, value: tour.meal, label: 'Питание'),
+                          _InfoBox(icon: AppIcons.food, value: tour.meal, label: LocaleService.tr('info_meal')),
                           const SizedBox(width: 8),
-                          _InfoBox(icon: AppIcons.plane, value: tour.departureCity, label: 'Вылет'),
+                          _InfoBox(icon: AppIcons.plane, value: tour.departureCity, label: LocaleService.tr('info_departure')),
                         ],
                       ),
                       const SizedBox(height: 20),
-                      Text('О туре', style: AppText.h4),
+                      Text(LocaleService.tr('tour_about'), style: AppText.h4),
                       const SizedBox(height: 8),
                       Text(
                         tour.description,
@@ -364,7 +357,7 @@ class _TourDetailScreenState extends State<TourDetailScreen> {
                             .copyWith(height: 1.6),
                       ),
                       const SizedBox(height: 18),
-                      Text('Удобства и что включено', style: AppText.h4),
+                      Text(LocaleService.tr('amenities_included'), style: AppText.h4),
                       const SizedBox(height: 8),
                       _buildAmenities(tour),
                       const SizedBox(height: 24),
@@ -376,11 +369,11 @@ class _TourDetailScreenState extends State<TourDetailScreen> {
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Text('Отзывы путешественников', style: AppText.h4),
+                          Text(LocaleService.tr('reviews_title'), style: AppText.h4),
                           TextButton.icon(
                             onPressed: _showAddReviewDialog,
                             icon: const Icon(Icons.rate_review_outlined, size: 16, color: AppColors.teal),
-                            label: const Text('Написать', style: TextStyle(color: AppColors.teal, fontSize: 13)),
+                            label: Text(LocaleService.tr('write_short'), style: const TextStyle(color: AppColors.teal, fontSize: 13)),
                           ),
                         ],
                       ),
@@ -388,7 +381,7 @@ class _TourDetailScreenState extends State<TourDetailScreen> {
                       if (_isLoadingReviews)
                         const Center(child: CircularProgressIndicator(color: AppColors.teal))
                       else if (_reviews.isEmpty)
-                        Text('Пока нет отзывов. Будьте первыми!', style: AppText.work(size: 13, color: AppColors.muted))
+                        Text(LocaleService.tr('no_reviews_yet'), style: AppText.work(size: 13, color: AppColors.muted))
                       else
                         for (final r in _reviews)
                           Container(
@@ -563,7 +556,7 @@ class _HeroState extends State<_Hero> {
                       children: [
                         const Icon(Icons.share_rounded, color: Colors.white, size: 20),
                         const SizedBox(width: 8),
-                        Expanded(child: Text('Ссылка на тур скопирована: $shareUrl')),
+                        Expanded(child: Text('${LocaleService.tr('link_copied')} $shareUrl')),
                       ],
                     ),
                     backgroundColor: AppColors.teal,
@@ -644,14 +637,14 @@ class _HeroState extends State<_Hero> {
                         ),
                       ],
                     ),
-                    child: const Row(
+                    child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(Icons.bolt_rounded, size: 14, color: Colors.white),
-                        SizedBox(width: 4),
+                        const Icon(Icons.bolt_rounded, size: 14, color: Colors.white),
+                        const SizedBox(width: 4),
                         Text(
-                          'Реклама • ТОП',
-                          style: TextStyle(
+                          LocaleService.tr('ad_top'),
+                          style: const TextStyle(
                             color: Colors.white,
                             fontSize: 11,
                             fontWeight: FontWeight.bold,
@@ -784,8 +777,8 @@ class _PriceBar extends StatelessWidget {
                         .copyWith(decoration: TextDecoration.lineThrough),
                   )
                 else
-                  Text('за человека', style: AppText.work(size: 11.5, color: AppColors.muted)),
-                Text('от ${tour.priceFormatted}', style: AppText.sora(size: 20, weight: FontWeight.w800, color: AppColors.teal)),
+                  Text(LocaleService.tr('per_person'), style: AppText.work(size: 11.5, color: AppColors.muted)),
+                Text('${LocaleService.tr('price_from')} ${tour.priceFormatted}', style: AppText.sora(size: 20, weight: FontWeight.w800, color: AppColors.teal)),
                 if (tour.installmentMonths > 0 && tour.monthlyFormatted != null) ...[
                   const SizedBox(height: 4),
                   Container(
@@ -795,7 +788,7 @@ class _PriceBar extends StatelessWidget {
                       borderRadius: BorderRadius.circular(6),
                     ),
                     child: Text(
-                      '${tour.monthlyFormatted} × ${tour.installmentMonths} мес',
+                      '${tour.monthlyFormatted} × ${tour.installmentMonths} ${LocaleService.tr('months_short')}',
                       style: AppText.work(size: 11, weight: FontWeight.w700, color: const Color(0xFF5A4300)),
                     ),
                   ),
@@ -805,7 +798,7 @@ class _PriceBar extends StatelessWidget {
             SizedBox(
               width: 170,
               child: PrimaryButton(
-                title: 'Забронировать',
+                title: LocaleService.tr('book_short'),
                 onTap: onBook,
               ),
             ),

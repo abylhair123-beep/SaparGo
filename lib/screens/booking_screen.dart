@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../models/booking.dart';
 import '../models/tour.dart';
 import '../services/api_service.dart';
+import '../services/locale_service.dart';
 import '../services/notification_service.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_text_styles.dart';
@@ -157,7 +158,7 @@ class _BookingScreenState extends State<BookingScreen> {
     if (!mounted) return;
     if (_nameController.text.trim().isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Пожалуйста, укажите имя и фамилию')),
+        SnackBar(content: Text(LocaleService.tr('err_name_required'))),
       );
       return;
     }
@@ -165,16 +166,16 @@ class _BookingScreenState extends State<BookingScreen> {
     final phoneDigits = _phoneController.text.replaceAll(RegExp(r'\D'), '');
     if (_paymentMethods[_paymentIndex] == 'Счёт в Kaspi' && phoneDigits.length < 10) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Укажите номер телефона, привязанный к Kaspi: на него придёт счёт')),
+        SnackBar(content: Text(LocaleService.tr('err_kaspi_phone'))),
       );
       return;
     }
 
     if (!_termsAccepted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Для оформления брони требуется согласие с Публичной офертой и обработкой ПДН'),
-          backgroundColor: Color(0xFFDC2626),
+        SnackBar(
+          content: Text(LocaleService.tr('err_terms_booking')),
+          backgroundColor: const Color(0xFFDC2626),
         ),
       );
       return;
@@ -214,7 +215,7 @@ class _BookingScreenState extends State<BookingScreen> {
       if (paymentData == null) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(ApiService.lastPaymentError ?? 'Не удалось создать оплату Kaspi. Проверьте интернет и попробуйте ещё раз.'),
+            content: Text(ApiService.lastPaymentError ?? LocaleService.tr('payment_failed_kaspi')),
           ),
         );
         return;
@@ -268,7 +269,7 @@ class _BookingScreenState extends State<BookingScreen> {
                     onTap: () => Navigator.of(context).pop(),
                   ),
                   const SizedBox(width: 14),
-                  Text('Оформление брони', style: AppText.h3.copyWith(fontSize: 17)),
+                  Text(LocaleService.tr('booking_header'), style: AppText.h3.copyWith(fontSize: 17)),
                 ],
               ),
             ),
@@ -316,7 +317,7 @@ class _BookingScreenState extends State<BookingScreen> {
                     ),
                   ),
                   const SizedBox(height: 18),
-                  Text('Количество туристов', style: AppText.h4),
+                  Text(LocaleService.tr('tourists_count'), style: AppText.h4),
                   const SizedBox(height: 8),
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
@@ -331,8 +332,8 @@ class _BookingScreenState extends State<BookingScreen> {
                         Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text('Взрослые', style: AppText.work(size: 14, weight: FontWeight.w600)),
-                            Text('от 12 лет и старше', style: AppText.caption),
+                            Text(LocaleService.tr('f_adults'), style: AppText.work(size: 14, weight: FontWeight.w600)),
+                            Text(LocaleService.tr('adults_age'), style: AppText.caption),
                           ],
                         ),
                         Row(
@@ -351,7 +352,7 @@ class _BookingScreenState extends State<BookingScreen> {
                     ),
                   ),
                   const SizedBox(height: 18),
-                  Text('Контактные данные', style: AppText.h4),
+                  Text(LocaleService.tr('contact_details'), style: AppText.h4),
                   const SizedBox(height: 8),
                   Container(
                     padding: const EdgeInsets.all(14),
@@ -362,16 +363,16 @@ class _BookingScreenState extends State<BookingScreen> {
                     ),
                     child: Column(
                       children: [
-                        _textField('Имя и фамилия', _nameController, Icons.person_outline),
+                        _textField(LocaleService.tr('hint_name'), _nameController, Icons.person_outline),
                         const Divider(height: 20, color: AppColors.border),
-                        _textField('Телефон для связи', _phoneController, Icons.phone_outlined),
+                        _textField(LocaleService.tr('hint_phone_contact'), _phoneController, Icons.phone_outlined),
                         const Divider(height: 20, color: AppColors.border),
-                        _textField('Электронная почта', _emailController, Icons.email_outlined),
+                        _textField(LocaleService.tr('email'), _emailController, Icons.email_outlined),
                       ],
                     ),
                   ),
                   const SizedBox(height: 18),
-                  Text('Способ оплаты', style: AppText.h4),
+                  Text(LocaleService.tr('payment_method'), style: AppText.h4),
                   const SizedBox(height: 8),
                   Row(
                     children: [
@@ -392,7 +393,9 @@ class _BookingScreenState extends State<BookingScreen> {
                                   ),
                                 ),
                                 child: Text(
-                                  _paymentMethods[i],
+                                  _paymentMethods[i] == 'Kaspi QR'
+                                      ? LocaleService.tr('kaspi_qr_chip')
+                                      : LocaleService.tr('kaspi_invoice_chip'),
                                   textAlign: TextAlign.center,
                                   style: AppText.work(
                                     size: 13,
@@ -407,11 +410,11 @@ class _BookingScreenState extends State<BookingScreen> {
                     ],
                   ),
                   const SizedBox(height: 18),
-                  Text('Промокод', style: AppText.h4),
+                  Text(LocaleService.tr('promo'), style: AppText.h4),
                   const SizedBox(height: 8),
                   _buildPromoField(),
                   const SizedBox(height: 18),
-                  Text('Код или ссылка блогера', style: AppText.h4),
+                  Text(LocaleService.tr('blogger_code'), style: AppText.h4),
                   const SizedBox(height: 8),
                   Container(
                     padding: const EdgeInsets.all(14),
@@ -430,7 +433,7 @@ class _BookingScreenState extends State<BookingScreen> {
                                 controller: _referralController,
                                 textCapitalization: TextCapitalization.characters,
                                 decoration: InputDecoration(
-                                  hintText: 'Промокод блогера (напр. TRAVEL_KZ)',
+                                  hintText: LocaleService.tr('blogger_hint'),
                                   prefixIcon: const Icon(Icons.discount_outlined, color: AppColors.teal, size: 20),
                                   isDense: true,
                                   filled: true,
@@ -454,7 +457,7 @@ class _BookingScreenState extends State<BookingScreen> {
                               ),
                               child: _isCheckingReferral
                                   ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
-                                  : const Text('Применить', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                                  : Text(LocaleService.tr('apply'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
                             ),
                           ],
                         ),
@@ -472,7 +475,7 @@ class _BookingScreenState extends State<BookingScreen> {
                                 const SizedBox(width: 6),
                                 Expanded(
                                   child: Text(
-                                    'Промокод $_appliedReferralCode активен (${_referralBloggerName ?? "Блогер"}) • Скидка ${_referralDiscountPercent.toInt()}%',
+                                    '${LocaleService.tr('promo_active_prefix')} $_appliedReferralCode ${LocaleService.tr('promo_active_mid')} (${_referralBloggerName ?? LocaleService.tr('blogger_cabinet')}) • ${LocaleService.tr('discount_word')} ${_referralDiscountPercent.toInt()}%',
                                     style: const TextStyle(color: Color(0xFF2E7D32), fontSize: 12, fontWeight: FontWeight.w600),
                                   ),
                                 ),
@@ -484,7 +487,7 @@ class _BookingScreenState extends State<BookingScreen> {
                     ),
                   ),
                   const SizedBox(height: 18),
-                  Text('Детализация стоимости', style: AppText.h4),
+                  Text(LocaleService.tr('price_breakdown'), style: AppText.h4),
                   const SizedBox(height: 8),
                   Container(
                     padding: const EdgeInsets.all(14),
@@ -495,25 +498,25 @@ class _BookingScreenState extends State<BookingScreen> {
                     ),
                     child: Column(
                       children: [
-                        _priceRow('Тур (${_fmt(tour.priceFrom)} × $_guests)', _fmt(_tourTotal)),
+                        _priceRow('${LocaleService.tr('badge_tour')} (${_fmt(tour.priceFrom)} × $_guests)', _fmt(_tourTotal)),
                         if (_referralDiscount > 0) ...[
                           const SizedBox(height: 8),
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              Text('Скидка от блогера (${_referralDiscountPercent.toInt()}%)', style: AppText.work(size: 13, color: const Color(0xFF2E7D32), weight: FontWeight.w600)),
+                              Text('${LocaleService.tr('blogger_discount')} (${_referralDiscountPercent.toInt()}%)', style: AppText.work(size: 13, color: const Color(0xFF2E7D32), weight: FontWeight.w600)),
                               Text('- ${_fmt(_referralDiscount)}', style: AppText.work(size: 13, color: const Color(0xFF2E7D32), weight: FontWeight.w700)),
                             ],
                           ),
                         ],
                         const SizedBox(height: 8),
-                        _priceRow('Сервисный сбор платформы', _fmt(_serviceFee)),
+                        _priceRow(LocaleService.tr('service_fee_platform'), _fmt(_serviceFee)),
                         if (_promo?.valid == true && _promoDiscount > 0) ...[
                           const SizedBox(height: 8),
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              Text('Промокод ${_promo!.code} (−${_promo!.discountPercent}%)',
+                              Text('${LocaleService.tr('promo')} ${_promo!.code} (−${_promo!.discountPercent}%)',
                                   style: AppText.work(size: 13, color: const Color(0xFF2E7D32))),
                               Text('−${_fmt(_promoDiscount)}',
                                   style: AppText.work(size: 13.5, weight: FontWeight.w600, color: const Color(0xFF2E7D32))),
@@ -524,7 +527,7 @@ class _BookingScreenState extends State<BookingScreen> {
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            Text('Итого к оплате', style: AppText.h4),
+                            Text(LocaleService.tr('total_amount'), style: AppText.h4),
                             Text(
                               _fmt(_payable),
                               style: AppText.sora(size: 18, weight: FontWeight.w700, color: AppColors.teal),
@@ -546,7 +549,7 @@ class _BookingScreenState extends State<BookingScreen> {
                                 const SizedBox(width: 8),
                                 Expanded(
                                   child: Text(
-                                    'Рассрочка 0-0-${tour.installmentMonths}: ${tour.monthlyFormatted} × ${tour.installmentMonths} мес',
+                                    '${LocaleService.tr('installment')} 0-0-${tour.installmentMonths}: ${tour.monthlyFormatted} × ${tour.installmentMonths} ${LocaleService.tr('months_short')}',
                                     style: AppText.work(size: 12.5, weight: FontWeight.w700, color: const Color(0xFF5A4300)),
                                   ),
                                 ),
@@ -571,8 +574,8 @@ class _BookingScreenState extends State<BookingScreen> {
               ),
               child: PrimaryButton(
                 title: _isSubmitting
-                    ? 'Оформление...'
-                    : 'Оплатить через Kaspi Pay (${_fmt(_payable)})',
+                    ? LocaleService.tr('processing')
+                    : '${LocaleService.tr('pay_kaspi_btn')} (${_fmt(_payable)})',
                 isLoading: _isSubmitting,
                 onTap: _handlePayment,
               ),
@@ -610,7 +613,7 @@ class _BookingScreenState extends State<BookingScreen> {
               textCapitalization: TextCapitalization.characters,
               onSubmitted: (_) => _applyPromo(),
               decoration: InputDecoration(
-                hintText: 'Введите промокод (напр. SAPAR10)',
+                hintText: LocaleService.tr('promo_hint'),
                 hintStyle: AppText.work(size: 13.5, color: AppColors.mutedLight),
                 border: InputBorder.none,
                 isDense: true,
@@ -634,7 +637,7 @@ class _BookingScreenState extends State<BookingScreen> {
                         width: 16, height: 16,
                         child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.teal),
                       )
-                    : Text('Применить',
+                    : Text(LocaleService.tr('apply'),
                         style: AppText.work(size: 13.5, weight: FontWeight.w700, color: AppColors.teal)),
               ),
             ),
@@ -753,15 +756,15 @@ class _BookingScreenState extends State<BookingScreen> {
                     text: TextSpan(
                       style: AppText.work(size: 12, color: AppColors.ink).copyWith(height: 1.45),
                       children: [
-                        const TextSpan(text: 'Я ознакомлен(а) и безоговорочно принимаю условия '),
+                        TextSpan(text: LocaleService.tr('legal_accept_1')),
                         WidgetSpan(
                           alignment: PlaceholderAlignment.baseline,
                           baseline: TextBaseline.alphabetic,
                           child: GestureDetector(
                             onTap: () => _openLegalDoc(LegalDocType.offer),
-                            child: const Text(
-                              'Публичной оферты',
-                              style: TextStyle(
+                            child: Text(
+                              LocaleService.tr('legal_offer'),
+                              style: const TextStyle(
                                 color: AppColors.teal,
                                 fontWeight: FontWeight.bold,
                                 decoration: TextDecoration.underline,
@@ -770,15 +773,15 @@ class _BookingScreenState extends State<BookingScreen> {
                             ),
                           ),
                         ),
-                        const TextSpan(text: ', '),
+                        TextSpan(text: LocaleService.tr('legal_comma')),
                         WidgetSpan(
                           alignment: PlaceholderAlignment.baseline,
                           baseline: TextBaseline.alphabetic,
                           child: GestureDetector(
                             onTap: () => _openLegalDoc(LegalDocType.refund),
-                            child: const Text(
-                              'Правил возврата и ФПР',
-                              style: TextStyle(
+                            child: Text(
+                              LocaleService.tr('legal_refund_rules'),
+                              style: const TextStyle(
                                 color: AppColors.teal,
                                 fontWeight: FontWeight.bold,
                                 decoration: TextDecoration.underline,
@@ -787,15 +790,15 @@ class _BookingScreenState extends State<BookingScreen> {
                             ),
                           ),
                         ),
-                        const TextSpan(text: ', и даю '),
+                        TextSpan(text: LocaleService.tr('legal_and_give')),
                         WidgetSpan(
                           alignment: PlaceholderAlignment.baseline,
                           baseline: TextBaseline.alphabetic,
                           child: GestureDetector(
                             onTap: () => _openLegalDoc(LegalDocType.privacy),
-                            child: const Text(
-                              'Согласие на трансграничную передачу ПДН',
-                              style: TextStyle(
+                            child: Text(
+                              LocaleService.tr('legal_pdn_consent'),
+                              style: const TextStyle(
                                 color: AppColors.teal,
                                 fontWeight: FontWeight.bold,
                                 decoration: TextDecoration.underline,
@@ -804,7 +807,7 @@ class _BookingScreenState extends State<BookingScreen> {
                             ),
                           ),
                         ),
-                        const TextSpan(text: ' по законам РК № 211-II и № 94-V.'),
+                        TextSpan(text: LocaleService.tr('legal_by_laws')),
                       ],
                     ),
                   ),
@@ -819,9 +822,9 @@ class _BookingScreenState extends State<BookingScreen> {
               spacing: 6,
               runSpacing: 4,
               children: [
-                _legalPill('🛡️ Фонд «Туристік Қамқор» (Туркод)', () => _openLegalDoc(LegalDocType.aviation)),
-                _legalPill('⚖️ Гарантии и страхование', () => _openLegalDoc(LegalDocType.offer)),
-                _legalPill('✈️ Правила чартеров (Приказ № 540)', () => _openLegalDoc(LegalDocType.aviation)),
+                _legalPill(LocaleService.tr('pill_turkod'), () => _openLegalDoc(LegalDocType.aviation)),
+                _legalPill(LocaleService.tr('pill_guarantees'), () => _openLegalDoc(LegalDocType.offer)),
+                _legalPill(LocaleService.tr('pill_charter_rules'), () => _openLegalDoc(LegalDocType.aviation)),
               ],
             ),
           ),
