@@ -1837,3 +1837,76 @@ def test_xpayment_webhook_duplicate_delivery_processed_once(monkeypatch):
 
 
 
+
+
+# ==================== БОЕВОЙ РЕЖИМ: КОДЫ НЕ УТЕКАЮТ ====================
+
+@pytest.fixture
+def production_settings(monkeypatch):
+    """Настройки как на сервере: ENVIRONMENT=production, DEBUG=false, SMS/SMTP не заданы."""
+    from app.core.config import settings
+    monkeypatch.setattr(settings, "environment", "production")
+    monkeypatch.setattr(settings, "debug", False)
+    monkeypatch.setattr(settings, "sms_provider", "mock")
+    monkeypatch.setattr(settings, "sms_api_key", None)
+    monkeypatch.setattr(settings, "smtp_host", None)
+    return settings
+
+
+def test_production_sms_otp_is_not_returned_and_not_faked(production_settings):
+    from app.core.cache import cache
+    phone = "+77015550101"
+    cache.delete(f"sapar:sms_cooldown:{phone}")
+    cache.delete(f"sapar:otp:{phone}")
+
+    res = client.post("/api/v1/auth/sms/send-otp", json={"phone": phone})
+    # Шлюз не настроен: не делаем вид, что SMS ушло, и тем более не отдаём код в ответе
+    assert res.status_code == 400
+    assert "devCode" not in res.text
+    assert cache.get(f"sapar:otp:{phone}") is None
+
+
+def test_production_sms_otp_hides_code_when_gateway_works(production_settings, monkeypatch):
+    from app.auth import sms_service
+    from app.core.cache import cache
+    phone = "+77015550102"
+    cache.delete(f"sapar:sms_cooldown:{phone}")
+    monkeypatch.setattr(production_settings, "sms_provider", "mobizon")
+    monkeypatch.setattr(production_settings, "sms_api_key", "test-key")
+
+    async def fake_send(_phone, _text):
+        return True, "ok"
+
+    monkeypatch.setattr(sms_service, "send_sms_via_provider", fake_send)
+    res = client.post("/api/v1/auth/sms/send-otp", json={"phone": phone})
+    assert res.status_code == 200
+    assert res.json()["devCode"] is None
+
+
+def test_production_email_codes_need_smtp(production_settings):
+    res = client.post("/api/v1/auth/email/send-code", json={"email": "admin@sapar.kz"})
+    assert res.status_code == 503
+
+    # Одинаковый ответ для существующего и несуществующего аккаунта
+    for ident in ("admin@sapar.kz", "nobody-here@sapar.kz"):
+        res = client.post("/api/v1/auth/forgot-password", json={"identifier": ident})
+        assert res.status_code == 503
+
+
+def test_production_email_code_is_sent_not_returned(production_settings, monkeypatch):
+    from app.notifications.providers import NotificationResult, email_provider
+
+    monkeypatch.setattr(production_settings, "smtp_host", "smtp.example.com")
+    monkeypatch.setattr(production_settings, "smtp_user", "robot@example.com")
+    monkeypatch.setattr(production_settings, "smtp_password", "secret")
+    sent = []
+
+    def fake_send(**kwargs):
+        sent.append(kwargs)
+        return NotificationResult(success=True, channel="email", detail="sent")
+
+    monkeypatch.setattr(email_provider, "send", fake_send)
+    res = client.post("/api/v1/auth/forgot-password", json={"identifier": "admin@sapar.kz"})
+    assert res.status_code == 200
+    assert res.json()["devCode"] is None
+    assert len(sent) == 1 and sent[0]["to"] == "admin@sapar.kz"

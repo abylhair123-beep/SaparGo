@@ -1,5 +1,5 @@
 import logging
-import random
+import secrets
 import re
 from typing import Optional, Tuple
 import httpx
@@ -24,17 +24,21 @@ def normalize_phone(raw_phone: str) -> str:
 
 def generate_otp_code() -> str:
     """Генерация 4-значного числового одноразового пароля."""
-    return f"{random.randint(1000, 9999)}"
+    return f"{secrets.randbelow(9000) + 1000}"
 
 
 async def send_sms_via_provider(phone: str, text: str) -> Tuple[bool, str]:
     """Отправка SMS через шлюз Mobizon / KazInfoTech / Twilio или локальный Mock."""
     provider = (settings.sms_provider or "mock").lower()
 
-    # 1. Dev / Mock режим (вывод в консоль/лог)
-    if provider == "mock" or not settings.sms_api_key:
-        logger.info(f"📱 [SMS ШЛЮЗ (Mock)] Получатель: {phone} | Сообщение: '{text}'")
-        return True, "Отправлено через Mock-шлюз"
+    # 1. Шлюз не настроен. В разработке пишем SMS в лог, на бою честно отказываем:
+    # иначе клиент ждёт код, который никогда не придёт.
+    if not settings.sms_is_configured:
+        if settings.expose_dev_codes:
+            logger.info(f"📱 [SMS ШЛЮЗ (Mock)] Получатель: {phone} | Сообщение: '{text}'")
+            return True, "Отправлено через Mock-шлюз"
+        logger.error("[SMS] Шлюз не настроен (SMS_PROVIDER/SMS_API_KEY), SMS на %s не отправлено", phone)
+        return False, "Отправка SMS временно недоступна. Войдите по email и паролю."
 
     # 2. Mobizon Казахстан (api.mobizon.kz)
     if provider == "mobizon":
@@ -80,9 +84,9 @@ async def send_sms_via_provider(phone: str, text: str) -> Tuple[bool, str]:
             logger.error(f"Исключение KazInfoTech: {e}")
             return False, str(e)
 
-    # Fallback на лог
-    logger.info(f"📱 [SMS Провайдер ({provider})] Получатель: {phone} | Текст: {text}")
-    return True, f"Отправлено через {provider}"
+    # Неизвестный провайдер: SMS не отправлено, не делаем вид, что всё хорошо.
+    logger.error("[SMS] Неизвестный SMS_PROVIDER=%s, SMS на %s не отправлено", provider, phone)
+    return False, "Отправка SMS временно недоступна. Войдите по email и паролю."
 
 
 class SmsAuthService:
@@ -110,17 +114,17 @@ class SmsAuthService:
         code = generate_otp_code()
         text = f"Ваш код для входа в Sapar: {code}. Никому не сообщайте его."
 
-        # Сохраняем код в кэше с TTL (5 минут)
-        otp_key = f"sapar:otp:{phone}"
-        cache.set(otp_key, {"code": code, "attempts": 0}, ttl_seconds=settings.sms_otp_expire_seconds)
-        cls.set_cooldown(phone, seconds=60)
-
         ok, msg = await send_sms_via_provider(phone, text)
         if not ok:
             return False, msg, None
 
-        # В dev-режиме или при mock возвращаем код в ответе для быстрого тестирования
-        dev_code = code if (settings.debug or settings.sms_provider == "mock" or not settings.sms_api_key) else None
+        # Код сохраняем только после реальной отправки, с TTL (5 минут)
+        otp_key = f"sapar:otp:{phone}"
+        cache.set(otp_key, {"code": code, "attempts": 0}, ttl_seconds=settings.sms_otp_expire_seconds)
+        cls.set_cooldown(phone, seconds=60)
+
+        # Код в ответе API — только при локальной разработке, на бою никогда
+        dev_code = code if settings.expose_dev_codes else None
         return True, "SMS с 4-значным кодом отправлено", dev_code
 
     @classmethod
