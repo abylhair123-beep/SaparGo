@@ -945,7 +945,7 @@ def test_email_verification_and_password_recovery():
     assert relogin_res.json()["email"] == test_email
 
 
-def test_referral_system_blogger_flow():
+def test_referral_system_blogger_flow(fake_xpayment):
     """Тест реферальной программы для блогеров:
     - Автогенерация и кастомные ссылки/промокоды
     - Трекинг кликов и проверка валидности промокода
@@ -1024,15 +1024,36 @@ def test_referral_system_blogger_flow():
     assert booking_data["referralCode"] == custom_code
     expected_reward = int((tour_price * 2) * 0.03)
     assert booking_data["referralReward"] == expected_reward
+    # Клиент получает скидку блогера (3% от стоимости тура) — она входит в сумму к оплате
+    expected_discount = int(tour_price * 2 * 0.03 + 0.5)
+    assert booking_data["discountAmount"] == expected_discount
+    assert booking_data["totalPrice"] == tour_price * 2 + booking_data["serviceFee"] - expected_discount
 
-    # 7. Проверка обновленной статистики блогера
+    # 7. Пока бронь не оплачена — вознаграждение не начислено
+    stats = client.get("/api/v1/referrals/stats", headers=blogger_headers).json()
+    assert stats["totalBookings"] == 0
+    assert stats["totalEarned"] == 0
+    assert stats["balance"] == 0
+
+    # 7.1 Оплата через xPayment: в Kaspi уходит сумма со скидкой
+    pay = client.post("/api/v1/payments/initiate", json={
+        "bookingId": booking_data["id"], "paymentMethod": "Kaspi Pay",
+        "customerPhone": "+77079998877", "customerName": "Серик Подписчик",
+    }).json()
+    ext_id = next(pid for pid, p in fake_xpayment.payments.items() if p["merchant_order_id"] == pay["paymentId"])
+    assert fake_xpayment.payments[ext_id]["amount"] == booking_data["totalPrice"]
+    fake_xpayment.payments[ext_id]["status"] = "COMPLETED"
+    assert client.post(f"/api/v1/payments/{pay['paymentId']}/confirm").json()["status"] == "success"
+    # повторное подтверждение не начисляет второй раз
+    client.post(f"/api/v1/payments/{pay['paymentId']}/confirm")
+
     stats_res = client.get("/api/v1/referrals/stats", headers=blogger_headers)
     assert stats_res.status_code == 200
     stats = stats_res.json()
     assert stats["totalClicks"] >= 1
-    assert stats["totalBookings"] >= 1
-    assert stats["totalEarned"] >= expected_reward
-    assert stats["balance"] >= expected_reward
+    assert stats["totalBookings"] == 1
+    assert stats["totalEarned"] == expected_reward
+    assert stats["balance"] == expected_reward
     assert stats["conversionRate"] > 0
     assert len(stats["recentBookings"]) >= 1
     assert stats["recentBookings"][0]["customerName"] == "Серик Подписчик"
@@ -1910,3 +1931,151 @@ def test_production_email_code_is_sent_not_returned(production_settings, monkeyp
     assert res.status_code == 200
     assert res.json()["devCode"] is None
     assert len(sent) == 1 and sent[0]["to"] == "admin@sapar.kz"
+
+
+# ==================== Предстартовые исправления ====================
+
+def _pay_and_complete(fake_xpayment, booking_id, phone="+77010000000"):
+    pay = client.post("/api/v1/payments/initiate", json={
+        "bookingId": booking_id, "paymentMethod": "Kaspi Pay", "customerPhone": phone,
+    })
+    assert pay.status_code == 201, pay.text
+    pay = pay.json()
+    ext_id = next(pid for pid, p in fake_xpayment.payments.items() if p["merchant_order_id"] == pay["paymentId"])
+    return pay, ext_id
+
+
+def test_promo_code_reduces_amount_sent_to_kaspi(fake_xpayment):
+    tour = client.get("/api/v1/tours/antalya-7n").json()
+    res = client.post("/api/v1/bookings", json={
+        "tourId": "antalya-7n", "customerName": "Промо Тест", "customerPhone": "+77010000011",
+        "customerEmail": "promo@test.kz", "guestsCount": 1, "promoCode": " sapar10 ",
+    })
+    assert res.status_code == 201, res.text
+    b = res.json()
+    discount = int(tour["priceFrom"] * 0.10 + 0.5)
+    assert b["promoCode"] == "SAPAR10"
+    assert b["discountAmount"] == discount
+    assert b["totalPrice"] == tour["priceFrom"] + 9800 - discount
+    pay, ext_id = _pay_and_complete(fake_xpayment, b["id"])
+    assert pay["amount"] == b["totalPrice"]
+    assert fake_xpayment.payments[ext_id]["amount"] == b["totalPrice"]
+
+
+def test_invalid_promo_code_rejected():
+    res = client.post("/api/v1/bookings", json={
+        "tourId": "antalya-7n", "customerName": "Промо Тест", "customerPhone": "+77010000012",
+        "customerEmail": "promo2@test.kz", "guestsCount": 1, "promoCode": "NO_SUCH_CODE",
+    })
+    assert res.status_code == 400
+
+
+def test_referral_reward_revoked_after_refund(fake_xpayment):
+    reg = client.post("/api/v1/auth/register", json={
+        "email": "refund_blogger@sapar.kz", "password": "BloggerPassword2026!",
+        "fullName": "Блогер Возврат", "phone": "+77081110099", "role": "client",
+    })
+    headers = {"Authorization": f"Bearer {reg.json()['access_token']}"}
+    code = client.get("/api/v1/referrals/me", headers=headers).json()[0]["code"]
+    b = client.post("/api/v1/bookings", json={
+        "tourId": "dubai-5n", "customerName": "Клиент", "customerPhone": "+77010000013",
+        "customerEmail": "c@test.kz", "guestsCount": 1, "referralCode": code,
+    }).json()
+    pay, ext_id = _pay_and_complete(fake_xpayment, b["id"])
+    fake_xpayment.payments[ext_id]["status"] = "COMPLETED"
+    client.post(f"/api/v1/payments/{pay['paymentId']}/confirm")
+    assert client.get("/api/v1/referrals/stats", headers=headers).json()["balance"] == b["referralReward"]
+
+    r = client.post(f"/api/v1/payments/{pay['paymentId']}/refund", json={}, headers=_admin_headers())
+    assert r.status_code == 200, r.text
+    stats = client.get("/api/v1/referrals/stats", headers=headers).json()
+    assert stats["balance"] == 0
+    assert stats["totalBookings"] == 0
+
+
+def test_retire_demo_data_hides_demo_agencies_and_logins():
+    from app.agencies.models import Agency
+    from app.auth.models import User
+    from app.seed import retire_demo_data
+    from app.tours.models import Tour
+
+    db = TestingSessionLocal()
+    try:
+        db.add(Tour(**{
+            c.name: getattr(db.get(Tour, "antalya-7n"), c.name)
+            for c in Tour.__table__.columns if c.name not in ("id", "title")
+        }, id="test-payment-100", title="ТЕСТ оплаты 100 ₸"))
+        db.commit()
+        retire_demo_data(db)
+        retire_demo_data(db)  # повторный запуск ничего не ломает
+        assert db.query(Agency).filter(Agency.is_hidden.is_(False)).count() == 0
+        assert db.query(Tour).filter(Tour.is_active.is_(True)).count() == 0
+        assert db.query(User).filter(User.email == "turan@sapar.kz").first().is_active is False
+    finally:
+        # возвращаем демо-данные для остальных тестов
+        db.query(Agency).update({Agency.is_hidden: False})
+        db.query(Tour).update({Tour.is_active: True})
+        db.query(Tour).filter(Tour.id == "test-payment-100").delete()
+        for u in db.query(User).filter(User.email.in_(["turan@sapar.kz", "voyage@sapar.kz", "aigerim@mail.kz"])):
+            from app.core.security import get_password_hash
+            u.is_active = True
+            u.hashed_password = get_password_hash("User123!" if u.email == "aigerim@mail.kz" else "Agency123!")
+        from app.referrals.models import ReferralPartner
+        db.query(ReferralPartner).filter(ReferralPartner.code.in_(["TRAVEL_KZ", "SAPAR_SPECIAL"])).update(
+            {ReferralPartner.is_active: True}, synchronize_session=False)
+        db.commit()
+        db.close()
+        from app.core.cache import cache
+        cache.delete_pattern("sapar:cache:tours:*")
+
+    res = client.post("/api/v1/auth/login", json={"email": "turan@sapar.kz", "password": "Agency123!"})
+    assert res.status_code == 200  # данные восстановлены
+
+
+def test_inactive_tour_cannot_be_booked():
+    from app.tours.models import Tour
+    db = TestingSessionLocal()
+    db.query(Tour).filter(Tour.id == "italy-visa-7n").update({Tour.is_active: False})
+    db.commit()
+    try:
+        res = client.post("/api/v1/bookings", json={
+            "tourId": "italy-visa-7n", "customerName": "Х", "customerPhone": "+77010000014",
+            "customerEmail": "x@test.kz", "guestsCount": 1,
+        })
+        assert res.status_code == 404
+    finally:
+        db.query(Tour).filter(Tour.id == "italy-visa-7n").update({Tour.is_active: True})
+        db.commit()
+        db.close()
+
+
+def test_public_privacy_and_delete_account_pages():
+    for path, marker in (
+        ("/api/v1/legal/privacy", "071104550476"),
+        ("/api/v1/legal/delete-account", "/auth/me"),
+    ):
+        res = client.get(path)
+        assert res.status_code == 200
+        assert res.headers["content-type"].startswith("text/html")
+        assert marker in res.text
+        assert "ИП ЖОЛДЫБАЙ" in res.text
+
+
+def test_delete_account_keeps_paid_bookings():
+    reg = client.post("/api/v1/auth/register", json={
+        "email": "to_delete@test.kz", "password": "DeleteMe2026!", "fullName": "Удаляемый",
+        "phone": "+77010000015", "role": "client",
+    })
+    headers = {"Authorization": f"Bearer {reg.json()['access_token']}"}
+    b = client.post("/api/v1/bookings", headers=headers, json={
+        "tourId": "dubai-5n", "customerName": "Удаляемый", "customerPhone": "+77010000015",
+        "customerEmail": "to_delete@test.kz", "guestsCount": 1,
+    }).json()
+    assert client.delete("/api/v1/auth/me", headers=headers).status_code == 204
+    from app.bookings.models import Booking
+    db = TestingSessionLocal()
+    try:
+        kept = db.get(Booking, b["id"])
+        assert kept is not None and kept.user_id is None
+    finally:
+        db.close()

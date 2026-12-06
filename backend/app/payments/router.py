@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from app.auth.models import User
 from app.bookings.models import Booking
 from app.bookings.seats import apply_seat_change, seats_available
+from app.referrals.rewards import credit_referral_reward, revoke_referral_reward
 from app.core.config import settings
 from app.database import get_db
 from app.dependencies import get_current_admin, get_current_user_optional
@@ -81,6 +82,12 @@ def _set_order_status(db: Session, payment: Payment, booking_status: str) -> Non
         if booking and booking.status != booking_status:
             apply_seat_change(booking, booking.status, booking_status)
             booking.status = booking_status
+        if booking:
+            # Вознаграждение блогеру — только за реально полученные деньги
+            if booking_status == "paid":
+                credit_referral_reward(booking)
+            elif booking_status == "cancelled":
+                revoke_referral_reward(booking)
     if payment.ticket_booking_id:
         ticket = db.query(TicketBooking).filter(TicketBooking.id == payment.ticket_booking_id).first()
         if ticket and ticket.status != booking_status:

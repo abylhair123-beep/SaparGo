@@ -520,7 +520,18 @@ def get_me(current_user: User = Depends(get_current_user)):
 
 @router.delete("/me", status_code=status.HTTP_204_NO_CONTENT)
 def delete_me(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    """Удаление аккаунта пользователя (требование Apple App Store Guideline 5.1.1(v))."""
+    """Удаление аккаунта пользователя (требование Apple App Store Guideline 5.1.1(v)).
+
+    Брони и платежи не удаляются, а отвязываются от аккаунта (нужны для учёта).
+    Агентство удалённого владельца скрывается, его туры снимаются с продажи."""
+    agency = current_user.agency
+    if agency is not None:
+        from app.tours.models import Tour
+        agency.is_hidden = True
+        db.query(Tour).filter(Tour.agency_id == agency.id).update(
+            {Tour.is_active: False}, synchronize_session=False
+        )
+        cache.delete_pattern("sapar:cache:tours:*")
     db.delete(current_user)
     db.commit()
     return None

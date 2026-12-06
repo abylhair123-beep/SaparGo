@@ -7,6 +7,7 @@ class BookingRequest {
     required this.guestsCount,
     required this.paymentMethod,
     this.referralCode,
+    this.promoCode,
     this.termsAccepted = true,
   });
 
@@ -17,6 +18,8 @@ class BookingRequest {
   final int guestsCount;
   final String paymentMethod;
   final String? referralCode;
+  /// Промокод: сервер сам проверяет его и уменьшает сумму к оплате в Kaspi.
+  final String? promoCode;
   final bool termsAccepted;
 
   Map<String, dynamic> toJson() {
@@ -30,6 +33,8 @@ class BookingRequest {
       'termsAccepted': termsAccepted,
       if (referralCode != null && referralCode!.trim().isNotEmpty)
         'referralCode': referralCode!.trim().toUpperCase(),
+      if (promoCode != null && promoCode!.trim().isNotEmpty)
+        'promoCode': promoCode!.trim().toUpperCase(),
     };
   }
 }

@@ -11,6 +11,7 @@ class BookingCreate(BaseModel):
     guests_count: int = Field(default=1, alias="guestsCount")
     payment_method: str = Field(default="Kaspi Pay", alias="paymentMethod")
     referral_code: Optional[str] = Field(default=None, alias="referralCode")
+    promo_code: Optional[str] = Field(default=None, alias="promoCode")
     terms_accepted: bool = Field(default=True, alias="termsAccepted")
 
     model_config = {
@@ -38,6 +39,8 @@ class BookingResponse(BaseModel):
     internal_notes: Optional[str] = Field(default=None, alias="internalNotes")
     referral_code: Optional[str] = Field(default=None, alias="referralCode")
     referral_reward: Optional[int] = Field(default=0, alias="referralReward")
+    promo_code: Optional[str] = Field(default=None, alias="promoCode")
+    discount_amount: int = Field(default=0, alias="discountAmount")
     terms_accepted: bool = Field(default=True, alias="termsAccepted")
     tour_code: Optional[str] = Field(default=None, alias="tourCode")
     created_at: datetime = Field(alias="createdAt")
