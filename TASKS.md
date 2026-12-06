@@ -46,23 +46,23 @@
 
 ### 2.1 Сетевая безопасность
 - [x] **[Android]** Убран `android:usesCleartextTraffic="true"`; добавлен `network_security_config.xml` (base-config cleartext `false`, http разрешён только для dev-хостов localhost/127.0.0.1/10.0.2.2/192.168.1.71). Боевой трафик — только HTTPS.
-- [ ] **[iOS]** Проверить ATS: при боевом HTTPS никаких `NSAllowsArbitraryLoads`.
+- [x] **[iOS]** ATS проверен: в `ios/Runner/Info.plist` нет `NSAppTransportSecurity`/`NSAllowsArbitraryLoads` — действуют строгие умолчания, http запрещён.
 
 ### 2.2 Хранение токена
 - [x] **[FE]** `auth_token` переведён с `shared_preferences` на `flutter_secure_storage` (Android Keystore / iOS Keychain) — запись/чтение/удаление через secure storage + миграция старого токена из prefs. Зависимость `flutter_secure_storage: ^11.2.0`.
 
 ### 2.3 Сборка Android release
-- [ ] **[Android]** В `android/app/build.gradle.kts` при отсутствии `key.properties` для release **кидать ошибку** (`throw GradleException`), а не молча откатываться на debug-ключ — иначе можно случайно выпустить неподписанный AAB.
+- [x] **[Android]** `build.gradle.kts`: release-сборка падает с `GradleException`, если нет `key.properties` или `.jks`. Откат на debug-ключ удалён. Debug-сборки не затронуты.
 - [ ] **[Android]** Создать реальный `key.properties` + `*.jks` (есть пример `key.properties.example`).
-- [ ] **[Android]** Включить R8: `buildTypes { release { isMinifyEnabled = true; isShrinkResources = true } }` + собирать с `--obfuscate --split-debug-info=build/symbols`.
-- [ ] **[Android]** Задать `android:allowBackup="false"` (или `dataExtractionRules`), чтобы токен не утёк в облачный бэкап.
+- [x] **[Android]** R8 включён (`isMinifyEnabled`, `isShrinkResources`, `proguard-rules.pro`). Собирать: `flutter build appbundle --release --obfuscate --split-debug-info=build/symbols`.
+- [x] **[Android]** `allowBackup="false"`, `fullBackupContent="false"` + `data_extraction_rules.xml` (Android 12+: исключено из облака и переноса на устройство).
 
 ### 2.4 Мониторинг
 - [ ] **[OPS]** Собирать с `--dart-define=SENTRY_DSN=<DSN>` — без него удалённого отчёта об ошибках в проде нет (DSN по умолчанию пустой).
 
 ### 2.5 Баги устойчивости — [BUG]
 - [x] ~~`agency_dashboard_screen.dart`: касты `as int`~~ — **ложная тревога**: читают локальный хардкод-список тарифов (числа в коде), а не JSON. Краша нет, правка не нужна.
-- [ ] **[FE]** Push-уведомления: сейчас `NotificationService` — **только in-app баннеры**, реального FCM нет. Либо подключить Firebase Cloud Messaging (`firebase_messaging` + `POST_NOTIFICATIONS` на Android 13+), либо переименовать, чтобы не заявлять несуществующую фичу.
+- [x] **[FE]** Push-уведомления: реального FCM нет, поэтому в UI (ru/kk/en) «Push-уведомления» переименованы в «Уведомления в приложении», убраны обещания системных пушей. FCM — отдельной задачей, когда будет Firebase-проект.
 - [x] **[FE]** Заменён deprecated `activeColor` → `activeThumbColor` в `notification_settings_screen.dart`.
 
 ---

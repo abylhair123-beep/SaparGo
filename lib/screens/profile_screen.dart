@@ -679,7 +679,7 @@ class _AuthenticatedView extends StatelessWidget {
           onTap: () => _showLanguageSelector(context),
         ),
         const SizedBox(height: 10),
-        // Push-уведомления (настройки и тест)
+        // Уведомления в приложении (настройки и тест)
         _menuTile(
           icon: Icons.notifications_active_outlined,
           title: LocaleService.tr('notifications_title'),
@@ -697,7 +697,7 @@ class _AuthenticatedView extends StatelessWidget {
                     children: [
                       Icon(Icons.check_circle_rounded, color: Colors.white, size: 20),
                       SizedBox(width: 8),
-                      Expanded(child: Text('🔔 Тестовое Push-уведомление отправлено!')),
+                      Expanded(child: Text('🔔 Тестовое уведомление показано!')),
                     ],
                   ),
                   backgroundColor: AppColors.teal,
