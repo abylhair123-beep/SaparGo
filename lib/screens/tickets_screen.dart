@@ -4,6 +4,7 @@ import '../models/ticket_model.dart';
 import '../services/api_service.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_text_styles.dart';
+import '../widgets/auth_guard.dart';
 import '../widgets/kaspi_qr_sheet.dart';
 import '../widgets/primary_button.dart';
 import 'legal_docs_screen.dart';
@@ -106,7 +107,9 @@ class _TicketsScreenState extends State<TicketsScreen> with SingleTickerProvider
     _searchTickets();
   }
 
-  void _openBookingSheet(TicketFlight flight) {
+  Future<void> _openBookingSheet(TicketFlight flight) async {
+    if (!await ensureLoggedInForPurchase(context)) return;
+    if (!mounted) return;
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,

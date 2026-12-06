@@ -87,3 +87,16 @@ def get_current_client_user(
         )
     return current_user
 
+
+
+def get_current_buyer(
+    current_user: Optional[User] = Depends(get_current_user_optional),
+) -> User:
+    """Покупать туры и билеты могут только зарегистрированные пользователи."""
+    if current_user is None or not current_user.is_active:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Войдите или зарегистрируйтесь, чтобы купить тур или билет",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    return current_user

@@ -6,6 +6,7 @@ import '../services/api_service.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_text_styles.dart';
 import '../widgets/app_icon.dart';
+import '../widgets/auth_guard.dart';
 import '../widgets/icon_circle_button.dart';
 import '../widgets/photo_gallery_viewer.dart';
 import '../widgets/primary_button.dart';
@@ -433,9 +434,13 @@ class _TourDetailScreenState extends State<TourDetailScreen> {
           ),
           _PriceBar(
             tour: tour,
-            onBook: () => Navigator.of(context).push(
-              MaterialPageRoute(builder: (_) => BookingScreen(tour: tour)),
-            ),
+            onBook: () async {
+              if (!await ensureLoggedInForPurchase(context)) return;
+              if (!context.mounted) return;
+              Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => BookingScreen(tour: tour)),
+              );
+            },
           ),
         ],
       ),
