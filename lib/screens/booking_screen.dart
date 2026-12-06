@@ -815,7 +815,7 @@ class _BookingScreenState extends State<BookingScreen> {
               runSpacing: 4,
               children: [
                 _legalPill('🛡️ Фонд «Туристік Қамқор» (Туркод)', () => _openLegalDoc(LegalDocType.aviation)),
-                _legalPill('⚖️ Страхование Nomad Insurance', () => _openLegalDoc(LegalDocType.offer)),
+                _legalPill('⚖️ Гарантии и страхование', () => _openLegalDoc(LegalDocType.offer)),
                 _legalPill('✈️ Правила чартеров (Приказ № 540)', () => _openLegalDoc(LegalDocType.aviation)),
               ],
             ),
