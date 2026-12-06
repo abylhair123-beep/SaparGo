@@ -1,11 +1,11 @@
 from datetime import datetime, timedelta, timezone
 import json
 import logging
-import random
 import re
+import secrets
 from typing import Optional, Union
 import uuid
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, status
 from fastapi.responses import JSONResponse
 from fastapi.security import OAuth2PasswordRequestForm
 from jose import jwt
@@ -47,8 +47,40 @@ from app.core.totp import (
 )
 from app.database import get_db
 from app.dependencies import get_current_user
+from app.notifications.providers import email_provider
 
 logger = logging.getLogger(__name__)
+
+
+def _new_code() -> str:
+    """6-значный одноразовый код (криптостойкий генератор)."""
+    return str(secrets.randbelow(900000) + 100000)
+
+
+def _ensure_email_available() -> None:
+    """На бою без SMTP письма с кодами не уйдут — говорим об этом сразу,
+    а не обещаем «код отправлен»."""
+    if not email_provider.is_configured and not settings.expose_dev_codes:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Отправка писем временно недоступна. Попробуйте позже или напишите в поддержку.",
+        )
+
+
+def _send_code_email(to: str, subject: str, code: str, purpose: str) -> bool:
+    """Письмо с одноразовым кодом. Сам код в лог не пишем."""
+    app_name = settings.public_app_name
+    text = (
+        f"Здравствуйте!\n\n"
+        f"Ваш код для {purpose}: {code}\n"
+        f"Код действует 15 минут. Никому не сообщайте его.\n\n"
+        f"Если вы не запрашивали код, просто проигнорируйте это письмо.\n\n"
+        f"— {app_name}"
+    )
+    result = email_provider.send(to=to, subject=f"{subject} — {app_name}", message=text)
+    if not result.success:
+        logger.warning("[EMAIL] Письмо '%s' на %s не отправлено: %s", subject, to, result.detail)
+    return result.success
 router = APIRouter(prefix="/auth", tags=["Аутентификация"])
 
 
@@ -76,7 +108,12 @@ def _build_temp_2fa_token(user: User) -> str:
 
 @router.post("/register", response_model=Token, status_code=status.HTTP_201_CREATED)
 @limiter.limit(settings.rate_limit_auth)
-def register(request: Request, user_in: UserRegister, db: Session = Depends(get_db)):
+def register(
+    request: Request,
+    user_in: UserRegister,
+    background_tasks: BackgroundTasks,
+    db: Session = Depends(get_db),
+):
     clean_email = user_in.email.lower().strip()
     existing = db.query(User).filter(User.email == clean_email).first()
     if existing:
@@ -131,9 +168,14 @@ def register(request: Request, user_in: UserRegister, db: Session = Depends(get_
     db.refresh(user)
 
     # Автоматически отправляем код подтверждения email в фоне
-    verify_code = str(random.randint(100000, 999999))
+    verify_code = _new_code()
     cache.set(f"sapar:email_verify:{clean_email}", verify_code, ttl_seconds=900)
-    logger.info(f"[EMAIL_VERIFY] Код верификации для {clean_email}: {verify_code}")
+    if email_provider.is_configured:
+        background_tasks.add_task(
+            _send_code_email, clean_email, "Подтверждение email", verify_code, "подтверждения email"
+        )
+    elif settings.expose_dev_codes:
+        logger.info(f"[EMAIL_VERIFY] Код верификации для {clean_email}: {verify_code}")
 
     return _build_token(user)
 
@@ -495,15 +537,23 @@ def send_email_verification_code(request: Request, req_in: EmailSendCodeRequest,
     if not user:
         raise HTTPException(status_code=404, detail="Пользователь с указанным email не найден")
 
-    code = str(random.randint(100000, 999999))
+    _ensure_email_available()
+    code = _new_code()
     cache.set(f"sapar:email_verify:{clean_email}", code, ttl_seconds=900)
-    logger.info(f"[EMAIL_VERIFY] Отправлен код на {clean_email}: {code}")
+    if email_provider.is_configured:
+        if not _send_code_email(clean_email, "Подтверждение email", code, "подтверждения email"):
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="Не удалось отправить письмо. Попробуйте ещё раз через минуту.",
+            )
+    else:
+        logger.info(f"[EMAIL_VERIFY] (dev) Код для {clean_email}: {code}")
 
     return {
         "status": "ok",
         "message": f"Код подтверждения отправлен на {clean_email}",
         "expiresIn": 900,
-        "devCode": code if settings.debug or settings.environment == "development" else None,
+        "devCode": code if settings.expose_dev_codes else None,
     }
 
 
@@ -545,11 +595,18 @@ async def forgot_password(request: Request, req_in: ForgotPasswordRequest, db: S
     target_contact = ""
 
     if is_phone:
+        if not settings.sms_is_configured and not settings.expose_dev_codes:
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="Восстановление по SMS временно недоступно. Укажите email.",
+            )
         clean_phone = normalize_phone(raw_ident)
         user = db.query(User).filter(User.phone == clean_phone).first()
         channel = "sms"
         target_contact = clean_phone
     else:
+        # Проверяем до поиска пользователя, чтобы ответ не выдавал, есть ли такой аккаунт
+        _ensure_email_available()
         clean_email = raw_ident.lower()
         user = db.query(User).filter(User.email == clean_email).first()
         channel = "email"
@@ -566,15 +623,23 @@ async def forgot_password(request: Request, req_in: ForgotPasswordRequest, db: S
             devCode=None,
         )
 
-    code = str(random.randint(100000, 999999))
+    code = _new_code()
     cache_key = f"sapar:pwd_reset:{user.id}"
     cache.set(cache_key, code, ttl_seconds=900)
-    logger.info(f"[PWD_RESET] Код сброса для пользователя {user.id} ({target_contact}): {code}")
+    logger.info(f"[PWD_RESET] Запрошен код сброса для пользователя {user.id} ({channel})")
 
-    dev_code = code if settings.debug or settings.environment == "development" else None
+    dev_code = code if settings.expose_dev_codes else None
 
     if channel == "sms" and user.phone:
-        await SmsAuthService.request_otp(user.phone)
+        sms_ok, sms_msg, _ = await SmsAuthService.request_otp(user.phone)
+        if not sms_ok:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=sms_msg)
+    elif channel == "email" and email_provider.is_configured:
+        if not _send_code_email(user.email, "Восстановление пароля", code, "сброса пароля"):
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="Не удалось отправить письмо. Попробуйте ещё раз через минуту.",
+            )
 
     return ForgotPasswordResponse(
         status="ok",

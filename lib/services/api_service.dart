@@ -143,7 +143,7 @@ class ApiService {
 
   /// Локальные адреса и демо-туры — только для отладочных сборок.
   /// Release-сборка для App Store / Google Play всегда ходит в боевой API.
-  static bool get _useLocalBackend => !kIsWeb && !kReleaseMode;
+  static bool get _useLocalBackend => !kIsWeb && kDebugMode;
 
   static String get defaultBaseUrl {
     if (kIsWeb) return _webBaseUrl;
@@ -196,10 +196,10 @@ class ApiService {
 
   /// Автоматический подбор живого адреса сервера
   static Future<void> detectWorkingBaseUrl() async {
-    if (kReleaseMode && !kIsWeb) return;
+    if (!_useLocalBackend) return;
     for (final url in _candidateUrls) {
       try {
-        final res = await http.get(Uri.parse('$url/tours')).timeout(const Duration(milliseconds: 600));
+        final res = await http.get(Uri.parse('$url/tours')).timeout(const Duration(milliseconds: 2500));
         if (res.statusCode == 200) {
           baseUrl = url;
           debugPrint('[ApiService] Selected working backend: $baseUrl');
@@ -279,7 +279,6 @@ class ApiService {
     lastAuthError = null;
     final cleanEmail = email.trim().toLowerCase();
 
-    // Сначала пробуем реальный бэкенд (быстрый таймаут 2 сек)
     try {
       final uri = Uri.parse('$baseUrl/auth/login');
       final response = await http
@@ -288,7 +287,7 @@ class ApiService {
             headers: _headers(withAuth: false),
             body: jsonEncode({'email': cleanEmail, 'password': password}),
           )
-          .timeout(const Duration(seconds: 10));
+          .timeout(const Duration(seconds: 15));
 
       if (response.statusCode == 200) {
         final data = jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
@@ -340,7 +339,6 @@ class ApiService {
     lastAuthError = null;
     final cleanEmail = email.trim().toLowerCase();
 
-    // Сначала пробуем реальный сервер (быстрый таймаут 2 сек)
     try {
       final uri = Uri.parse('$baseUrl/auth/register');
       final response = await http
@@ -356,7 +354,7 @@ class ApiService {
               'agency_name': agencyName?.trim(),
             }),
           )
-          .timeout(const Duration(seconds: 10));
+          .timeout(const Duration(seconds: 15));
 
       if (response.statusCode == 201 || response.statusCode == 200) {
         final data = jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
@@ -466,7 +464,7 @@ class ApiService {
             headers: _headers(withAuth: false),
             body: jsonEncode({'phone': phone.trim()}),
           )
-          .timeout(const Duration(seconds: 6));
+          .timeout(const Duration(seconds: 20));
 
       final data = jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
       if (response.statusCode == 200) {
@@ -474,7 +472,8 @@ class ApiService {
       }
       return {'success': false, 'message': data['detail'] ?? 'Ошибка отправки SMS'};
     } catch (e) {
-      return {'success': false, 'message': 'Сетевая ошибка: $e'};
+      debugPrint('[ApiService] network error: $e');
+      return {'success': false, 'message': 'Нет связи с сервером. Проверьте интернет и попробуйте ещё раз.'};
     }
   }
 
@@ -525,7 +524,7 @@ class ApiService {
             headers: _headers(withAuth: false),
             body: jsonEncode({'identifier': identifier.trim()}),
           )
-          .timeout(const Duration(seconds: 6));
+          .timeout(const Duration(seconds: 20));
 
       final data = jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
       if (response.statusCode == 200) {
@@ -538,7 +537,8 @@ class ApiService {
       }
       return {'success': false, 'message': data['detail'] ?? 'Ошибка запроса сброса'};
     } catch (e) {
-      return {'success': false, 'message': 'Сетевая ошибка: $e'};
+      debugPrint('[ApiService] network error: $e');
+      return {'success': false, 'message': 'Нет связи с сервером. Проверьте интернет и попробуйте ещё раз.'};
     }
   }
 
@@ -596,7 +596,7 @@ class ApiService {
             headers: _headers(withAuth: false),
             body: jsonEncode({'email': email.trim()}),
           )
-          .timeout(const Duration(seconds: 6));
+          .timeout(const Duration(seconds: 20));
 
       final data = jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
       if (response.statusCode == 200) {
@@ -604,7 +604,8 @@ class ApiService {
       }
       return {'success': false, 'message': data['detail'] ?? 'Ошибка отправки кода'};
     } catch (e) {
-      return {'success': false, 'message': 'Сетевая ошибка: $e'};
+      debugPrint('[ApiService] network error: $e');
+      return {'success': false, 'message': 'Нет связи с сервером. Проверьте интернет и попробуйте ещё раз.'};
     }
   }
 
@@ -753,7 +754,7 @@ class ApiService {
     }
 
     // Офлайн-фоллбек на демо-туры — только в отладке, в релизе показываем пустой список.
-    if (kReleaseMode) return [];
+    if (!kDebugMode) return [];
     var filtered = List<Tour>.from(mockTours);
     if (category != null && category.isNotEmpty && category != 'Все') {
       filtered = filtered.where((t) => t.category == category).toList();
@@ -1126,7 +1127,7 @@ class ApiService {
     final ids = _localFavoriteIds.toList();
     final loaded = await Future.wait(ids.map(_fetchTourById));
     final tours = loaded.whereType<Tour>().toList();
-    if (tours.isEmpty && !kReleaseMode) {
+    if (tours.isEmpty && kDebugMode) {
       // Отладка без сервера — демо-туры.
       return mockTours.where((t) => _localFavoriteIds.contains(t.id)).toList();
     }
@@ -1188,7 +1189,8 @@ class ApiService {
       debugPrint('[ApiService] getReviews error: $e');
     }
 
-    // Фоллбек
+    // Демо-отзывы — только в отладке без сервера. В релизе не выдумываем отзывы.
+    if (!kDebugMode) return [];
     return [
       TourReview(
         id: 'rev-1',

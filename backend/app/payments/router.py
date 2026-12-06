@@ -144,9 +144,9 @@ def get_payment_config_status():
             "activationHint": "XPAYMENT_ENV=live, боевой ключ xapi_…, XPAYMENT_DEVICE_NAME=<имя боевой кассы> и XPAYMENT_WEBHOOK_SECRET в backend/.env",
         },
         "compliance": {
-            "publicOffer": "https://sapar.kz/legal/offer",
-            "refundPolicy": "https://sapar.kz/legal/refund",
-            "privacyPolicy": "https://sapar.kz/legal/privacy",
+            "publicOffer": f"{settings.site_url}/legal/offer",
+            "refundPolicy": f"{settings.site_url}/legal/refund",
+            "privacyPolicy": f"{settings.site_url}/legal/privacy",
             "status": "ready_for_bank_review",
         },
     }

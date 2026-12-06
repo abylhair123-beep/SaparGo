@@ -24,16 +24,6 @@ class Settings(BaseSettings):
     database_url: str = "postgresql+psycopg2://sapar:sapar_secret@localhost:5433/sapar"
     cors_origins: Union[List[str], str] = ["*"]
 
-    # --- Платежная система Kaspi Pay ---
-    # При указании реального KASPI_API_KEY и KASPI_MERCHANT_ID система
-    # автоматически начинает обращаться к боевому API Kaspi Pay.
-    kaspi_api_key: Optional[str] = None
-    kaspi_merchant_id: Optional[str] = None
-    kaspi_service_id: Optional[str] = None
-    kaspi_api_url: str = "https://kaspi.kz/api/v1"
-    kaspi_test_mode: bool = True
-    kaspi_webhook_secret: Optional[str] = None
-
     # --- xPayment (приём Kaspi Pay через xpayment.kz, API v2) ---
     # Тестовый ключ xapi_test_… работает в песочнице (без денег и Kaspi).
     # Боевой xapi_… — на бою. device_name: "test" в песочнице, имя боевой кассы на бою.
@@ -122,6 +112,22 @@ class Settings(BaseSettings):
     sms_api_url: Optional[str] = None
     sms_sender_name: str = "Sapar"
     sms_otp_expire_seconds: int = 300  # 5 минут срок действия OTP-кода
+
+    @property
+    def expose_dev_codes(self) -> bool:
+        """Отдавать ли одноразовые коды (SMS/email) прямо в ответе API.
+
+        Только для локальной разработки. На бою (ENVIRONMENT=production) — никогда,
+        иначе любой может войти по чужому номеру или сбросить чужой пароль.
+        """
+        if self.environment.lower() == "production":
+            return False
+        return self.debug or self.environment.lower() == "development"
+
+    @property
+    def sms_is_configured(self) -> bool:
+        provider = (self.sms_provider or "mock").lower()
+        return provider != "mock" and bool(self.sms_api_key)
 
     @field_validator("cors_origins", mode="before")
     @classmethod
