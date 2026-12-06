@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Удаление аккаунта — SAPAR (SaparGo)</title>
+<meta name="description" content="Как удалить аккаунт SAPAR (sapargo.kz) и связанные с ним данные.">
+<meta name="robots" content="noindex">
+<style>
+  :root { --teal:#0E7C77; --ink:#0f172a; --muted:#475569; --bg:#f8fafc; --line:#e2e8f0; --red:#dc2626; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif; background:var(--bg); color:var(--ink); line-height:1.6; }
+  header { background:var(--teal); color:#fff; padding:28px 20px; }
+  header .wrap, main { max-width:640px; margin:0 auto; }
+  header h1 { margin:0 0 6px; font-size:26px; }
+  header p { margin:0; opacity:.9; }
+  main { padding:24px 20px 48px; }
+  section { background:#fff; border:1px solid var(--line); border-radius:12px; padding:18px 20px; margin-bottom:14px; }
+  h2 { font-size:18px; margin:0 0 10px; color:var(--teal); }
+  ul { padding-left:20px; margin:8px 0; }
+  a { color:var(--teal); }
+  label { display:block; font-size:14px; color:var(--muted); margin:10px 0 4px; }
+  input[type=text], input[type=email], input[type=password], input[type=tel] { width:100%; padding:10px 12px; font-size:16px; border:1px solid var(--line); border-radius:8px; }
+  button { margin-top:12px; padding:11px 16px; font-size:16px; border:0; border-radius:8px; background:var(--teal); color:#fff; cursor:pointer; }
+  button.danger { background:var(--red); }
+  button:disabled { opacity:.5; cursor:default; }
+  .tabs { display:flex; gap:8px; margin-bottom:6px; }
+  .tabs button { margin:0; background:#e2e8f0; color:var(--ink); }
+  .tabs button.active { background:var(--teal); color:#fff; }
+  .hidden { display:none; }
+  .msg { margin-top:12px; padding:10px 12px; border-radius:8px; font-size:15px; }
+  .msg.err { background:#fef2f2; color:var(--red); }
+  .msg.ok { background:#ecfdf5; color:#065f46; }
+  .check { display:flex; gap:8px; align-items:flex-start; margin-top:12px; color:var(--ink); font-size:15px; }
+  .muted { color:var(--muted); font-size:14px; }
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <h1>Удаление аккаунта SAPAR</h1>
+  <p>Сервис бронирования туров SAPAR (SaparGo), владелец — ИП ЖОЛДЫБАЙ</p>
+</div></header>
+<main>
+  <section>
+    <h2>Что будет удалено</h2>
+    <ul>
+      <li>профиль: имя, телефон, email, пароль;</li>
+      <li>избранные туры, отзывы, реферальные коды блогера;</li>
+      <li>если аккаунт принадлежит агентству — агентство скрывается, туры снимаются с продажи.</li>
+    </ul>
+    <p class="muted">Сведения об оплаченных бронированиях и платежах сохраняются без привязки к аккаунту столько, сколько требует законодательство РК о бухгалтерском учёте, и затем удаляются. Подробнее — в <a href="/api/v1/legal/privacy">политике конфиденциальности</a>.</p>
+  </section>
+
+  <section>
+    <h2>Способ 1. В приложении</h2>
+    <p>Откройте приложение SAPAR → Профиль → «Удалить аккаунт».</p>
+  </section>
+
+  <section id="web">
+    <h2>Способ 2. Здесь, на сайте</h2>
+    <p class="muted">Войдите в аккаунт, который хотите удалить. Удаление происходит сразу и не может быть отменено.</p>
+
+    <div id="step-login">
+      <div class="tabs">
+        <button type="button" id="tab-phone" class="active">По номеру телефона</button>
+        <button type="button" id="tab-email">По email и паролю</button>
+      </div>
+
+      <div id="form-phone">
+        <label for="phone">Номер телефона</label>
+        <input id="phone" type="tel" placeholder="+7 7XX XXX XX XX" autocomplete="tel">
+        <button type="button" id="send-otp">Получить SMS-код</button>
+        <div id="otp-box" class="hidden">
+          <label for="otp">Код из SMS</label>
+          <input id="otp" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6">
+          <button type="button" id="verify-otp">Войти</button>
+        </div>
+      </div>
+
+      <div id="form-email" class="hidden">
+        <label for="email">Email</label>
+        <input id="email" type="email" autocomplete="username">
+        <label for="password">Пароль</label>
+        <input id="password" type="password" autocomplete="current-password">
+        <button type="button" id="login">Войти</button>
+        <div id="totp-box" class="hidden">
+          <label for="totp">Код двухфакторной аутентификации</label>
+          <input id="totp" type="text" inputmode="numeric" maxlength="8">
+          <button type="button" id="verify-totp">Подтвердить</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="step-confirm" class="hidden">
+      <p>Вы вошли как <b id="who"></b>.</p>
+      <label class="check"><input type="checkbox" id="agree"> Я понимаю, что аккаунт и данные профиля будут удалены без возможности восстановления.</label>
+      <button type="button" id="delete" class="danger" disabled>Удалить аккаунт навсегда</button>
+    </div>
+
+    <div id="msg" class="msg hidden"></div>
+  </section>
+
+  <section>
+    <h2>Способ 3. Через поддержку</h2>
+    <p>Напишите в WhatsApp <a href="https://wa.me/77474953250">+7 747 495 32 50</a> с номера, на который зарегистрирован аккаунт, или укажите email аккаунта. Удалим аккаунт в течение 30 дней и сообщим об этом.</p>
+  </section>
+</main>
+<script>
+(function () {
+  var API = '/api/v1';
+  var token = null;
+  var tempToken = null;
+  var $ = function (id) { return document.getElementById(id); };
+
+  function show(text, ok) {
+    var m = $('msg');
+    m.textContent = text;
+    m.className = 'msg ' + (ok ? 'ok' : 'err');
+  }
+  function clearMsg() { $('msg').className = 'msg hidden'; }
+
+  async function call(method, path, body, auth) {
+    var headers = { 'Content-Type': 'application/json' };
+    if (auth) headers['Authorization'] = 'Bearer ' + auth;
+    var res = await fetch(API + path, { method: method, headers: headers, body: body ? JSON.stringify(body) : undefined });
+    var data = null;
+    try { data = await res.json(); } catch (e) { /* 204 без тела */ }
+    if (!res.ok) {
+      var d = data && data.detail;
+      if (Array.isArray(d)) d = 'Проверьте введённые данные';
+      throw new Error(d || ('Ошибка ' + res.status));
+    }
+    return data;
+  }
+
+  function busy(btn, on) { btn.disabled = on; }
+
+  function loggedIn(t) {
+    token = t.access_token;
+    $('who').textContent = t.full_name ? (t.full_name + ' (' + t.email + ')') : t.email;
+    $('step-login').classList.add('hidden');
+    $('step-confirm').classList.remove('hidden');
+    clearMsg();
+  }
+
+  $('tab-phone').onclick = function () {
+    this.classList.add('active'); $('tab-email').classList.remove('active');
+    $('form-phone').classList.remove('hidden'); $('form-email').classList.add('hidden'); clearMsg();
+  };
+  $('tab-email').onclick = function () {
+    this.classList.add('active'); $('tab-phone').classList.remove('active');
+    $('form-email').classList.remove('hidden'); $('form-phone').classList.add('hidden'); clearMsg();
+  };
+
+  $('send-otp').onclick = async function () {
+    var btn = this; busy(btn, true); clearMsg();
+    try {
+      var r = await call('POST', '/auth/sms/send-otp', { phone: $('phone').value.trim() });
+      $('otp-box').classList.remove('hidden');
+      show(r.message || 'Код отправлен', true);
+    } catch (e) { show(e.message); }
+    busy(btn, false);
+  };
+
+  $('verify-otp').onclick = async function () {
+    var btn = this; busy(btn, true); clearMsg();
+    try {
+      loggedIn(await call('POST', '/auth/sms/verify-otp', { phone: $('phone').value.trim(), code: $('otp').value.trim() }));
+    } catch (e) { show(e.message); }
+    busy(btn, false);
+  };
+
+  $('login').onclick = async function () {
+    var btn = this; busy(btn, true); clearMsg();
+    try {
+      var r = await call('POST', '/auth/login', { email: $('email').value.trim(), password: $('password').value });
+      if (r.status === '2fa_required') {
+        tempToken = r.temp_token;
+        $('totp-box').classList.remove('hidden');
+        show('Введите код из приложения-аутентификатора', true);
+      } else {
+        loggedIn(r);
+      }
+    } catch (e) { show(e.message); }
+    busy(btn, false);
+  };
+
+  $('verify-totp').onclick = async function () {
+    var btn = this; busy(btn, true); clearMsg();
+    try {
+      loggedIn(await call('POST', '/auth/2fa/login-verify', { temp_token: tempToken, code: $('totp').value.trim() }));
+    } catch (e) { show(e.message); }
+    busy(btn, false);
+  };
+
+  $('agree').onchange = function () { $('delete').disabled = !this.checked; };
+
+  $('delete').onclick = async function () {
+    var btn = this; busy(btn, true); clearMsg();
+    try {
+      await call('DELETE', '/auth/me', null, token);
+      token = null;
+      $('step-confirm').classList.add('hidden');
+      show('Аккаунт удалён. Спасибо, что пользовались SAPAR.', true);
+    } catch (e) { show(e.message); busy(btn, false); }
+  };
+})();
+</script>
+</body>
+</html>

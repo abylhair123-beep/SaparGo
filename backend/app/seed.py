@@ -8,8 +8,12 @@ from sqlalchemy.orm import Session
 from app.agencies.models import Agency
 from app.auth.models import User
 from app.bookings.models import Booking
+import secrets
+
+from app.bookings.seats import SEAT_HOLDING_STATUSES
 from app.core.cache import cache
-from app.core.security import get_password_hash
+from app.core.config import settings
+from app.core.security import get_password_hash, verify_password
 from app.crm.models import CallLog
 from app.database import Base, SessionLocal, engine
 from app.favorites.models import Favorite
@@ -58,7 +62,93 @@ def ensure_marketing_schema(db: Session) -> None:
     db.execute(text(
         "CREATE INDEX IF NOT EXISTS ix_payments_ticket_booking_id ON payments (ticket_booking_id)"
     ))
+    # Скрытие агентств (демо-данные) из публичных списков
+    db.execute(text("ALTER TABLE agencies ADD COLUMN IF NOT EXISTS is_hidden BOOLEAN DEFAULT FALSE NOT NULL"))
+    # Скидки по промокоду/коду блогера, учтённые в сумме брони
+    db.execute(text("ALTER TABLE bookings ADD COLUMN IF NOT EXISTS promo_code VARCHAR(50)"))
+    db.execute(text("ALTER TABLE bookings ADD COLUMN IF NOT EXISTS promo_discount INTEGER DEFAULT 0 NOT NULL"))
+    db.execute(text("ALTER TABLE bookings ADD COLUMN IF NOT EXISTS referral_discount INTEGER DEFAULT 0 NOT NULL"))
+    had_referral_credited = db.execute(text(
+        "SELECT 1 FROM information_schema.columns "
+        "WHERE table_name = 'bookings' AND column_name = 'referral_credited'"
+    )).first() is not None
+    db.execute(text(
+        "ALTER TABLE bookings ADD COLUMN IF NOT EXISTS referral_credited BOOLEAN DEFAULT FALSE NOT NULL"
+    ))
     db.commit()
+    if not had_referral_credited:
+        _fix_referral_rewards_credited_before_payment(db)
+
+
+def _fix_referral_rewards_credited_before_payment(db: Session) -> None:
+    """Одноразово: раньше вознаграждение блогеру начислялось при создании брони.
+    Оплаченные брони помечаем как уже начисленные, а с неоплаченных — списываем."""
+    bookings = db.query(Booking).filter(Booking.referral_partner_id.isnot(None)).all()
+    for b in bookings:
+        if b.status in SEAT_HOLDING_STATUSES:
+            b.referral_credited = True
+            continue
+        partner = b.referral_partner
+        if partner is None:
+            continue
+        reward = b.referral_reward or 0
+        partner.bookings_count = max(0, (partner.bookings_count or 0) - 1)
+        partner.total_earned = max(0, (partner.total_earned or 0) - reward)
+        partner.balance = max(0, (partner.balance or 0) - reward)
+        logger.info("[referral] бронь %s (%s) не оплачена: списано %s ₸ у %s", b.id, b.status, reward, partner.code)
+    db.commit()
+
+
+# Демо-данные из первого сида. На бою они скрываются и отключаются.
+DEMO_AGENCY_IDS = ("agn-turan-travel", "agn-voyage-asia", "agn-nomad-explore")
+DEMO_USER_EMAILS = ("turan@sapar.kz", "voyage@sapar.kz", "aigerim@mail.kz")
+DEMO_REFERRAL_CODES = ("TRAVEL_KZ", "SAPAR_SPECIAL")
+
+
+def retire_demo_data(db: Session) -> None:
+    """Idempotent: прячет демо-агентства и их туры (включая тестовые туры по 100 ₸),
+    отключает демо-входы (Agency123!, User123!) и демо-коды блогеров.
+    Данные не удаляются: брони и платежи по ним остаются для учёта."""
+    changed = False
+
+    agencies = (
+        db.query(Agency)
+        .filter(Agency.id.in_(DEMO_AGENCY_IDS), Agency.is_hidden.is_(False))
+        .all()
+    )
+    for agency in agencies:
+        agency.is_hidden = True
+        agency.verified = False
+        hidden_tours = (
+            db.query(Tour)
+            .filter(Tour.agency_id == agency.id, Tour.is_active.is_(True))
+            .update({Tour.is_active: False}, synchronize_session=False)
+        )
+        logger.info("[demo] агентство %s скрыто, снято с продажи туров: %s", agency.name, hidden_tours)
+        changed = True
+
+    for user in db.query(User).filter(User.email.in_(DEMO_USER_EMAILS), User.is_active.is_(True)).all():
+        user.is_active = False
+        user.hashed_password = get_password_hash(secrets.token_urlsafe(32))
+        logger.info("[demo] демо-вход %s отключён", user.email)
+        changed = True
+
+    for partner in db.query(ReferralPartner).filter(
+        ReferralPartner.code.in_(DEMO_REFERRAL_CODES), ReferralPartner.is_active.is_(True)
+    ).all():
+        partner.is_active = False
+        logger.info("[demo] демо-код блогера %s отключён", partner.code)
+        changed = True
+
+    if changed:
+        db.commit()
+        cache.delete_pattern("sapar:cache:tours:*")
+
+    admin = db.query(User).filter(User.email == "admin@sapar.kz", User.is_active.is_(True)).first()
+    if admin and verify_password("Admin123!", admin.hashed_password):
+        logger.critical(
+            "[security] у admin@sapar.kz стандартный пароль из README (Admin123!). Смените его немедленно."
+        )
 
 
 def apply_demo_marketing(db: Session) -> None:
@@ -207,6 +297,12 @@ def seed_promo_codes(db: Session) -> None:
 def seed_data(db: Session) -> None:
     # 0. Доращиваем схему и демо-разметку для уже существующих БД
     ensure_marketing_schema(db)
+
+    # На бою демо-данные не создаются и не размечаются, а старые — прячутся.
+    if settings.environment.lower() == "production":
+        retire_demo_data(db)
+        return
+
     seed_promo_codes(db)
 
     # 1. Check if already seeded

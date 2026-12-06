@@ -24,8 +24,10 @@ class User(Base):
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), nullable=False)
 
     # Relationships
-    agency = relationship("Agency", back_populates="user", uselist=False, cascade="all, delete-orphan")
-    bookings = relationship("Booking", back_populates="user", cascade="all, delete-orphan")
+    # При удалении аккаунта брони и агентство не удаляются, а отвязываются (user_id = NULL):
+    # оплаченные брони и платежи нужны для учёта и возвратов.
+    agency = relationship("Agency", back_populates="user", uselist=False)
+    bookings = relationship("Booking", back_populates="user")
     reviews = relationship("Review", back_populates="user", cascade="all, delete-orphan")
     payments = relationship("Payment", back_populates="user")
     favorites = relationship("Favorite", back_populates="user", cascade="all, delete-orphan")

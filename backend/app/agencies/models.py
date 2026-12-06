@@ -13,6 +13,8 @@ class Agency(Base):
     name = Column(String(255), unique=True, index=True, nullable=False)
     slug = Column(String(255), unique=True, index=True, nullable=False)
     verified = Column(Boolean, default=False, nullable=False)
+    # Скрытое агентство не показывается в публичных списках (демо-данные, блокировка)
+    is_hidden = Column(Boolean, default=False, nullable=False)
     phone = Column(String(50), nullable=True)
     email = Column(String(255), nullable=True)
     address = Column(String(255), nullable=True)

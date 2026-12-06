@@ -6,6 +6,7 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.bookings.seats import apply_seat_change
+from app.referrals.rewards import revoke_referral_reward
 from app.agencies.excel_export import generate_tourists_manifest_xlsx
 from app.agencies.models import Agency, AgencyPayoutRequest
 from app.agencies.schemas import (
@@ -275,6 +276,8 @@ def update_agency_booking_status(
     old_status = booking.status
     apply_seat_change(booking, old_status, payload.status)
     booking.status = payload.status
+    if payload.status == "cancelled":
+        revoke_referral_reward(booking)
     if payload.note:
         timestamp_str = datetime.now().strftime("%Y-%m-%d %H:%M")
         booking.internal_notes = (
@@ -565,7 +568,13 @@ def get_my_agency_analytics(
 
 @router.get("", response_model=List[AgencyResponse])
 def get_agencies(skip: int = 0, limit: int = 50, db: Session = Depends(get_db)):
-    agencies = db.query(Agency).offset(skip).limit(limit).all()
+    agencies = (
+        db.query(Agency)
+        .filter(Agency.is_hidden.is_(False))
+        .offset(skip)
+        .limit(limit)
+        .all()
+    )
     return agencies
 
 
@@ -575,7 +584,7 @@ def get_agency(agency_id: str, db: Session = Depends(get_db)):
     if not agency:
         # Also check by slug
         agency = db.query(Agency).filter(Agency.slug == agency_id).first()
-    if not agency:
+    if not agency or agency.is_hidden:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Турагентство не найдено",

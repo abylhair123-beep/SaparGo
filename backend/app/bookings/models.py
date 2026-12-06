@@ -30,6 +30,12 @@ class Booking(Base):
     referral_code = Column(String(50), nullable=True, index=True)
     referral_reward = Column(Integer, default=0, nullable=False)
     referral_partner_id = Column(String(36), ForeignKey("referral_partners.id", ondelete="SET NULL"), nullable=True)
+    # Вознаграждение блогеру начисляется только после подтверждённой оплаты брони
+    referral_credited = Column(Boolean, default=False, nullable=False)
+    # Скидки, уже учтённые в total_price (именно эта сумма уходит в Kaspi через xPayment)
+    promo_code = Column(String(50), nullable=True)
+    promo_discount = Column(Integer, default=0, nullable=False)
+    referral_discount = Column(Integer, default=0, nullable=False)
 
     # Юридический комплаенс РК (Оферта, ПДН, Туркод)
     terms_accepted = Column(Boolean, default=True, nullable=False)

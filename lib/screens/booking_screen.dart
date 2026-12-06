@@ -188,6 +188,7 @@ class _BookingScreenState extends State<BookingScreen> {
         guestsCount: _guests,
         paymentMethod: 'Kaspi Pay',
         referralCode: _appliedReferralCode,
+        promoCode: _promo?.valid == true ? _promo!.code : null,
         termsAccepted: _termsAccepted,
       );
 

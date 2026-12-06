@@ -88,3 +88,5 @@ turfirm/
 | `turan@sapar.kz` | `Agency123!` | `agency` | Агентство «Turan Travel» |
 | `voyage@sapar.kz` | `Agency123!` | `agency` | Агентство «Voyage Asia» |
 | `aigerim@mail.kz` | `User123!` | `client` | Клиент Айгерим Сериковна |
+
+> Только для локальной разработки. На бою (`ENVIRONMENT=production`) демо-данные не создаются, демо-агентства и их туры скрыты, входы `turan@`, `voyage@`, `aigerim@` отключены. Пароль `admin@sapar.kz` на бою обязательно сменить.

@@ -12,6 +12,8 @@ from app.bookings.schemas import BookingCreate, BookingResponse, BookingStatusUp
 from app.bookings.voucher import build_travel_voucher_pdf
 from app.database import get_db
 from app.dependencies import get_current_user, get_current_user_optional
+from app.promo.router import find_valid_promo
+from app.referrals.rewards import revoke_referral_reward
 from app.notifications.service import (
     BookingNotificationData,
     notify_booking_status_change,
@@ -20,6 +22,13 @@ from app.notifications.service import (
 from app.tours.models import Tour
 
 router = APIRouter(prefix="/bookings", tags=["Бронирования"])
+
+
+def _percent_of(amount: int, percent: float) -> int:
+    """Процент от суммы с округлением до тенге (половина — вверх, как .round() в приложении)."""
+    if not percent or percent <= 0:
+        return 0
+    return int(amount * percent / 100.0 + 0.5)
 
 
 def _build_notification_data(db: Session, booking: Booking, tour: Tour) -> BookingNotificationData:
@@ -59,6 +68,8 @@ def _booking_to_response(b: Booking) -> BookingResponse:
         internalNotes=getattr(b, "internal_notes", None),
         referralCode=b.referral_code,
         referralReward=b.referral_reward or 0,
+        promoCode=getattr(b, "promo_code", None),
+        discountAmount=(getattr(b, "promo_discount", 0) or 0) + (getattr(b, "referral_discount", 0) or 0),
         termsAccepted=getattr(b, "terms_accepted", True),
         tourCode=getattr(b, "tour_code", None),
         createdAt=b.created_at,
@@ -80,10 +91,10 @@ def create_booking(
         )
 
     tour = db.query(Tour).filter(Tour.id == booking_in.tour_id).first()
-    if not tour:
+    if not tour or not tour.is_active:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail="Выбранный тур не найден",
+            detail="Выбранный тур не найден или снят с продажи",
         )
 
     tour_price = tour.price_from
@@ -91,7 +102,7 @@ def create_booking(
     # чтобы можно было проверить реальную оплату на маленькую сумму.
     service_fee = 0 if tour.id.startswith("test-") else 9800
     guests = max(1, booking_in.guests_count)
-    total_price = (tour_price * guests) + service_fee
+    tour_total = tour_price * guests
 
     # Если по туру ведём учёт мест — проверяем, что их хватает
     if tour.seats_left is not None and tour.seats_left < guests:
@@ -100,10 +111,13 @@ def create_booking(
             detail=f"Недостаточно свободных мест: осталось {tour.seats_left}",
         )
 
-    # Обработка реферального кода блогера/партнера
+    # Код блогера: клиент получает скидку, блогер — вознаграждение (процент партнёра).
+    # Вознаграждение здесь только рассчитывается; на баланс блогера оно попадёт
+    # после подтверждённой оплаты (см. app/referrals/rewards.py).
     referral_code = booking_in.referral_code.strip().upper() if booking_in.referral_code and booking_in.referral_code.strip() else None
     referral_partner = None
     referral_reward = 0
+    referral_discount = 0
     if referral_code:
         from app.referrals.models import ReferralPartner
         referral_partner = (
@@ -113,11 +127,23 @@ def create_booking(
         )
         if referral_partner:
             rate = referral_partner.commission_rate if referral_partner.commission_rate is not None else 3.0
-            referral_reward = int((tour_price * guests) * (rate / 100.0)) + (referral_partner.fixed_reward or 0)
-            referral_partner.bookings_count += 1
-            referral_partner.total_earned += referral_reward
-            referral_partner.balance += referral_reward
-            db.add(referral_partner)
+            referral_reward = int(tour_total * (rate / 100.0)) + (referral_partner.fixed_reward or 0)
+            referral_discount = _percent_of(tour_total, rate)
+
+    # Промокод проверяем на сервере: скидку считает сервер, а не приложение
+    promo_code = None
+    promo_discount = 0
+    if booking_in.promo_code and booking_in.promo_code.strip():
+        promo, error = find_valid_promo(db, booking_in.promo_code)
+        if promo is None:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=error)
+        promo_code = promo.code
+        promo_discount = _percent_of(tour_total, promo.discount_percent)
+
+    # Скидки считаются от стоимости тура (без сервисного сбора), как и в приложении.
+    # Итог — ровно та сумма, которая уйдёт в Kaspi через xPayment.
+    discount = min(referral_discount + promo_discount, max(0, tour_total - 1))
+    total_price = tour_total + service_fee - discount
 
     # Генерация официального Туркода фонда «Туристік Қамқор»
     official_tour_code = f"TK-KZ-2026-{secrets.token_hex(4).upper()}"
@@ -141,6 +167,10 @@ def create_booking(
         referral_code=referral_partner.code if referral_partner else referral_code,
         referral_reward=referral_reward,
         referral_partner_id=referral_partner.id if referral_partner else None,
+        referral_credited=False,
+        promo_code=promo_code,
+        promo_discount=promo_discount,
+        referral_discount=referral_discount,
         terms_accepted=True,
         terms_accepted_at=datetime.now(timezone.utc),
         tour_code=official_tour_code,
@@ -292,6 +322,8 @@ def update_booking_status(
     previous_status = booking.status
     apply_seat_change(booking, previous_status, status_in.status)
     booking.status = status_in.status
+    if status_in.status == "cancelled":
+        revoke_referral_reward(booking)
     db.commit()
     db.refresh(booking)
 
