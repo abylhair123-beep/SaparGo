@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../services/locale_service.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_text_styles.dart';
 import '../config/company_info.dart';
@@ -56,7 +57,7 @@ class _LegalDocsScreenState extends State<LegalDocsScreen> with SingleTickerProv
           onPressed: () => Navigator.of(context).pop(),
         ),
         title: Text(
-          'Правовая информация & Оферта',
+          LocaleService.tr('legal_title'),
           style: AppText.sora(size: 16, weight: FontWeight.w700, color: AppColors.ink),
         ),
         bottom: TabBar(
@@ -69,11 +70,11 @@ class _LegalDocsScreenState extends State<LegalDocsScreen> with SingleTickerProv
           indicatorWeight: 3,
           labelStyle: AppText.work(size: 12.5, weight: FontWeight.w700),
           unselectedLabelStyle: AppText.work(size: 12.5, weight: FontWeight.w500),
-          tabs: const [
-            Tab(text: 'Публичная оферта'),
-            Tab(text: 'Возврат & Аннуляция (ФПР)'),
-            Tab(text: 'Согласие на сбор и передачу ПДН'),
-            Tab(text: 'Авиаперевозка & Туркод'),
+          tabs: [
+            Tab(text: LocaleService.tr('legal_tab_offer')),
+            Tab(text: LocaleService.tr('legal_tab_refund')),
+            Tab(text: LocaleService.tr('legal_tab_privacy')),
+            Tab(text: LocaleService.tr('legal_tab_aviation')),
           ],
         ),
       ),

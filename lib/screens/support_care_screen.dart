@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../services/locale_service.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_text_styles.dart';
 import '../config/company_info.dart';
@@ -30,18 +31,17 @@ class _SupportCareScreenState extends State<SupportCareScreen> with SingleTicker
   final TextEditingController _chatInputCtrl = TextEditingController();
   final ScrollController _chatScrollCtrl = ScrollController();
 
-  final List<_ChatMessage> _messages = [
-    const _ChatMessage(
-      text: 'Здравствуйте! Я дежурный специалист службы заботы SAPAR 24/7. Чем могу помочь вам с туром, билетами или отелем?',
-      isUser: false,
-      time: '12:00',
-    ),
-  ];
+  final List<_ChatMessage> _messages = [];
 
   @override
   void initState() {
     super.initState();
     _tabCtrl = TabController(length: 2, vsync: this);
+    _messages.add(_ChatMessage(
+      text: LocaleService.tr('sup_greeting'),
+      isUser: false,
+      time: '12:00',
+    ));
   }
 
   @override
@@ -66,7 +66,7 @@ class _SupportCareScreenState extends State<SupportCareScreen> with SingleTicker
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: Text('Контакт скопирован в буфер: $fallbackText'),
+              content: Text('${LocaleService.tr('sup_contact_copied')}: $fallbackText'),
               backgroundColor: AppColors.teal,
               behavior: SnackBarBehavior.floating,
             ),
@@ -78,7 +78,7 @@ class _SupportCareScreenState extends State<SupportCareScreen> with SingleTicker
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Контакт скопирован в буфер: $fallbackText'),
+            content: Text('${LocaleService.tr('sup_contact_copied')}: $fallbackText'),
             backgroundColor: AppColors.teal,
             behavior: SnackBarBehavior.floating,
           ),
@@ -104,16 +104,17 @@ class _SupportCareScreenState extends State<SupportCareScreen> with SingleTicker
     // Симуляция ответа оператора
     Future.delayed(const Duration(milliseconds: 700), () {
       if (!mounted) return;
-      String reply = 'Спасибо за обращение! Наш менеджер уже проверяет детали вашей поездки. Мы на связи круглосуточно.';
+      String reply = LocaleService.tr('sup_reply_default');
       final lower = text.toLowerCase();
-      if (lower.contains('билет') || lower.contains('ваучер')) {
-        reply = 'Электронные билеты и маршрутные квитанции доступны во вкладке «Брони» сразу после подтверждения оплаты. Также дубликат выслан на ваш Email.';
-      } else if (lower.contains('отмен') || lower.contains('возврат')) {
-        reply = 'Для оформления возврата билета или тура перейдите в «Брони» → выберите заказ → «Оформить возврат», либо наш оператор свяжется с вами по телефону.';
-      } else if (lower.contains('рейс') || lower.contains('вылет') || lower.contains('перенос')) {
-        reply = 'Актуальное расписание и терминалы вылета синхронизируются с авиакомпаниями в реальном времени. В случае задержки рейса мы покажем уведомление в приложении.';
-      } else if (lower.contains('живой') || lower.contains('человек') || lower.contains('оператор')) {
-        reply = 'Оператор Айдана подключилась к диалогу: «Добрый день! Я на связи. Пожалуйста, укажите номер бронирования или рейса.»';
+      bool has(List<String> words) => words.any(lower.contains);
+      if (has(['билет', 'ваучер', 'ticket', 'voucher'])) {
+        reply = LocaleService.tr('sup_reply_ticket');
+      } else if (has(['отмен', 'возврат', 'қайтар', 'refund', 'cancel'])) {
+        reply = LocaleService.tr('sup_reply_refund');
+      } else if (has(['рейс', 'вылет', 'перенос', 'ұшу', 'рейc', 'flight', 'departure', 'reschedule'])) {
+        reply = LocaleService.tr('sup_reply_flight');
+      } else if (has(['живой', 'человек', 'оператор', 'оператормен', 'жанды', 'operator', 'human', 'live'])) {
+        reply = LocaleService.tr('sup_reply_operator');
       }
 
       setState(() {
@@ -146,7 +147,7 @@ class _SupportCareScreenState extends State<SupportCareScreen> with SingleTicker
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Служба заботы 24/7', style: AppText.sora(size: 17, weight: FontWeight.w700, color: AppColors.ink)),
+            Text(LocaleService.tr('sup_title'), style: AppText.sora(size: 17, weight: FontWeight.w700, color: AppColors.ink)),
             Row(
               children: [
                 Container(
@@ -155,7 +156,7 @@ class _SupportCareScreenState extends State<SupportCareScreen> with SingleTicker
                   decoration: const BoxDecoration(color: Color(0xFF10B981), shape: BoxShape.circle),
                 ),
                 const SizedBox(width: 6),
-                Text('Операторы онлайн • ответ 1 мин', style: AppText.work(size: 11, color: AppColors.muted)),
+                Text(LocaleService.tr('sup_online'), style: AppText.work(size: 11, color: AppColors.muted)),
               ],
             ),
           ],
@@ -170,9 +171,9 @@ class _SupportCareScreenState extends State<SupportCareScreen> with SingleTicker
           labelColor: AppColors.teal,
           unselectedLabelColor: AppColors.muted,
           labelStyle: AppText.sora(size: 13.5, weight: FontWeight.w700),
-          tabs: const [
-            Tab(text: '💬 Онлайн-чат'),
-            Tab(text: '📞 Каналы связи & FAQ'),
+          tabs: [
+            Tab(text: LocaleService.tr('sup_tab_chat')),
+            Tab(text: LocaleService.tr('sup_tab_contacts')),
           ],
         ),
       ),
@@ -200,13 +201,13 @@ class _SupportCareScreenState extends State<SupportCareScreen> with SingleTicker
             scrollDirection: Axis.horizontal,
             child: Row(
               children: [
-                _quickChip('🎟️ Где мой билет?', () => _sendMessage('Где мой электронный билет и ваучер?')),
+                _quickChip(LocaleService.tr('sup_chip_ticket'), () => _sendMessage(LocaleService.tr('sup_msg_ticket'))),
                 const SizedBox(width: 8),
-                _quickChip('✈️ Перенос вылета', () => _sendMessage('Как перенести дату вылета?')),
+                _quickChip(LocaleService.tr('sup_chip_flight'), () => _sendMessage(LocaleService.tr('sup_msg_flight'))),
                 const SizedBox(width: 8),
-                _quickChip('💳 Условия возврата', () => _sendMessage('Какие условия возврата тура?')),
+                _quickChip(LocaleService.tr('sup_chip_refund'), () => _sendMessage(LocaleService.tr('sup_msg_refund'))),
                 const SizedBox(width: 8),
-                _quickChip('👤 Живой оператор', () => _sendMessage('Соедините с живым оператором')),
+                _quickChip(LocaleService.tr('sup_chip_operator'), () => _sendMessage(LocaleService.tr('sup_msg_operator'))),
               ],
             ),
           ),
@@ -239,7 +240,7 @@ class _SupportCareScreenState extends State<SupportCareScreen> with SingleTicker
                 child: TextField(
                   controller: _chatInputCtrl,
                   decoration: InputDecoration(
-                    hintText: 'Задайте любой вопрос по поездке...',
+                    hintText: LocaleService.tr('sup_input_hint'),
                     hintStyle: AppText.work(size: 13, color: AppColors.muted),
                     filled: true,
                     fillColor: AppColors.bg,
@@ -341,17 +342,17 @@ class _SupportCareScreenState extends State<SupportCareScreen> with SingleTicker
     return ListView(
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
       children: [
-        Text('Прямая связь с оператором', style: AppText.sora(size: 15, weight: FontWeight.w700)),
+        Text(LocaleService.tr('sup_contacts_title'), style: AppText.sora(size: 15, weight: FontWeight.w700)),
         const SizedBox(height: 12),
 
         _contactCard(
           icon: Icons.chat_rounded,
           iconColor: const Color(0xFF25D366),
-          title: 'Написать в WhatsApp',
+          title: LocaleService.tr('sup_whatsapp_title'),
           subtitle: CompanyInfo.phoneDisplay,
-          actionLabel: 'Открыть чат',
+          actionLabel: LocaleService.tr('sup_open_chat'),
           onTap: () => _openUrl(
-            'https://wa.me/${CompanyInfo.whatsAppNumber}?text=${Uri.encodeComponent('Здравствуйте! Мне нужна помощь по бронированию в SAPAR.')}',
+            'https://wa.me/${CompanyInfo.whatsAppNumber}?text=${Uri.encodeComponent(LocaleService.tr('sup_whatsapp_text'))}',
             fallbackText: CompanyInfo.phoneDisplay,
           ),
         ),
@@ -360,9 +361,9 @@ class _SupportCareScreenState extends State<SupportCareScreen> with SingleTicker
         _contactCard(
           icon: Icons.phone_in_talk_rounded,
           iconColor: AppColors.teal,
-          title: 'Позвонить в поддержку',
+          title: LocaleService.tr('sup_call_title'),
           subtitle: CompanyInfo.phoneDisplay,
-          actionLabel: 'Позвонить',
+          actionLabel: LocaleService.tr('sup_call_action'),
           onTap: () => _openUrl(
             'tel:${CompanyInfo.phoneE164}',
             fallbackText: CompanyInfo.phoneDisplay,
@@ -372,24 +373,24 @@ class _SupportCareScreenState extends State<SupportCareScreen> with SingleTicker
         const SizedBox(height: 28),
 
         // Частые вопросы
-        Text('Часто задаваемые вопросы (FAQ)', style: AppText.sora(size: 15, weight: FontWeight.w700)),
+        Text(LocaleService.tr('sup_faq_title'), style: AppText.sora(size: 15, weight: FontWeight.w700)),
         const SizedBox(height: 12),
 
         _faqAccordion(
-          question: 'Где найти электронный билет и ваучер?',
-          answer: 'Все ваши оформленные билеты на самолет/поезд и ваучеры на проживание в отеле доступны в разделе «Брони» главного меню. Вы можете скачать PDF или предъявить QR-код при посадке прямо с экрана телефона.',
+          question: LocaleService.tr('sup_faq_q1'),
+          answer: LocaleService.tr('sup_faq_a1'),
         ),
         _faqAccordion(
-          question: 'Что делать, если рейс задержали или отменили?',
-          answer: 'Наша служба заботы отслеживает статус рейсов. В случае изменений мы отправим уведомление. Для перебронирования или оформления справки свяжитесь с нами через WhatsApp или звонок — мы решим вопрос с авиакомпанией.',
+          question: LocaleService.tr('sup_faq_q2'),
+          answer: LocaleService.tr('sup_faq_a2'),
         ),
         _faqAccordion(
-          question: 'Как вернуть или обменять тур / билет?',
-          answer: 'Возврат зависит от тарифа авиакомпании и отеля. Перейдите в детальный экран вашей брони и нажмите «Оформить возврат» либо напишите в онлайн-чат службы заботы. Средства возвращаются на ту же карту, с которой была оплата.',
+          question: LocaleService.tr('sup_faq_q3'),
+          answer: LocaleService.tr('sup_faq_a3'),
         ),
         _faqAccordion(
-          question: 'Как получить поддержку, находясь за границей?',
-          answer: 'Напишите нам в WhatsApp: ${CompanyInfo.phoneDisplay}. Вам нужен только интернет (Wi-Fi в отеле или роуминг).',
+          question: LocaleService.tr('sup_faq_q4'),
+          answer: '${LocaleService.tr('sup_faq_a4_pre')} ${CompanyInfo.phoneDisplay}${LocaleService.tr('sup_faq_a4_post')}',
         ),
 
         const SizedBox(height: 24),

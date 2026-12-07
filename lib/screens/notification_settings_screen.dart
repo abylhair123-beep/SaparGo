@@ -58,12 +58,12 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: const Row(
+          content: Row(
             children: [
-              Icon(Icons.check_circle_rounded, color: Colors.white, size: 20),
-              SizedBox(width: 10),
+              const Icon(Icons.check_circle_rounded, color: Colors.white, size: 20),
+              const SizedBox(width: 10),
               Expanded(
-                child: Text('🔔 Тестовое уведомление показано!'),
+                child: Text(LocaleService.tr('ns_test_shown')),
               ),
             ],
           ),
@@ -96,7 +96,7 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
           // Тестовые пуши — только в отладке, в сторах их видеть не должны.
           if (!kReleaseMode)
             IconButton(
-              tooltip: 'Тестовое уведомление',
+              tooltip: LocaleService.tr('ns_test_tooltip'),
               icon: const Icon(Icons.send_rounded, color: AppColors.teal, size: 22),
               onPressed: _sendTestPush,
             ),
@@ -147,12 +147,12 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'Уведомления в приложении',
+                              LocaleService.tr('ns_master_title'),
                               style: AppText.sora(size: 16, weight: FontWeight.w700, color: AppColors.ink),
                             ),
                             const SizedBox(height: 2),
                             Text(
-                              _masterEnabled ? 'Показываются, пока приложение открыто' : 'Отключены',
+                              _masterEnabled ? LocaleService.tr('ns_master_on') : LocaleService.tr('ns_master_off'),
                               style: AppText.work(
                                 size: 12.5,
                                 color: _masterEnabled ? AppColors.teal : AppColors.muted,
@@ -173,12 +173,12 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
                 const SizedBox(height: 24),
 
                 // Категории уведомлений
-                Text('Категории оповещений', style: AppText.sora(size: 15, weight: FontWeight.w700)),
+                Text(LocaleService.tr('ns_categories'), style: AppText.sora(size: 15, weight: FontWeight.w700)),
                 const SizedBox(height: 12),
                 _switchCard(
                   icon: Icons.confirmation_number_outlined,
-                  title: 'Статусы броней и билеты',
-                  subtitle: 'Готовность ваучеров, билетов и подтверждение оплаты',
+                  title: LocaleService.tr('ns_bookings_title'),
+                  subtitle: LocaleService.tr('ns_bookings_sub'),
                   value: _masterEnabled && _bookingAlerts,
                   enabled: _masterEnabled,
                   onChanged: (val) => _updatePref('notif_bookings', val, () => _bookingAlerts = val),
@@ -186,8 +186,8 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
                 const SizedBox(height: 10),
                 _switchCard(
                   icon: Icons.flight_takeoff_rounded,
-                  title: 'Напоминания о рейсе',
-                  subtitle: 'Уведомления за 24 ч и 3 ч до вылета, терминалы и гейты',
+                  title: LocaleService.tr('ns_flights_title'),
+                  subtitle: LocaleService.tr('ns_flights_sub'),
                   value: _masterEnabled && _flightReminders,
                   enabled: _masterEnabled,
                   onChanged: (val) => _updatePref('notif_flights', val, () => _flightReminders = val),
@@ -195,8 +195,8 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
                 const SizedBox(height: 10),
                 _switchCard(
                   icon: Icons.local_fire_department_outlined,
-                  title: 'Горящие туры и спеццены',
-                  subtitle: 'Скидки до 50% и персональные рекомендации',
+                  title: LocaleService.tr('ns_promos_title'),
+                  subtitle: LocaleService.tr('ns_promos_sub'),
                   value: _masterEnabled && _promoAlerts,
                   enabled: _masterEnabled,
                   onChanged: (val) => _updatePref('notif_promos', val, () => _promoAlerts = val),
@@ -204,12 +204,12 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
                 const SizedBox(height: 24),
 
                 // Звук и вибрация
-                Text('Сигналы и поведение', style: AppText.sora(size: 15, weight: FontWeight.w700)),
+                Text(LocaleService.tr('ns_signals'), style: AppText.sora(size: 15, weight: FontWeight.w700)),
                 const SizedBox(height: 12),
                 _switchCard(
                   icon: Icons.volume_up_outlined,
-                  title: 'Звуковые сигналы',
-                  subtitle: 'Воспроизводить фирменный звук Sapar при уведомлении',
+                  title: LocaleService.tr('ns_sound_title'),
+                  subtitle: LocaleService.tr('ns_sound_sub'),
                   value: _masterEnabled && _soundEnabled,
                   enabled: _masterEnabled,
                   onChanged: (val) => _updatePref('notif_sound', val, () => _soundEnabled = val),
@@ -217,8 +217,8 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
                 const SizedBox(height: 10),
                 _switchCard(
                   icon: Icons.vibration_rounded,
-                  title: 'Вибрация',
-                  subtitle: 'Тактильный отклик при получении важного уведомления',
+                  title: LocaleService.tr('ns_vibration_title'),
+                  subtitle: LocaleService.tr('ns_vibration_sub'),
                   value: _masterEnabled && _vibrationEnabled,
                   enabled: _masterEnabled,
                   onChanged: (val) => _updatePref('notif_vibration', val, () => _vibrationEnabled = val),
@@ -248,16 +248,16 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
                     child: InkWell(
                       onTap: _sendTestPush,
                       borderRadius: BorderRadius.circular(16),
-                      child: const Padding(
-                        padding: EdgeInsets.symmetric(vertical: 16),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 16),
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            Icon(Icons.send_rounded, color: Colors.white, size: 20),
-                            SizedBox(width: 10),
+                            const Icon(Icons.send_rounded, color: Colors.white, size: 20),
+                            const SizedBox(width: 10),
                             Text(
-                              'Показать тестовое уведомление',
-                              style: TextStyle(
+                              LocaleService.tr('ns_test_btn'),
+                              style: const TextStyle(
                                 color: Colors.white,
                                 fontWeight: FontWeight.w700,
                                 fontSize: 15,
@@ -288,14 +288,14 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
                             Icon(Icons.notifications_none_rounded, size: 36, color: AppColors.muted.withValues(alpha: 0.6)),
                             const SizedBox(height: 8),
                             Text(
-                              'История уведомлений пуста',
+                              LocaleService.tr('ns_history_empty_title'),
                               style: AppText.sora(size: 14, weight: FontWeight.w600, color: AppColors.muted),
                             ),
                             const SizedBox(height: 4),
                             Text(
                               kReleaseMode
-                                  ? 'Здесь появятся уведомления о ваших бронированиях'
-                                  : 'Нажмите кнопку выше, чтобы показать тестовое уведомление',
+                                  ? LocaleService.tr('ns_history_empty_release')
+                                  : LocaleService.tr('ns_history_empty_debug'),
                               textAlign: TextAlign.center,
                               style: AppText.work(size: 12, color: AppColors.mutedLight),
                             ),
@@ -311,13 +311,13 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
                             Text(
-                              'История уведомлений (${notifs.length})',
+                              '${LocaleService.tr('ns_history_title')} (${notifs.length})',
                               style: AppText.sora(size: 15, weight: FontWeight.w700),
                             ),
                             TextButton.icon(
                               onPressed: () => NotificationService.notificationsNotifier.value = [],
                               icon: const Icon(Icons.delete_outline_rounded, size: 16, color: AppColors.muted),
-                              label: const Text('Очистить', style: TextStyle(color: AppColors.muted, fontSize: 12)),
+                              label: Text(LocaleService.tr('ns_clear'), style: const TextStyle(color: AppColors.muted, fontSize: 12)),
                             ),
                           ],
                         ),
@@ -352,7 +352,7 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
                                       Text(notif.body, style: AppText.work(size: 12, color: AppColors.muted)),
                                       const SizedBox(height: 4),
                                       Text(
-                                        'Только что',
+                                        LocaleService.tr('ns_just_now'),
                                         style: AppText.work(size: 10.5, color: AppColors.mutedLight),
                                       ),
                                     ],

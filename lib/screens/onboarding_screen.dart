@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../services/api_service.dart';
+import '../services/locale_service.dart';
 import '../services/notification_service.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_text_styles.dart';
@@ -19,26 +20,20 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   final _controller = PageController();
   int _page = 0;
 
-  static const List<_SlideData> _slides = [
+  List<_SlideData> get _slides => [
     _SlideData(
-      title: 'Все туры —\nв одном приложении',
-      subtitle:
-          'Сравнивайте предложения турагентств и находите лучшее за пару '
-          'минут — без звонков и очередей.',
+      title: LocaleService.tr('ob_title1'),
+      subtitle: LocaleService.tr('ob_sub1'),
     ),
     _SlideData(
       icon: Icons.sell_outlined,
-      title: 'Честные цены\nи онлайн-бронь',
-      subtitle:
-          'Следите за ценами, сравнивайте варианты и бронируйте тур прямо '
-          'с телефона в любое удобное время.',
+      title: LocaleService.tr('ob_title2'),
+      subtitle: LocaleService.tr('ob_sub2'),
     ),
     _SlideData(
       icon: Icons.verified_user_outlined,
-      title: 'Безопасная оплата\nи электронные билеты',
-      subtitle:
-          'Оплата через Kaspi Pay, электронные ваучеры и поддержка на '
-          'связи на всех этапах поездки.',
+      title: LocaleService.tr('ob_title3'),
+      subtitle: LocaleService.tr('ob_sub3'),
     ),
   ];
 
@@ -109,7 +104,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   TextButton(
                     onPressed: _finish,
                     child: Text(
-                      'Пропустить',
+                      LocaleService.tr('ob_skip'),
                       style: AppText.work(
                         size: 14,
                         color: Colors.white.withValues(alpha: 0.75),
@@ -139,7 +134,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               ),
               const SizedBox(height: 18),
               PrimaryButton(
-                title: isLast ? 'Создать аккаунт' : 'Далее',
+                title: isLast ? LocaleService.tr('ob_create_account') : LocaleService.tr('ob_next'),
                 variant: ButtonVariant.white,
                 onTap: _next,
               ),

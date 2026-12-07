@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../models/user.dart';
 import '../services/api_service.dart';
+import '../services/locale_service.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_text_styles.dart';
 import '../widgets/primary_button.dart';
@@ -10,15 +11,15 @@ import 'agency_dashboard_screen.dart';
 /// Сервер на неверный адрес отвечает 422, и человек не понимал, что не так.
 String? validateEmailInput(String raw) {
   final email = raw.trim();
-  if (email.isEmpty) return 'Укажите email';
+  if (email.isEmpty) return LocaleService.tr('val_email_required');
   if (!email.contains('@')) {
     final digits = email.replaceAll(RegExp(r'\D'), '');
     if (digits.length >= 7) {
-      return 'В поле email указан номер телефона. Введите адрес почты, например name@mail.kz';
+      return LocaleService.tr('val_email_is_phone');
     }
   }
   final ok = RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@.]{2,}$').hasMatch(email);
-  if (!ok) return 'Проверьте email: похоже, в адресе ошибка. Пример: name@mail.kz';
+  if (!ok) return LocaleService.tr('val_email_invalid');
   return null;
 }
 
@@ -90,7 +91,7 @@ class _AuthScreenState extends State<AuthScreen> {
     if (user.isAgency) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('🏢 Добро пожаловать в B2B кабинет, ${user.fullName}!'),
+          content: Text('${LocaleService.tr('welcome_b2b')}, ${user.fullName}!'),
           backgroundColor: AppColors.teal,
           duration: const Duration(seconds: 3),
         ),
@@ -100,10 +101,10 @@ class _AuthScreenState extends State<AuthScreen> {
       );
     } else if (user.isAdmin) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('👑 Вы вошли с правами Администратора SAPAR'),
+        SnackBar(
+          content: Text(LocaleService.tr('welcome_admin')),
           backgroundColor: AppColors.teal,
-          duration: Duration(seconds: 3),
+          duration: const Duration(seconds: 3),
         ),
       );
       Navigator.of(context).pushReplacement(
@@ -112,7 +113,7 @@ class _AuthScreenState extends State<AuthScreen> {
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('👋 Добро пожаловать в SAPAR, ${user.fullName}!'),
+          content: Text('${LocaleService.tr('welcome_client')}, ${user.fullName}!'),
           backgroundColor: AppColors.teal,
           duration: const Duration(seconds: 3),
         ),
@@ -144,7 +145,7 @@ class _AuthScreenState extends State<AuthScreen> {
       if (user != null) {
         _routeByRole(user);
       } else {
-        setState(() => _errorMessage = ApiService.lastAuthError ?? 'Неверный email или пароль');
+        setState(() => _errorMessage = ApiService.lastAuthError ?? LocaleService.tr('err_wrong_credentials'));
       }
     } finally {
       if (mounted) setState(() => _isLoading = false);
@@ -153,7 +154,7 @@ class _AuthScreenState extends State<AuthScreen> {
 
   Future<void> _handleRegister() async {
     if (_nameController.text.trim().isEmpty) {
-      setState(() => _errorMessage = 'Укажите ваше имя');
+      setState(() => _errorMessage = LocaleService.tr('val_name_required'));
       return;
     }
     final emailError = validateEmailInput(_emailController.text);
@@ -162,7 +163,7 @@ class _AuthScreenState extends State<AuthScreen> {
       return;
     }
     if (_passwordController.text.isEmpty) {
-      setState(() => _errorMessage = 'Придумайте пароль');
+      setState(() => _errorMessage = LocaleService.tr('val_password_required'));
       return;
     }
 
@@ -185,7 +186,7 @@ class _AuthScreenState extends State<AuthScreen> {
       if (user != null) {
         _routeByRole(user);
       } else {
-        setState(() => _errorMessage = ApiService.lastAuthError ?? 'Ошибка регистрации (возможно email или телефон уже занят)');
+        setState(() => _errorMessage = ApiService.lastAuthError ?? LocaleService.tr('err_register_failed'));
       }
     } finally {
       if (mounted) setState(() => _isLoading = false);
@@ -195,7 +196,7 @@ class _AuthScreenState extends State<AuthScreen> {
   Future<void> _handleForgotPassword() async {
     final ident = _resetIdentController.text.trim();
     if (ident.isEmpty) {
-      setState(() => _errorMessage = 'Введите email или номер телефона');
+      setState(() => _errorMessage = LocaleService.tr('val_ident_required'));
       return;
     }
 
@@ -211,7 +212,7 @@ class _AuthScreenState extends State<AuthScreen> {
         setState(() {
           _activeResetIdentifier = ident;
           _mode = AuthMode.resetPassword;
-          final devCode = res['devCode'] != null ? ' (Тестовый код: ${res['devCode']})' : '';
+          final devCode = res['devCode'] != null ? ' (${LocaleService.tr('test_code_label')}: ${res['devCode']})' : '';
           _infoMessage = '${res['message']}$devCode';
         });
       } else {
@@ -227,11 +228,11 @@ class _AuthScreenState extends State<AuthScreen> {
     final newPass = _newPasswordController.text;
 
     if (code.isEmpty) {
-      setState(() => _errorMessage = 'Введите проверочный код');
+      setState(() => _errorMessage = LocaleService.tr('val_code_required'));
       return;
     }
     if (newPass.length < 6) {
-      setState(() => _errorMessage = 'Пароль должен содержать не менее 6 символов');
+      setState(() => _errorMessage = LocaleService.tr('val_password_min'));
       return;
     }
 
@@ -251,15 +252,15 @@ class _AuthScreenState extends State<AuthScreen> {
       if (user != null) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Пароль успешно обновлен!'),
+            SnackBar(
+              content: Text(LocaleService.tr('password_updated')),
               backgroundColor: AppColors.teal,
             ),
           );
         }
         _routeByRole(user);
       } else {
-        setState(() => _errorMessage = 'Неверный или просроченный проверочный код');
+        setState(() => _errorMessage = LocaleService.tr('err_reset_code'));
       }
     } finally {
       if (mounted) setState(() => _isLoading = false);
@@ -269,7 +270,7 @@ class _AuthScreenState extends State<AuthScreen> {
   Future<void> _handleVerifyEmail() async {
     final code = _emailVerifyCodeController.text.trim();
     if (code.isEmpty) {
-      setState(() => _errorMessage = 'Введите проверочный код');
+      setState(() => _errorMessage = LocaleService.tr('val_code_required'));
       return;
     }
 
@@ -286,8 +287,8 @@ class _AuthScreenState extends State<AuthScreen> {
       if (ok) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('✅ Email успешно подтвержден!'),
+            SnackBar(
+              content: Text(LocaleService.tr('email_verified_ok')),
               backgroundColor: AppColors.teal,
             ),
           );
@@ -298,7 +299,7 @@ class _AuthScreenState extends State<AuthScreen> {
           setState(() => _mode = AuthMode.login);
         }
       } else {
-        setState(() => _errorMessage = 'Неверный или просроченный код подтверждения');
+        setState(() => _errorMessage = LocaleService.tr('err_verify_code'));
       }
     } finally {
       if (mounted) setState(() => _isLoading = false);
@@ -307,11 +308,11 @@ class _AuthScreenState extends State<AuthScreen> {
 
   @override
   Widget build(BuildContext context) {
-    String titleText = 'Вход в аккаунт';
-    if (_mode == AuthMode.register) titleText = 'Регистрация';
-    if (_mode == AuthMode.forgotPassword) titleText = 'Восстановление доступа';
-    if (_mode == AuthMode.resetPassword) titleText = 'Новый пароль';
-    if (_mode == AuthMode.verifyEmail) titleText = 'Подтверждение Email';
+    String titleText = LocaleService.tr('title_login');
+    if (_mode == AuthMode.register) titleText = LocaleService.tr('register_word');
+    if (_mode == AuthMode.forgotPassword) titleText = LocaleService.tr('title_forgot');
+    if (_mode == AuthMode.resetPassword) titleText = LocaleService.tr('title_reset_new');
+    if (_mode == AuthMode.verifyEmail) titleText = LocaleService.tr('title_verify');
 
     return Scaffold(
       backgroundColor: AppColors.bg,
@@ -432,7 +433,7 @@ class _AuthScreenState extends State<AuthScreen> {
                       borderRadius: BorderRadius.circular(10),
                     ),
                     child: Text(
-                      'Вход',
+                      LocaleService.tr('login_word'),
                       textAlign: TextAlign.center,
                       style: AppText.work(
                         size: 14,
@@ -457,7 +458,7 @@ class _AuthScreenState extends State<AuthScreen> {
                       borderRadius: BorderRadius.circular(10),
                     ),
                     child: Text(
-                      'Регистрация',
+                      LocaleService.tr('register_word'),
                       textAlign: TextAlign.center,
                       style: AppText.work(
                         size: 14,
@@ -479,7 +480,7 @@ class _AuthScreenState extends State<AuthScreen> {
             children: [
               Expanded(
                 child: _roleOption(
-                  title: 'Турист',
+                  title: LocaleService.tr('role_tourist'),
                   icon: Icons.person_rounded,
                   selected: _selectedRole == 'client',
                   onTap: () => setState(() => _selectedRole = 'client'),
@@ -488,7 +489,7 @@ class _AuthScreenState extends State<AuthScreen> {
               const SizedBox(width: 12),
               Expanded(
                 child: _roleOption(
-                  title: 'Турагентство',
+                  title: LocaleService.tr('role_agency'),
                   icon: Icons.business_rounded,
                   selected: _selectedRole == 'agency',
                   onTap: () => setState(() => _selectedRole = 'agency'),
@@ -499,15 +500,15 @@ class _AuthScreenState extends State<AuthScreen> {
           const SizedBox(height: 16),
           _inputField(
             controller: _nameController,
-            label: 'ФИО',
-            hint: 'Айгерим Сериковна',
+            label: LocaleService.tr('auth_fullname'),
+            hint: LocaleService.tr('hint_fullname'),
             icon: Icons.badge_outlined,
           ),
           const SizedBox(height: 14),
           _inputField(
             controller: _phoneController,
-            label: 'Номер телефона',
-            hint: '+7 701 234 56 78',
+            label: LocaleService.tr('phone_number'),
+            hint: LocaleService.tr('hint_phone_reg'),
             icon: Icons.phone_outlined,
             keyboardType: TextInputType.phone,
           ),
@@ -515,8 +516,8 @@ class _AuthScreenState extends State<AuthScreen> {
           if (_selectedRole == 'agency') ...[
             _inputField(
               controller: _agencyNameController,
-              label: 'Название турагентства',
-              hint: 'Turan Travel',
+              label: LocaleService.tr('agency_name'),
+              hint: LocaleService.tr('hint_agency'),
               icon: Icons.domain_rounded,
             ),
             const SizedBox(height: 14),
@@ -525,15 +526,15 @@ class _AuthScreenState extends State<AuthScreen> {
 
         _inputField(
           controller: _emailController,
-          label: 'Email',
-          hint: 'user@mail.kz',
+          label: LocaleService.tr('auth_email'),
+          hint: LocaleService.tr('hint_email_user'),
           icon: Icons.email_outlined,
           keyboardType: TextInputType.emailAddress,
         ),
         const SizedBox(height: 14),
         _inputField(
           controller: _passwordController,
-          label: 'Пароль',
+          label: LocaleService.tr('password'),
           hint: '••••••••',
           icon: Icons.lock_outline_rounded,
           isPassword: true,
@@ -552,9 +553,9 @@ class _AuthScreenState extends State<AuthScreen> {
                   _mode = AuthMode.forgotPassword;
                 });
               },
-              child: const Text(
-                'Забыли пароль?',
-                style: TextStyle(
+              child: Text(
+                LocaleService.tr('forgot_password'),
+                style: const TextStyle(
                   color: AppColors.teal,
                   fontWeight: FontWeight.w600,
                   fontSize: 13,
@@ -566,7 +567,7 @@ class _AuthScreenState extends State<AuthScreen> {
           const SizedBox(height: 16),
 
         PrimaryButton(
-          title: isLogin ? 'Войти в Sapar' : 'Зарегистрироваться',
+          title: isLogin ? LocaleService.tr('login_btn_sapar') : LocaleService.tr('register_btn'),
           isLoading: _isLoading,
           onTap: isLogin ? _handleLogin : _handleRegister,
         ),
@@ -580,25 +581,25 @@ class _AuthScreenState extends State<AuthScreen> {
       children: [
         const SizedBox(height: 12),
         Text(
-          'Забыли пароль?',
+          LocaleService.tr('forgot_password'),
           style: AppText.sora(size: 20, weight: FontWeight.w700),
         ),
         const SizedBox(height: 8),
         Text(
-          'Укажите Email или привязанный номер телефона. Мы отправим вам 6-значный проверочный код для сброса пароля.',
+          LocaleService.tr('forgot_desc'),
           style: AppText.work(size: 13.5, color: AppColors.muted),
         ),
         const SizedBox(height: 24),
         _inputField(
           controller: _resetIdentController,
-          label: 'Email или телефон',
-          hint: 'user@mail.kz или +7 701 ...',
+          label: LocaleService.tr('ident_label'),
+          hint: LocaleService.tr('hint_ident'),
           icon: Icons.contact_mail_outlined,
           keyboardType: TextInputType.emailAddress,
         ),
         const SizedBox(height: 24),
         PrimaryButton(
-          title: 'Отправить проверочный код',
+          title: LocaleService.tr('send_code_btn'),
           isLoading: _isLoading,
           onTap: _handleForgotPassword,
         ),
@@ -606,7 +607,7 @@ class _AuthScreenState extends State<AuthScreen> {
         Center(
           child: TextButton(
             onPressed: () => setState(() => _mode = AuthMode.login),
-            child: const Text('Вернуться ко входу', style: TextStyle(color: AppColors.muted)),
+            child: Text(LocaleService.tr('back_to_login'), style: const TextStyle(color: AppColors.muted)),
           ),
         ),
       ],
@@ -619,33 +620,33 @@ class _AuthScreenState extends State<AuthScreen> {
       children: [
         const SizedBox(height: 12),
         Text(
-          'Установка нового пароля',
+          LocaleService.tr('reset_title'),
           style: AppText.sora(size: 20, weight: FontWeight.w700),
         ),
         const SizedBox(height: 8),
         Text(
-          'Введите 6-значный код, отправленный на $_activeResetIdentifier, и укажите новый пароль.',
+          '${LocaleService.tr('reset_desc_pre')} $_activeResetIdentifier${LocaleService.tr('reset_desc_post')}',
           style: AppText.work(size: 13.5, color: AppColors.muted),
         ),
         const SizedBox(height: 24),
         _inputField(
           controller: _resetCodeController,
-          label: '6-значный код из письма/SMS',
-          hint: '123456',
+          label: LocaleService.tr('code_label'),
+          hint: LocaleService.tr('hint_code'),
           icon: Icons.password_rounded,
           keyboardType: TextInputType.number,
         ),
         const SizedBox(height: 16),
         _inputField(
           controller: _newPasswordController,
-          label: 'Новый пароль',
-          hint: 'Минимум 6 символов',
+          label: LocaleService.tr('new_password'),
+          hint: LocaleService.tr('hint_min6'),
           icon: Icons.lock_reset_rounded,
           isPassword: true,
         ),
         const SizedBox(height: 24),
         PrimaryButton(
-          title: 'Сохранить и войти',
+          title: LocaleService.tr('save_login_btn'),
           isLoading: _isLoading,
           onTap: _handleResetPassword,
         ),
@@ -653,7 +654,7 @@ class _AuthScreenState extends State<AuthScreen> {
         Center(
           child: TextButton(
             onPressed: () => setState(() => _mode = AuthMode.login),
-            child: const Text('Отмена', style: TextStyle(color: AppColors.muted)),
+            child: Text(LocaleService.tr('cancel'), style: const TextStyle(color: AppColors.muted)),
           ),
         ),
       ],
@@ -678,27 +679,27 @@ class _AuthScreenState extends State<AuthScreen> {
         ),
         const SizedBox(height: 20),
         Text(
-          'Подтвердите ваш Email',
+          LocaleService.tr('verify_title'),
           textAlign: TextAlign.center,
           style: AppText.sora(size: 20, weight: FontWeight.w700),
         ),
         const SizedBox(height: 8),
         Text(
-          'Мы отправили 6-значный код на почту ${_emailController.text}. Введите его ниже, чтобы защитить аккаунт.',
+          '${LocaleService.tr('verify_desc_pre')} ${_emailController.text}${LocaleService.tr('verify_desc_post')}',
           textAlign: TextAlign.center,
           style: AppText.work(size: 13.5, color: AppColors.muted),
         ),
         const SizedBox(height: 24),
         _inputField(
           controller: _emailVerifyCodeController,
-          label: 'Код из письма',
-          hint: '123456',
+          label: LocaleService.tr('code_from_email'),
+          hint: LocaleService.tr('hint_code'),
           icon: Icons.key_rounded,
           keyboardType: TextInputType.number,
         ),
         const SizedBox(height: 24),
         PrimaryButton(
-          title: 'Подтвердить Email',
+          title: LocaleService.tr('verify_btn'),
           isLoading: _isLoading,
           onTap: _handleVerifyEmail,
         ),
@@ -713,7 +714,7 @@ class _AuthScreenState extends State<AuthScreen> {
                 setState(() => _mode = AuthMode.login);
               }
             },
-            child: const Text('Подтвердить позже', style: TextStyle(color: AppColors.muted)),
+            child: Text(LocaleService.tr('verify_later'), style: const TextStyle(color: AppColors.muted)),
           ),
         ),
       ],
