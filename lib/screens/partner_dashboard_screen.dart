@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import '../models/referral.dart';
 import '../services/api_service.dart';
+import '../services/locale_service.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_text_styles.dart';
 
@@ -49,8 +50,8 @@ class _PartnerDashboardScreenState extends State<PartnerDashboardScreen> with Si
     } else {
       setState(() {
         _errorMessage = !ApiService.isLoggedIn || ApiService.lastReferralStatsStatus == 401
-            ? 'Сессия истекла. Войдите в аккаунт заново, чтобы открыть кабинет блогера'
-            : 'Не удалось загрузить данные партнёрского кабинета';
+            ? LocaleService.tr('pd_err_session')
+            : LocaleService.tr('pd_err_load');
         _isLoading = false;
       });
     }
@@ -126,20 +127,20 @@ class _PartnerDashboardScreenState extends State<PartnerDashboardScreen> with Si
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text('Новая реферальная ссылка', style: AppText.h3.copyWith(fontSize: 18)),
-                            Text('Создайте персональный промокод для соцсетей', style: AppText.work(size: 13, color: AppColors.muted)),
+                            Text(LocaleService.tr('pd_new_link_title'), style: AppText.h3.copyWith(fontSize: 18)),
+                            Text(LocaleService.tr('pd_new_link_sub'), style: AppText.work(size: 13, color: AppColors.muted)),
                           ],
                         ),
                       ),
                     ],
                   ),
                   const SizedBox(height: 20),
-                  Text('Название кампании / источника', style: AppText.work(size: 13, weight: FontWeight.w600, color: AppColors.ink)),
+                  Text(LocaleService.tr('pd_campaign_name_label'), style: AppText.work(size: 13, weight: FontWeight.w600, color: AppColors.ink)),
                   const SizedBox(height: 6),
                   TextField(
                     controller: nameCtrl,
                     decoration: InputDecoration(
-                      hintText: 'Например: TikTok, YouTube обзор, Telegram',
+                      hintText: LocaleService.tr('pd_campaign_name_hint'),
                       filled: true,
                       fillColor: AppColors.surface,
                       border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
@@ -147,13 +148,13 @@ class _PartnerDashboardScreenState extends State<PartnerDashboardScreen> with Si
                     ),
                   ),
                   const SizedBox(height: 16),
-                  Text('Желаемый промокод (необязательно)', style: AppText.work(size: 13, weight: FontWeight.w600, color: AppColors.ink)),
+                  Text(LocaleService.tr('pd_code_label'), style: AppText.work(size: 13, weight: FontWeight.w600, color: AppColors.ink)),
                   const SizedBox(height: 6),
                   TextField(
                     controller: codeCtrl,
                     textCapitalization: TextCapitalization.characters,
                     decoration: InputDecoration(
-                      hintText: 'Оставьте пустым для автогенерации (напр. SAPAR_...)',
+                      hintText: LocaleService.tr('pd_code_hint'),
                       filled: true,
                       fillColor: AppColors.surface,
                       border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
@@ -177,10 +178,10 @@ class _PartnerDashboardScreenState extends State<PartnerDashboardScreen> with Si
                                 Navigator.pop(context);
                                 if (res != null) {
                                   _loadStats();
-                                  _copyToClipboard(res.referralUrl, 'Ссылка создана и скопирована: ${res.referralUrl}');
+                                  _copyToClipboard(res.referralUrl, '${LocaleService.tr('pd_link_created_pre')}${res.referralUrl}');
                                 } else {
                                   ScaffoldMessenger.of(context).showSnackBar(
-                                    const SnackBar(content: Text('Не удалось создать ссылку. Возможно, промокод уже занят.')),
+                                    SnackBar(content: Text(LocaleService.tr('pd_create_link_failed'))),
                                   );
                                 }
                               }
@@ -193,7 +194,7 @@ class _PartnerDashboardScreenState extends State<PartnerDashboardScreen> with Si
                       ),
                       child: isSubmitting
                           ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
-                          : const Text('Сгенерировать ссылку', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+                          : Text(LocaleService.tr('pd_generate_btn'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
                     ),
                   ),
                 ],
@@ -209,8 +210,8 @@ class _PartnerDashboardScreenState extends State<PartnerDashboardScreen> with Si
     final balance = _stats?.balance ?? 0;
     if (balance < 1000) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Минимальная сумма для вывода — 1 000 ₸. Продолжайте привлекать туристов!'),
+        SnackBar(
+          content: Text(LocaleService.tr('pd_min_payout')),
           backgroundColor: AppColors.coral,
         ),
       );
@@ -258,15 +259,15 @@ class _PartnerDashboardScreenState extends State<PartnerDashboardScreen> with Si
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text('Запрос выплаты вознаграждения', style: AppText.h3.copyWith(fontSize: 18)),
-                            Text('Доступно: ${_fmtMoney(balance)}', style: AppText.work(size: 13, color: AppColors.muted)),
+                            Text(LocaleService.tr('pd_payout_title'), style: AppText.h3.copyWith(fontSize: 18)),
+                            Text('${LocaleService.tr('pd_available_pre')}${_fmtMoney(balance)}', style: AppText.work(size: 13, color: AppColors.muted)),
                           ],
                         ),
                       ),
                     ],
                   ),
                   const SizedBox(height: 20),
-                  Text('Сумма к выводу (₸)', style: AppText.work(size: 13, weight: FontWeight.w600, color: AppColors.ink)),
+                  Text(LocaleService.tr('pd_payout_amount_label'), style: AppText.work(size: 13, weight: FontWeight.w600, color: AppColors.ink)),
                   const SizedBox(height: 6),
                   TextField(
                     controller: amountCtrl,
@@ -279,12 +280,12 @@ class _PartnerDashboardScreenState extends State<PartnerDashboardScreen> with Si
                     ),
                   ),
                   const SizedBox(height: 16),
-                  Text('Реквизиты (Kaspi Gold или номер карты)', style: AppText.work(size: 13, weight: FontWeight.w600, color: AppColors.ink)),
+                  Text(LocaleService.tr('pd_payout_details_label'), style: AppText.work(size: 13, weight: FontWeight.w600, color: AppColors.ink)),
                   const SizedBox(height: 6),
                   TextField(
                     controller: detailsCtrl,
                     decoration: InputDecoration(
-                      hintText: '+7 777 123 4567 или 4400 4301 ...',
+                      hintText: LocaleService.tr('pd_payout_details_hint'),
                       filled: true,
                       fillColor: AppColors.surface,
                       border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
@@ -302,13 +303,13 @@ class _PartnerDashboardScreenState extends State<PartnerDashboardScreen> with Si
                               final amount = int.tryParse(amountCtrl.text.replaceAll(' ', '')) ?? 0;
                               if (amount < 1000 || amount > balance) {
                                 ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(content: Text('Укажите корректную сумму вывода (от 1 000 ₸)')),
+                                  SnackBar(content: Text(LocaleService.tr('pd_invalid_amount'))),
                                 );
                                 return;
                               }
                               if (detailsCtrl.text.trim().isEmpty) {
                                 ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(content: Text('Пожалуйста, укажите реквизиты Kaspi или карты')),
+                                  SnackBar(content: Text(LocaleService.tr('pd_need_details'))),
                                 );
                                 return;
                               }
@@ -327,28 +328,28 @@ class _PartnerDashboardScreenState extends State<PartnerDashboardScreen> with Si
                                     context: context,
                                     builder: (dCtx) => AlertDialog(
                                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                                      title: const Row(
+                                      title: Row(
                                         children: [
-                                          Icon(Icons.check_circle_rounded, color: Color(0xFF2E7D32)),
-                                          SizedBox(width: 8),
-                                          Text('Заявка принята'),
+                                          const Icon(Icons.check_circle_rounded, color: Color(0xFF2E7D32)),
+                                          const SizedBox(width: 8),
+                                          Text(LocaleService.tr('pd_request_accepted')),
                                         ],
                                       ),
                                       content: Text(
-                                        res['message'] as String? ?? 'Средства поступят на указанные реквизиты в течение 24 часов.',
+                                        res['message'] as String? ?? LocaleService.tr('pd_payout_default_msg'),
                                         style: AppText.work(size: 14),
                                       ),
                                       actions: [
                                         TextButton(
                                           onPressed: () => Navigator.pop(dCtx),
-                                          child: const Text('Понятно', style: TextStyle(color: AppColors.teal, fontWeight: FontWeight.bold)),
+                                          child: Text(LocaleService.tr('pd_understood'), style: const TextStyle(color: AppColors.teal, fontWeight: FontWeight.bold)),
                                         ),
                                       ],
                                     ),
                                   );
                                 } else {
                                   ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(content: Text(res['message']?.toString() ?? 'Ошибка запроса вывода')),
+                                    SnackBar(content: Text(res['message']?.toString() ?? LocaleService.tr('pd_payout_error'))),
                                   );
                                 }
                               }
@@ -361,7 +362,7 @@ class _PartnerDashboardScreenState extends State<PartnerDashboardScreen> with Si
                       ),
                       child: isSubmitting
                           ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
-                          : const Text('Подтвердить вывод', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+                          : Text(LocaleService.tr('pd_confirm_payout'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
                     ),
                   ),
                 ],
@@ -391,7 +392,7 @@ class _PartnerDashboardScreenState extends State<PartnerDashboardScreen> with Si
                 borderRadius: BorderRadius.circular(8),
               ),
               child: Text(
-                'Промокод: ${campaign.code}',
+                '${LocaleService.tr('pd_promo_pre')}${campaign.code}',
                 style: AppText.work(size: 13, weight: FontWeight.bold, color: AppColors.teal),
               ),
             ),
@@ -411,7 +412,7 @@ class _PartnerDashboardScreenState extends State<PartnerDashboardScreen> with Si
             ),
             const SizedBox(height: 14),
             Text(
-              'Покажите этот QR-код на экране или распечатайте для подписчиков',
+              LocaleService.tr('pd_qr_hint'),
               textAlign: TextAlign.center,
               style: AppText.work(size: 12, color: AppColors.muted),
             ),
@@ -422,10 +423,10 @@ class _PartnerDashboardScreenState extends State<PartnerDashboardScreen> with Si
                   child: OutlinedButton.icon(
                     onPressed: () {
                       Navigator.pop(ctx);
-                      _copyToClipboard(campaign.referralUrl, 'Ссылка скопирована!');
+                      _copyToClipboard(campaign.referralUrl, LocaleService.tr('pd_link_copied'));
                     },
                     icon: const Icon(Icons.copy, size: 16),
-                    label: const Text('Скопировать'),
+                    label: Text(LocaleService.tr('pd_copy')),
                     style: OutlinedButton.styleFrom(
                       foregroundColor: AppColors.teal,
                       side: const BorderSide(color: AppColors.teal),
@@ -446,14 +447,14 @@ class _PartnerDashboardScreenState extends State<PartnerDashboardScreen> with Si
     return Scaffold(
       backgroundColor: AppColors.bg,
       appBar: AppBar(
-        title: const Text('Кабинет блогера и партнёра', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
+        title: Text(LocaleService.tr('pd_screen_title'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
         backgroundColor: Colors.white,
         foregroundColor: AppColors.ink,
         elevation: 0,
         actions: [
           IconButton(
             icon: const Icon(Icons.refresh_rounded),
-            tooltip: 'Обновить',
+            tooltip: LocaleService.tr('pd_refresh'),
             onPressed: _loadStats,
           ),
         ],
@@ -462,9 +463,9 @@ class _PartnerDashboardScreenState extends State<PartnerDashboardScreen> with Si
           labelColor: AppColors.teal,
           unselectedLabelColor: AppColors.muted,
           indicatorColor: AppColors.teal,
-          tabs: const [
-            Tab(icon: Icon(Icons.analytics_outlined), text: 'Обзор и ссылки'),
-            Tab(icon: Icon(Icons.receipt_long_outlined), text: 'Продажи по ссылке'),
+          tabs: [
+            Tab(icon: const Icon(Icons.analytics_outlined), text: LocaleService.tr('pd_tab_overview')),
+            Tab(icon: const Icon(Icons.receipt_long_outlined), text: LocaleService.tr('pd_tab_sales')),
           ],
         ),
       ),
@@ -487,7 +488,7 @@ class _PartnerDashboardScreenState extends State<PartnerDashboardScreen> with Si
                         // Без входа повтор бесполезен: возвращаемся в профиль к форме входа.
                         onPressed: ApiService.isLoggedIn ? _loadStats : () => Navigator.of(context).pop(),
                         style: ElevatedButton.styleFrom(backgroundColor: AppColors.teal, foregroundColor: Colors.white),
-                        child: Text(ApiService.isLoggedIn ? 'Повторить' : 'Войти'),
+                        child: Text(ApiService.isLoggedIn ? LocaleService.tr('pd_retry') : LocaleService.tr('pd_login')),
                       ),
                     ],
                   ),
@@ -544,11 +545,11 @@ class _PartnerDashboardScreenState extends State<PartnerDashboardScreen> with Si
                         color: Colors.white.withValues(alpha: 0.2),
                         borderRadius: BorderRadius.circular(20),
                       ),
-                      child: const Row(
+                      child: Row(
                         children: [
-                          Icon(Icons.stars_rounded, color: Colors.amberAccent, size: 16),
-                          SizedBox(width: 4),
-                          Text('Sapar Partner • 3% комиссия', style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold)),
+                          const Icon(Icons.stars_rounded, color: Colors.amberAccent, size: 16),
+                          const SizedBox(width: 4),
+                          Text(LocaleService.tr('pd_partner_badge'), style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold)),
                         ],
                       ),
                     ),
@@ -556,7 +557,7 @@ class _PartnerDashboardScreenState extends State<PartnerDashboardScreen> with Si
                   ],
                 ),
                 const SizedBox(height: 16),
-                const Text('Доступный баланс', style: TextStyle(color: Colors.white70, fontSize: 13)),
+                Text(LocaleService.tr('pd_available_balance'), style: const TextStyle(color: Colors.white70, fontSize: 13)),
                 const SizedBox(height: 4),
                 Text(
                   _fmtMoney(stats.balance),
@@ -569,7 +570,7 @@ class _PartnerDashboardScreenState extends State<PartnerDashboardScreen> with Si
                       child: ElevatedButton.icon(
                         onPressed: _showPayoutDialog,
                         icon: const Icon(Icons.arrow_downward_rounded, size: 18),
-                        label: const Text('Вывести средства', style: TextStyle(fontWeight: FontWeight.bold)),
+                        label: Text(LocaleService.tr('pd_withdraw_btn'), style: const TextStyle(fontWeight: FontWeight.bold)),
                         style: ElevatedButton.styleFrom(
                           backgroundColor: Colors.white,
                           foregroundColor: const Color(0xFF0F766E),
@@ -587,7 +588,7 @@ class _PartnerDashboardScreenState extends State<PartnerDashboardScreen> with Si
                       ),
                       child: IconButton(
                         icon: const Icon(Icons.add_link_rounded, color: Colors.white),
-                        tooltip: 'Создать новую ссылку',
+                        tooltip: LocaleService.tr('pd_create_new_link'),
                         onPressed: _showCreateCampaignDialog,
                       ),
                     ),
@@ -603,7 +604,7 @@ class _PartnerDashboardScreenState extends State<PartnerDashboardScreen> with Si
             children: [
               Expanded(
                 child: _buildMetricTile(
-                  title: 'Переходы',
+                  title: LocaleService.tr('pd_metric_clicks'),
                   value: '${stats.totalClicks}',
                   icon: Icons.touch_app_rounded,
                   iconColor: Colors.blue,
@@ -612,7 +613,7 @@ class _PartnerDashboardScreenState extends State<PartnerDashboardScreen> with Si
               const SizedBox(width: 12),
               Expanded(
                 child: _buildMetricTile(
-                  title: 'Бронирования',
+                  title: LocaleService.tr('pd_metric_bookings'),
                   value: '${stats.totalBookings}',
                   icon: Icons.confirmation_number_rounded,
                   iconColor: Colors.green,
@@ -625,7 +626,7 @@ class _PartnerDashboardScreenState extends State<PartnerDashboardScreen> with Si
             children: [
               Expanded(
                 child: _buildMetricTile(
-                  title: 'Конверсия (CR)',
+                  title: LocaleService.tr('pd_metric_cr'),
                   value: '${stats.conversionRate}%',
                   icon: Icons.trending_up_rounded,
                   iconColor: Colors.purple,
@@ -634,7 +635,7 @@ class _PartnerDashboardScreenState extends State<PartnerDashboardScreen> with Si
               const SizedBox(width: 12),
               Expanded(
                 child: _buildMetricTile(
-                  title: 'Всего заработано',
+                  title: LocaleService.tr('pd_metric_earned'),
                   value: _fmtMoney(stats.totalEarned),
                   icon: Icons.savings_rounded,
                   iconColor: Colors.orange,
@@ -646,7 +647,7 @@ class _PartnerDashboardScreenState extends State<PartnerDashboardScreen> with Si
 
           // 3. Главная реферальная ссылка (Быстрый доступ)
           if (primaryCampaign != null) ...[
-            Text('Ваша основная ссылка для соцсетей', style: AppText.h3.copyWith(fontSize: 16)),
+            Text(LocaleService.tr('pd_main_link'), style: AppText.h3.copyWith(fontSize: 16)),
             const SizedBox(height: 10),
             Container(
               padding: const EdgeInsets.all(16),
@@ -668,13 +669,13 @@ class _PartnerDashboardScreenState extends State<PartnerDashboardScreen> with Si
                           borderRadius: BorderRadius.circular(8),
                         ),
                         child: Text(
-                          'Промокод: ${primaryCampaign.code}',
+                          '${LocaleService.tr('pd_promo_pre')}${primaryCampaign.code}',
                           style: AppText.work(size: 13, weight: FontWeight.bold, color: AppColors.teal),
                         ),
                       ),
                       IconButton(
                         icon: const Icon(Icons.qr_code_2_rounded, color: AppColors.ink),
-                        tooltip: 'QR-код для сторис',
+                        tooltip: LocaleService.tr('pd_qr_tooltip'),
                         onPressed: () => _showQrDialog(primaryCampaign),
                       ),
                     ],
@@ -699,9 +700,9 @@ class _PartnerDashboardScreenState extends State<PartnerDashboardScreen> with Si
                     children: [
                       Expanded(
                         child: ElevatedButton.icon(
-                          onPressed: () => _copyToClipboard(primaryCampaign.referralUrl, 'Реферальная ссылка скопирована!'),
+                          onPressed: () => _copyToClipboard(primaryCampaign.referralUrl, LocaleService.tr('pd_link_copied2')),
                           icon: const Icon(Icons.copy_rounded, size: 16),
-                          label: const Text('Скопировать ссылку'),
+                          label: Text(LocaleService.tr('pd_copy_link')),
                           style: ElevatedButton.styleFrom(
                             backgroundColor: AppColors.teal,
                             foregroundColor: Colors.white,
@@ -712,9 +713,9 @@ class _PartnerDashboardScreenState extends State<PartnerDashboardScreen> with Si
                       ),
                       const SizedBox(width: 8),
                       OutlinedButton.icon(
-                        onPressed: () => _copyToClipboard(primaryCampaign.code, 'Промокод скопирован: ${primaryCampaign.code}'),
+                        onPressed: () => _copyToClipboard(primaryCampaign.code, '${LocaleService.tr('pd_code_copied_pre')}${primaryCampaign.code}'),
                         icon: const Icon(Icons.discount_outlined, size: 16),
-                        label: const Text('Код'),
+                        label: Text(LocaleService.tr('pd_code_short')),
                         style: OutlinedButton.styleFrom(
                           foregroundColor: AppColors.ink,
                           side: const BorderSide(color: AppColors.border),
@@ -733,11 +734,11 @@ class _PartnerDashboardScreenState extends State<PartnerDashboardScreen> with Si
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text('Все реферальные каналы (${stats.campaigns.length})', style: AppText.h3.copyWith(fontSize: 16)),
+              Text('${LocaleService.tr('pd_all_channels_pre')}${stats.campaigns.length}${LocaleService.tr('pd_all_channels_post')}', style: AppText.h3.copyWith(fontSize: 16)),
               TextButton.icon(
                 onPressed: _showCreateCampaignDialog,
                 icon: const Icon(Icons.add, size: 16, color: AppColors.teal),
-                label: const Text('Создать', style: TextStyle(color: AppColors.teal, fontWeight: FontWeight.bold)),
+                label: Text(LocaleService.tr('pd_create'), style: const TextStyle(color: AppColors.teal, fontWeight: FontWeight.bold)),
               ),
             ],
           ),
@@ -756,19 +757,19 @@ class _PartnerDashboardScreenState extends State<PartnerDashboardScreen> with Si
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Row(
+                Row(
                   children: [
-                    Icon(Icons.lightbulb_outline_rounded, color: Color(0xFF16A34A), size: 20),
-                    SizedBox(width: 8),
-                    Text('Как зарабатывать больше с Sapar?', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: Color(0xFF15803D))),
+                    const Icon(Icons.lightbulb_outline_rounded, color: Color(0xFF16A34A), size: 20),
+                    const SizedBox(width: 8),
+                    Text(LocaleService.tr('pd_tips_title'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: Color(0xFF15803D))),
                   ],
                 ),
                 const SizedBox(height: 10),
-                Text('• Закрепите реферальную ссылку в Bio Instagram или описании TikTok/YouTube.', style: AppText.work(size: 12.5, color: const Color(0xFF166534))),
+                Text(LocaleService.tr('pd_tip1'), style: AppText.work(size: 12.5, color: const Color(0xFF166534))),
                 const SizedBox(height: 4),
-                Text('• Рассказывайте о горящих турах в ОАЭ, Турцию и Египет — подписчики получают скидку 3% по промокоду.', style: AppText.work(size: 12.5, color: const Color(0xFF166534))),
+                Text(LocaleService.tr('pd_tip2'), style: AppText.work(size: 12.5, color: const Color(0xFF166534))),
                 const SizedBox(height: 4),
-                Text('• Вознаграждение начисляется автоматически сразу после оплаты тура.', style: AppText.work(size: 12.5, color: const Color(0xFF166534))),
+                Text(LocaleService.tr('pd_tip3'), style: AppText.work(size: 12.5, color: const Color(0xFF166534))),
               ],
             ),
           ),
@@ -854,7 +855,7 @@ class _PartnerDashboardScreenState extends State<PartnerDashboardScreen> with Si
                       child: Text(camp.code, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.teal)),
                     ),
                     const SizedBox(width: 8),
-                    Text('•  ${camp.clicksCount} переходов  •  ${camp.bookingsCount} броней', style: AppText.work(size: 11, color: AppColors.muted)),
+                    Text('•  ${camp.clicksCount}${LocaleService.tr('pd_clicks_suffix')}  •  ${camp.bookingsCount}${LocaleService.tr('pd_bookings_suffix')}', style: AppText.work(size: 11, color: AppColors.muted)),
                   ],
                 ),
               ],
@@ -862,12 +863,12 @@ class _PartnerDashboardScreenState extends State<PartnerDashboardScreen> with Si
           ),
           IconButton(
             icon: const Icon(Icons.copy_rounded, size: 18, color: AppColors.muted),
-            tooltip: 'Скопировать',
-            onPressed: () => _copyToClipboard(camp.referralUrl, 'Ссылка скопирована: ${camp.referralUrl}'),
+            tooltip: LocaleService.tr('pd_copy'),
+            onPressed: () => _copyToClipboard(camp.referralUrl, '${LocaleService.tr('pd_link_copied3_pre')}${camp.referralUrl}'),
           ),
           IconButton(
             icon: const Icon(Icons.qr_code_2_rounded, size: 20, color: AppColors.ink),
-            tooltip: 'QR-код',
+            tooltip: LocaleService.tr('pd_qr_tooltip2'),
             onPressed: () => _showQrDialog(camp),
           ),
         ],
@@ -898,10 +899,10 @@ class _PartnerDashboardScreenState extends State<PartnerDashboardScreen> with Si
                 child: const Icon(Icons.receipt_long_rounded, color: AppColors.teal, size: 40),
               ),
               const SizedBox(height: 20),
-              Text('Пока нет покупок по вашей ссылке', style: AppText.h3.copyWith(fontSize: 17), textAlign: TextAlign.center),
+              Text(LocaleService.tr('pd_no_sales_title'), style: AppText.h3.copyWith(fontSize: 17), textAlign: TextAlign.center),
               const SizedBox(height: 8),
               Text(
-                'Разместите промокод в своём блоге или сторис. Как только подписчик оформит тур — здесь появится запись и начислится вознаграждение.',
+                LocaleService.tr('pd_no_sales_sub'),
                 style: AppText.work(size: 13.5, color: AppColors.muted),
                 textAlign: TextAlign.center,
               ),
@@ -943,9 +944,9 @@ class _PartnerDashboardScreenState extends State<PartnerDashboardScreen> with Si
                   children: [
                     Text(item.tourTitle, style: AppText.sora(size: 14, weight: FontWeight.w700), maxLines: 1, overflow: TextOverflow.ellipsis),
                     const SizedBox(height: 4),
-                    Text('Турист: ${item.customerName} • $dateStr', style: AppText.work(size: 12, color: AppColors.muted)),
+                    Text('${LocaleService.tr('pd_tourist_pre')}${item.customerName} • $dateStr', style: AppText.work(size: 12, color: AppColors.muted)),
                     const SizedBox(height: 2),
-                    Text('Стоимость тура: ${_fmtMoney(item.tourPrice)}', style: AppText.work(size: 12, color: AppColors.ink)),
+                    Text('${LocaleService.tr('pd_tour_price_pre')}${_fmtMoney(item.tourPrice)}', style: AppText.work(size: 12, color: AppColors.ink)),
                   ],
                 ),
               ),
@@ -964,7 +965,7 @@ class _PartnerDashboardScreenState extends State<PartnerDashboardScreen> with Si
                     ),
                   ),
                   const SizedBox(height: 4),
-                  const Text('Начислено', style: TextStyle(color: Color(0xFF2E7D32), fontSize: 11)),
+                  Text(LocaleService.tr('pd_credited'), style: const TextStyle(color: Color(0xFF2E7D32), fontSize: 11)),
                 ],
               ),
             ],
