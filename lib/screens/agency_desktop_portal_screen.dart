@@ -3,6 +3,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../models/booking.dart';
 import '../models/tour.dart';
 import '../services/api_service.dart';
+import '../services/locale_service.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_text_styles.dart';
 
@@ -90,7 +91,7 @@ class _AgencyDesktopPortalScreenState extends State<AgencyDesktopPortalScreen> {
   // ==================== 1. SIDEBAR ====================
 
   Widget _buildSidebar() {
-    final agencyName = _profile?['name'] ?? 'Турагентство';
+    final agencyName = _profile?['name'] ?? LocaleService.tr('portal_agency_fallback');
     final verified = _profile?['verified'] == true;
     final rating = (_profile?['rating'] ?? 5.0).toDouble();
 
@@ -187,7 +188,7 @@ class _AgencyDesktopPortalScreenState extends State<AgencyDesktopPortalScreen> {
                           const SizedBox(width: 6),
                           Expanded(
                             child: Text(
-                              '· ${_tours.length} туров',
+                              '${LocaleService.tr('portal_tours_count_pre')}${_tours.length}${LocaleService.tr('portal_tours_count_post')}',
                               style: const TextStyle(color: Color(0xFF94A3B8), fontSize: 11),
                               overflow: TextOverflow.ellipsis,
                             ),
@@ -202,17 +203,17 @@ class _AgencyDesktopPortalScreenState extends State<AgencyDesktopPortalScreen> {
           ),
 
           const SizedBox(height: 16),
-          const Padding(
-            padding: EdgeInsets.symmetric(horizontal: 22, vertical: 4),
-            child: Text('МЕНЮ УПРАВЛЕНИЯ', style: TextStyle(color: Color(0xFF64748B), fontSize: 10, fontWeight: FontWeight.w700, letterSpacing: 0.8)),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 4),
+            child: Text(LocaleService.tr('portal_menu'), style: const TextStyle(color: Color(0xFF64748B), fontSize: 10, fontWeight: FontWeight.w700, letterSpacing: 0.8)),
           ),
 
           // Nav Items
-          _navItem(icon: Icons.dashboard_outlined, label: 'Обзор и Аналитика', index: 0),
-          _navItem(icon: Icons.travel_explore_rounded, label: 'Реестр туров', index: 1, count: _tours.length),
-          _navItem(icon: Icons.assignment_outlined, label: 'Заявки и Туристы', index: 2, count: _bookings.length),
-          _navItem(icon: Icons.account_balance_wallet_outlined, label: 'Финансы и Выплаты', index: 3),
-          _navItem(icon: Icons.business_outlined, label: 'Реквизиты компании', index: 4),
+          _navItem(icon: Icons.dashboard_outlined, label: LocaleService.tr('portal_nav_overview'), index: 0),
+          _navItem(icon: Icons.travel_explore_rounded, label: LocaleService.tr('portal_nav_tours'), index: 1, count: _tours.length),
+          _navItem(icon: Icons.assignment_outlined, label: LocaleService.tr('portal_nav_bookings'), index: 2, count: _bookings.length),
+          _navItem(icon: Icons.account_balance_wallet_outlined, label: LocaleService.tr('portal_nav_finances'), index: 3),
+          _navItem(icon: Icons.business_outlined, label: LocaleService.tr('portal_nav_company'), index: 4),
 
           const Spacer(),
 
@@ -225,14 +226,14 @@ class _AgencyDesktopPortalScreenState extends State<AgencyDesktopPortalScreen> {
                 InkWell(
                   onTap: () => Navigator.of(context).pop(),
                   borderRadius: BorderRadius.circular(8),
-                  child: const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 8, horizontal: 8),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 8),
                     child: Row(
                       children: [
-                        Icon(Icons.arrow_back_rounded, color: Color(0xFF94A3B8), size: 18),
-                        SizedBox(width: 10),
+                        const Icon(Icons.arrow_back_rounded, color: Color(0xFF94A3B8), size: 18),
+                        const SizedBox(width: 10),
                         Expanded(
-                          child: Text('Вернуться на витрину', style: TextStyle(color: Color(0xFF94A3B8), fontSize: 12.5), overflow: TextOverflow.ellipsis),
+                          child: Text(LocaleService.tr('portal_back_showcase'), style: const TextStyle(color: Color(0xFF94A3B8), fontSize: 12.5), overflow: TextOverflow.ellipsis),
                         ),
                       ],
                     ),
@@ -244,14 +245,14 @@ class _AgencyDesktopPortalScreenState extends State<AgencyDesktopPortalScreen> {
                     Navigator.of(context).pop();
                   },
                   borderRadius: BorderRadius.circular(8),
-                  child: const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 8, horizontal: 8),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 8),
                     child: Row(
                       children: [
-                        Icon(Icons.logout_rounded, color: Color(0xFFEF4444), size: 18),
-                        SizedBox(width: 10),
+                        const Icon(Icons.logout_rounded, color: Color(0xFFEF4444), size: 18),
+                        const SizedBox(width: 10),
                         Expanded(
-                          child: Text('Выйти из кабинета', style: TextStyle(color: Color(0xFFEF4444), fontSize: 12.5), overflow: TextOverflow.ellipsis),
+                          child: Text(LocaleService.tr('portal_logout'), style: const TextStyle(color: Color(0xFFEF4444), fontSize: 12.5), overflow: TextOverflow.ellipsis),
                         ),
                       ],
                     ),
@@ -315,11 +316,11 @@ class _AgencyDesktopPortalScreenState extends State<AgencyDesktopPortalScreen> {
 
   Widget _buildTopHeader() {
     final titles = [
-      'Обзор и Аналитика агентства',
-      'Каталог туров и управление квотами',
-      'Заявки клиентов и реестр туристов',
-      'Финансовый баланс и заявки на выплату',
-      'Реквизиты компании и банковские данные',
+      LocaleService.tr('portal_title_overview'),
+      LocaleService.tr('portal_title_tours'),
+      LocaleService.tr('portal_title_bookings'),
+      LocaleService.tr('portal_title_finances'),
+      LocaleService.tr('portal_title_company'),
     ];
 
     final availableBalance = _finances?['availableBalanceKzt'] ?? 0;
@@ -355,7 +356,7 @@ class _AgencyDesktopPortalScreenState extends State<AgencyDesktopPortalScreen> {
                 const Icon(Icons.account_balance_wallet_rounded, color: AppColors.teal, size: 16),
                 const SizedBox(width: 8),
                 Text(
-                  'Доступно к выводу: ${_formatPrice(availableBalance)} ₸',
+                  '${LocaleService.tr('portal_available_withdraw_pre')}${_formatPrice(availableBalance)} ₸',
                   style: const TextStyle(color: Color(0xFF0F172A), fontSize: 13, fontWeight: FontWeight.bold),
                 ),
               ],
@@ -368,7 +369,7 @@ class _AgencyDesktopPortalScreenState extends State<AgencyDesktopPortalScreen> {
             ElevatedButton.icon(
               onPressed: _openCreateTourDialog,
               icon: const Icon(Icons.add_rounded, size: 18),
-              label: const Text('Создать тур'),
+              label: Text(LocaleService.tr('portal_create_tour')),
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppColors.teal,
                 foregroundColor: Colors.white,
@@ -380,7 +381,7 @@ class _AgencyDesktopPortalScreenState extends State<AgencyDesktopPortalScreen> {
             OutlinedButton.icon(
               onPressed: _exportBookingsToExcel,
               icon: const Icon(Icons.download_rounded, size: 18, color: AppColors.teal),
-              label: const Text('Экспорт в Excel (XLSX)', style: TextStyle(color: AppColors.teal)),
+              label: Text(LocaleService.tr('portal_export_excel'), style: const TextStyle(color: AppColors.teal)),
               style: OutlinedButton.styleFrom(
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                 side: const BorderSide(color: AppColors.teal),
@@ -391,7 +392,7 @@ class _AgencyDesktopPortalScreenState extends State<AgencyDesktopPortalScreen> {
             ElevatedButton.icon(
               onPressed: _openPayoutDialog,
               icon: const Icon(Icons.payments_rounded, size: 18),
-              label: const Text('Запросить выплату'),
+              label: Text(LocaleService.tr('portal_request_payout')),
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppColors.teal,
                 foregroundColor: Colors.white,
@@ -403,7 +404,7 @@ class _AgencyDesktopPortalScreenState extends State<AgencyDesktopPortalScreen> {
           const SizedBox(width: 12),
           IconButton(
             onPressed: _loadAllData,
-            tooltip: 'Обновить данные',
+            tooltip: LocaleService.tr('portal_refresh'),
             icon: const Icon(Icons.refresh_rounded, color: Color(0xFF64748B)),
           ),
         ],
@@ -444,13 +445,13 @@ class _AgencyDesktopPortalScreenState extends State<AgencyDesktopPortalScreen> {
         // 4 KPI Cards
         Row(
           children: [
-            Expanded(child: _kpiCard(title: 'Общая выручка', value: '${_formatPrice(totalRevenue)} ₸', icon: Icons.trending_up_rounded, color: const Color(0xFF10B981))),
+            Expanded(child: _kpiCard(title: LocaleService.tr('portal_kpi_revenue'), value: '${_formatPrice(totalRevenue)} ₸', icon: Icons.trending_up_rounded, color: const Color(0xFF10B981))),
             const SizedBox(width: 16),
-            Expanded(child: _kpiCard(title: 'Комиссия агентства (10%)', value: '${_formatPrice(commission)} ₸', icon: Icons.monetization_on_rounded, color: AppColors.teal)),
+            Expanded(child: _kpiCard(title: LocaleService.tr('portal_kpi_commission'), value: '${_formatPrice(commission)} ₸', icon: Icons.monetization_on_rounded, color: AppColors.teal)),
             const SizedBox(width: 16),
-            Expanded(child: _kpiCard(title: 'Туров в продаже', value: '${_tours.length}', icon: Icons.beach_access_rounded, color: const Color(0xFF3B82F6))),
+            Expanded(child: _kpiCard(title: LocaleService.tr('portal_kpi_tours_sale'), value: '${_tours.length}', icon: Icons.beach_access_rounded, color: const Color(0xFF3B82F6))),
             const SizedBox(width: 16),
-            Expanded(child: _kpiCard(title: 'Всего бронирований', value: '$totalBookings', icon: Icons.people_alt_rounded, color: const Color(0xFF8B5CF6))),
+            Expanded(child: _kpiCard(title: LocaleService.tr('portal_kpi_total_bookings'), value: '$totalBookings', icon: Icons.people_alt_rounded, color: const Color(0xFF8B5CF6))),
           ],
         ),
 
@@ -467,19 +468,19 @@ class _AgencyDesktopPortalScreenState extends State<AgencyDesktopPortalScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Воронка бронирований клиентов', style: AppText.sora(size: 15, weight: FontWeight.w700)),
+              Text(LocaleService.tr('portal_funnel_title'), style: AppText.sora(size: 15, weight: FontWeight.w700)),
               const SizedBox(height: 16),
               Row(
                 children: [
-                  Expanded(child: _statusFunnelTile(label: 'Новые заявки', count: statusCounts['new'] ?? 0, color: Colors.blue)),
+                  Expanded(child: _statusFunnelTile(label: LocaleService.tr('portal_funnel_new'), count: statusCounts['new'] ?? 0, color: Colors.blue)),
                   const SizedBox(width: 12),
-                  Expanded(child: _statusFunnelTile(label: 'Подтверждены', count: statusCounts['confirmed'] ?? 0, color: Colors.amber)),
+                  Expanded(child: _statusFunnelTile(label: LocaleService.tr('portal_funnel_confirmed'), count: statusCounts['confirmed'] ?? 0, color: Colors.amber)),
                   const SizedBox(width: 12),
-                  Expanded(child: _statusFunnelTile(label: 'Ваучер выдан', count: statusCounts['voucher_issued'] ?? 0, color: AppColors.teal)),
+                  Expanded(child: _statusFunnelTile(label: LocaleService.tr('portal_funnel_voucher'), count: statusCounts['voucher_issued'] ?? 0, color: AppColors.teal)),
                   const SizedBox(width: 12),
-                  Expanded(child: _statusFunnelTile(label: 'Завершены', count: statusCounts['completed'] ?? 0, color: Colors.green)),
+                  Expanded(child: _statusFunnelTile(label: LocaleService.tr('portal_funnel_completed'), count: statusCounts['completed'] ?? 0, color: Colors.green)),
                   const SizedBox(width: 12),
-                  Expanded(child: _statusFunnelTile(label: 'Отменены', count: statusCounts['cancelled'] ?? 0, color: Colors.red)),
+                  Expanded(child: _statusFunnelTile(label: LocaleService.tr('portal_funnel_cancelled'), count: statusCounts['cancelled'] ?? 0, color: Colors.red)),
                 ],
               ),
             ],
@@ -501,19 +502,19 @@ class _AgencyDesktopPortalScreenState extends State<AgencyDesktopPortalScreen> {
             children: [
               Row(
                 children: [
-                  Text('Последние бронирования', style: AppText.sora(size: 15, weight: FontWeight.w700)),
+                  Text(LocaleService.tr('portal_recent_bookings'), style: AppText.sora(size: 15, weight: FontWeight.w700)),
                   const Spacer(),
                   TextButton(
                     onPressed: () => setState(() => _activeTab = 2),
-                    child: const Text('Смотреть все заявки →'),
+                    child: Text(LocaleService.tr('portal_see_all')),
                   ),
                 ],
               ),
               const SizedBox(height: 12),
               if (_bookings.isEmpty)
-                const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 24),
-                  child: Center(child: Text('Пока нет заявок туристов', style: TextStyle(color: Color(0xFF94A3B8)))),
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 24),
+                  child: Center(child: Text(LocaleService.tr('portal_no_bookings'), style: const TextStyle(color: Color(0xFF94A3B8)))),
                 )
               else
                 for (final b in _bookings.take(5))
@@ -631,9 +632,9 @@ class _AgencyDesktopPortalScreenState extends State<AgencyDesktopPortalScreen> {
               children: [
                 Expanded(
                   child: TextField(
-                    decoration: const InputDecoration(
-                      prefixIcon: Icon(Icons.search_rounded, size: 20, color: Color(0xFF94A3B8)),
-                      hintText: 'Поиск туров по названию, направлению...',
+                    decoration: InputDecoration(
+                      prefixIcon: const Icon(Icons.search_rounded, size: 20, color: Color(0xFF94A3B8)),
+                      hintText: LocaleService.tr('portal_search_tours'),
                       border: InputBorder.none,
                       isDense: true,
                     ),
@@ -644,12 +645,12 @@ class _AgencyDesktopPortalScreenState extends State<AgencyDesktopPortalScreen> {
                 DropdownButton<String>(
                   value: _tourCategoryFilter,
                   underline: const SizedBox(),
-                  items: const [
-                    DropdownMenuItem(value: 'all', child: Text('Все категории')),
-                    DropdownMenuItem(value: 'beach', child: Text('🏖️ Пляжный отдых')),
-                    DropdownMenuItem(value: 'excursion', child: Text('🏛️ Экскурсии')),
-                    DropdownMenuItem(value: 'mountain', child: Text('🏔️ Горы / Природа')),
-                    DropdownMenuItem(value: 'hot', child: Text('🔥 Горящие')),
+                  items: [
+                    DropdownMenuItem(value: 'all', child: Text(LocaleService.tr('portal_cat_all'))),
+                    DropdownMenuItem(value: 'beach', child: Text(LocaleService.tr('portal_cat_beach'))),
+                    DropdownMenuItem(value: 'excursion', child: Text(LocaleService.tr('portal_cat_excursion'))),
+                    DropdownMenuItem(value: 'mountain', child: Text(LocaleService.tr('portal_cat_mountain'))),
+                    DropdownMenuItem(value: 'hot', child: Text(LocaleService.tr('portal_cat_hot'))),
                   ],
                   onChanged: (val) => setState(() => _tourCategoryFilter = val ?? 'all'),
                 ),
@@ -668,19 +669,19 @@ class _AgencyDesktopPortalScreenState extends State<AgencyDesktopPortalScreen> {
                 border: Border.all(color: const Color(0xFFE2E8F0)),
               ),
               child: filteredTours.isEmpty
-                  ? const Center(child: Text('Туры не найдены', style: TextStyle(color: Color(0xFF94A3B8))))
+                  ? Center(child: Text(LocaleService.tr('portal_no_tours'), style: const TextStyle(color: Color(0xFF94A3B8))))
                   : SingleChildScrollView(
                       child: DataTable(
                         headingRowColor: WidgetStateProperty.all(const Color(0xFFF8FAFC)),
-                        columns: const [
-                          DataColumn(label: Text('ТУР', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12))),
-                          DataColumn(label: Text('НАПРАВЛЕНИЕ', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12))),
-                          DataColumn(label: Text('НОЧЕЙ', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12))),
-                          DataColumn(label: Text('ОТЕЛЬ', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12))),
-                          DataColumn(label: Text('ЦЕНА ОТ', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12))),
-                          DataColumn(label: Text('МЕСТ', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12))),
-                          DataColumn(label: Text('СТАТУС', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12))),
-                          DataColumn(label: Text('ДЕЙСТВИЯ', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12))),
+                        columns: [
+                          DataColumn(label: Text(LocaleService.tr('portal_col_tour'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12))),
+                          DataColumn(label: Text(LocaleService.tr('portal_col_destination'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12))),
+                          DataColumn(label: Text(LocaleService.tr('portal_col_nights'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12))),
+                          DataColumn(label: Text(LocaleService.tr('portal_col_hotel'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12))),
+                          DataColumn(label: Text(LocaleService.tr('portal_col_price_from'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12))),
+                          DataColumn(label: Text(LocaleService.tr('portal_col_seats'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12))),
+                          DataColumn(label: Text(LocaleService.tr('portal_col_status'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12))),
+                          DataColumn(label: Text(LocaleService.tr('portal_col_actions'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12))),
                         ],
                         rows: [
                           for (final t in filteredTours)
@@ -725,12 +726,12 @@ class _AgencyDesktopPortalScreenState extends State<AgencyDesktopPortalScreen> {
                                     children: [
                                       IconButton(
                                         icon: const Icon(Icons.edit_outlined, size: 18, color: AppColors.teal),
-                                        tooltip: 'Редактировать цену/квоту',
+                                        tooltip: LocaleService.tr('portal_edit_price_quota'),
                                         onPressed: () => _openEditTourDialog(t),
                                       ),
                                       IconButton(
                                         icon: const Icon(Icons.delete_outline_rounded, size: 18, color: Colors.red),
-                                        tooltip: 'Удалить тур',
+                                        tooltip: LocaleService.tr('portal_delete_tour'),
                                         onPressed: () => _confirmDeleteTour(t),
                                       ),
                                     ],
@@ -778,9 +779,9 @@ class _AgencyDesktopPortalScreenState extends State<AgencyDesktopPortalScreen> {
               children: [
                 Expanded(
                   child: TextField(
-                    decoration: const InputDecoration(
-                      prefixIcon: Icon(Icons.search_rounded, size: 20, color: Color(0xFF94A3B8)),
-                      hintText: 'Поиск по ФИО туриста, телефону или номеру брони...',
+                    decoration: InputDecoration(
+                      prefixIcon: const Icon(Icons.search_rounded, size: 20, color: Color(0xFF94A3B8)),
+                      hintText: LocaleService.tr('portal_search_bookings'),
                       border: InputBorder.none,
                       isDense: true,
                     ),
@@ -791,13 +792,13 @@ class _AgencyDesktopPortalScreenState extends State<AgencyDesktopPortalScreen> {
                 DropdownButton<String>(
                   value: _bookingStatusFilter,
                   underline: const SizedBox(),
-                  items: const [
-                    DropdownMenuItem(value: 'all', child: Text('Все статусы')),
-                    DropdownMenuItem(value: 'new', child: Text('Новые заявки')),
-                    DropdownMenuItem(value: 'confirmed', child: Text('Подтвержденные')),
-                    DropdownMenuItem(value: 'voucher_issued', child: Text('Ваучер выдан')),
-                    DropdownMenuItem(value: 'completed', child: Text('Завершенные')),
-                    DropdownMenuItem(value: 'cancelled', child: Text('Отмененные')),
+                  items: [
+                    DropdownMenuItem(value: 'all', child: Text(LocaleService.tr('portal_status_all'))),
+                    DropdownMenuItem(value: 'new', child: Text(LocaleService.tr('portal_filter_new'))),
+                    DropdownMenuItem(value: 'confirmed', child: Text(LocaleService.tr('portal_filter_confirmed'))),
+                    DropdownMenuItem(value: 'voucher_issued', child: Text(LocaleService.tr('portal_filter_voucher'))),
+                    DropdownMenuItem(value: 'completed', child: Text(LocaleService.tr('portal_filter_completed'))),
+                    DropdownMenuItem(value: 'cancelled', child: Text(LocaleService.tr('portal_filter_cancelled'))),
                   ],
                   onChanged: (val) => setState(() => _bookingStatusFilter = val ?? 'all'),
                 ),
@@ -816,18 +817,18 @@ class _AgencyDesktopPortalScreenState extends State<AgencyDesktopPortalScreen> {
                 border: Border.all(color: const Color(0xFFE2E8F0)),
               ),
               child: filteredBookings.isEmpty
-                  ? const Center(child: Text('Заявки не найдены', style: TextStyle(color: Color(0xFF94A3B8))))
+                  ? Center(child: Text(LocaleService.tr('portal_no_bookings_found'), style: const TextStyle(color: Color(0xFF94A3B8))))
                   : SingleChildScrollView(
                       child: DataTable(
                         headingRowColor: WidgetStateProperty.all(const Color(0xFFF8FAFC)),
-                        columns: const [
-                          DataColumn(label: Text('НОМЕР', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12))),
-                          DataColumn(label: Text('ТУРИСТ / КЛИЕНТ', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12))),
-                          DataColumn(label: Text('КОНТАКТЫ', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12))),
-                          DataColumn(label: Text('ГОСТЕЙ', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12))),
-                          DataColumn(label: Text('СУММА', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12))),
-                          DataColumn(label: Text('СТАТУС', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12))),
-                          DataColumn(label: Text('УПРАВЛЕНИЕ СТАТУСОМ', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12))),
+                        columns: [
+                          DataColumn(label: Text(LocaleService.tr('portal_col_number'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12))),
+                          DataColumn(label: Text(LocaleService.tr('portal_col_tourist'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12))),
+                          DataColumn(label: Text(LocaleService.tr('portal_col_contacts'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12))),
+                          DataColumn(label: Text(LocaleService.tr('portal_col_guests'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12))),
+                          DataColumn(label: Text(LocaleService.tr('portal_col_sum'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12))),
+                          DataColumn(label: Text(LocaleService.tr('portal_col_status'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12))),
+                          DataColumn(label: Text(LocaleService.tr('portal_col_status_mgmt'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12))),
                         ],
                         rows: [
                           for (final b in filteredBookings)
@@ -845,12 +846,12 @@ class _AgencyDesktopPortalScreenState extends State<AgencyDesktopPortalScreen> {
                                     ],
                                   ),
                                 ),
-                                DataCell(Text('${b.guestsCount} чел.', style: const TextStyle(fontSize: 12.5))),
+                                DataCell(Text('${b.guestsCount}${LocaleService.tr('portal_guests_suffix')}', style: const TextStyle(fontSize: 12.5))),
                                 DataCell(Text('${_formatPrice(b.totalPrice)} ₸', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13))),
                                 DataCell(_buildStatusBadge(b.status)),
                                 DataCell(
                                   PopupMenuButton<String>(
-                                    tooltip: 'Сменить статус',
+                                    tooltip: LocaleService.tr('portal_change_status'),
                                     child: Container(
                                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                                       decoration: BoxDecoration(
@@ -858,12 +859,12 @@ class _AgencyDesktopPortalScreenState extends State<AgencyDesktopPortalScreen> {
                                         borderRadius: BorderRadius.circular(8),
                                         border: Border.all(color: const Color(0xFFE2E8F0)),
                                       ),
-                                      child: const Row(
+                                      child: Row(
                                         mainAxisSize: MainAxisSize.min,
                                         children: [
-                                          Text('Действие', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: Color(0xFF334155))),
-                                          SizedBox(width: 4),
-                                          Icon(Icons.arrow_drop_down_rounded, size: 16),
+                                          Text(LocaleService.tr('portal_action'), style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: Color(0xFF334155))),
+                                          const SizedBox(width: 4),
+                                          const Icon(Icons.arrow_drop_down_rounded, size: 16),
                                         ],
                                       ),
                                     ),
@@ -871,11 +872,11 @@ class _AgencyDesktopPortalScreenState extends State<AgencyDesktopPortalScreen> {
                                       final res = await ApiService.updateBookingStatus(b.id, newStatus);
                                       if (res != null) _loadAllData();
                                     },
-                                    itemBuilder: (context) => const [
-                                      PopupMenuItem(value: 'confirmed', child: Text('✅ Подтвердить бронь')),
-                                      PopupMenuItem(value: 'voucher_issued', child: Text('🎟️ Выдать ваучер')),
-                                      PopupMenuItem(value: 'completed', child: Text('🏁 Завершить тур')),
-                                      PopupMenuItem(value: 'cancelled', child: Text('❌ Отменить бронь')),
+                                    itemBuilder: (context) => [
+                                      PopupMenuItem(value: 'confirmed', child: Text(LocaleService.tr('portal_pm_confirm'))),
+                                      PopupMenuItem(value: 'voucher_issued', child: Text(LocaleService.tr('portal_pm_voucher'))),
+                                      PopupMenuItem(value: 'completed', child: Text(LocaleService.tr('portal_pm_complete'))),
+                                      PopupMenuItem(value: 'cancelled', child: Text(LocaleService.tr('portal_pm_cancel'))),
                                     ],
                                   ),
                                 ),
@@ -898,7 +899,7 @@ class _AgencyDesktopPortalScreenState extends State<AgencyDesktopPortalScreen> {
     final totalCommission = _finances?['totalCommissionEarned'] ?? 0;
     final paidOut = _finances?['paidOutKzt'] ?? 0;
     final available = _finances?['availableBalanceKzt'] ?? 0;
-    final bankIban = _finances?['bankIban'] ?? 'Не указан';
+    final bankIban = _finances?['bankIban'] ?? LocaleService.tr('portal_not_specified');
     final payoutHistory = _finances?['payoutHistory'] as List<dynamic>? ?? [];
 
     return ListView(
@@ -907,11 +908,11 @@ class _AgencyDesktopPortalScreenState extends State<AgencyDesktopPortalScreen> {
         // Finance Cards
         Row(
           children: [
-            Expanded(child: _kpiCard(title: 'Всего продаж туров', value: '${_formatPrice(totalSales)} ₸', icon: Icons.storefront_rounded, color: const Color(0xFF3B82F6))),
+            Expanded(child: _kpiCard(title: LocaleService.tr('portal_fin_total_sales'), value: '${_formatPrice(totalSales)} ₸', icon: Icons.storefront_rounded, color: const Color(0xFF3B82F6))),
             const SizedBox(width: 16),
-            Expanded(child: _kpiCard(title: 'Комиссия 10% заработано', value: '${_formatPrice(totalCommission)} ₸', icon: Icons.insights_rounded, color: const Color(0xFF10B981))),
+            Expanded(child: _kpiCard(title: LocaleService.tr('portal_fin_commission_earned'), value: '${_formatPrice(totalCommission)} ₸', icon: Icons.insights_rounded, color: const Color(0xFF10B981))),
             const SizedBox(width: 16),
-            Expanded(child: _kpiCard(title: 'Выплачено агентству', value: '${_formatPrice(paidOut)} ₸', icon: Icons.check_circle_rounded, color: const Color(0xFF64748B))),
+            Expanded(child: _kpiCard(title: LocaleService.tr('portal_fin_paid_out'), value: '${_formatPrice(paidOut)} ₸', icon: Icons.check_circle_rounded, color: const Color(0xFF64748B))),
             const SizedBox(width: 16),
             Expanded(
               child: Container(
@@ -926,7 +927,7 @@ class _AgencyDesktopPortalScreenState extends State<AgencyDesktopPortalScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text('Доступно к выплате', style: TextStyle(color: Colors.white70, fontSize: 12.5, fontWeight: FontWeight.w500)),
+                    Text(LocaleService.tr('portal_fin_available'), style: const TextStyle(color: Colors.white70, fontSize: 12.5, fontWeight: FontWeight.w500)),
                     const SizedBox(height: 12),
                     Text('${_formatPrice(available)} ₸', style: AppText.sora(size: 20, weight: FontWeight.w800, color: Colors.white)),
                     const SizedBox(height: 10),
@@ -938,7 +939,7 @@ class _AgencyDesktopPortalScreenState extends State<AgencyDesktopPortalScreen> {
                         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                       ),
-                      child: const Text('Запросить вывод на IBAN', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold)),
+                      child: Text(LocaleService.tr('portal_fin_request_iban'), style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold)),
                     ),
                   ],
                 ),
@@ -963,7 +964,7 @@ class _AgencyDesktopPortalScreenState extends State<AgencyDesktopPortalScreen> {
               const SizedBox(width: 12),
               Expanded(
                 child: Text(
-                  'Выплаты производятся на расчетный счет: $bankIban. Изменить счет можно во вкладке «Реквизиты компании».',
+                  '${LocaleService.tr('portal_fin_payout_info_pre')}$bankIban${LocaleService.tr('portal_fin_payout_info_post')}',
                   style: const TextStyle(color: Color(0xFF334155), fontSize: 13),
                 ),
               ),
@@ -984,12 +985,12 @@ class _AgencyDesktopPortalScreenState extends State<AgencyDesktopPortalScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('История заявок на выплату', style: AppText.sora(size: 15, weight: FontWeight.w700)),
+              Text(LocaleService.tr('portal_fin_payout_history'), style: AppText.sora(size: 15, weight: FontWeight.w700)),
               const SizedBox(height: 16),
               if (payoutHistory.isEmpty)
-                const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 24),
-                  child: Center(child: Text('История выплат пока пуста', style: TextStyle(color: Color(0xFF94A3B8)))),
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 24),
+                  child: Center(child: Text(LocaleService.tr('portal_fin_no_payouts'), style: const TextStyle(color: Color(0xFF94A3B8)))),
                 )
               else
                 Table(
@@ -1001,14 +1002,14 @@ class _AgencyDesktopPortalScreenState extends State<AgencyDesktopPortalScreen> {
                     4: FlexColumnWidth(1),
                   },
                   children: [
-                    const TableRow(
-                      decoration: BoxDecoration(border: Border(bottom: BorderSide(color: Color(0xFFE2E8F0)))),
+                    TableRow(
+                      decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: Color(0xFFE2E8F0)))),
                       children: [
-                        Padding(padding: EdgeInsets.only(bottom: 8), child: Text('СУММА', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12))),
-                        Padding(padding: EdgeInsets.only(bottom: 8), child: Text('ДАТА', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12))),
-                        Padding(padding: EdgeInsets.only(bottom: 8), child: Text('IBAN СЧЕТ', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12))),
-                        Padding(padding: EdgeInsets.only(bottom: 8), child: Text('БАНК', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12))),
-                        Padding(padding: EdgeInsets.only(bottom: 8), child: Text('СТАТУС', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12))),
+                        Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(LocaleService.tr('portal_col_sum'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12))),
+                        Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(LocaleService.tr('portal_col_date'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12))),
+                        Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(LocaleService.tr('portal_col_iban'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12))),
+                        Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(LocaleService.tr('portal_col_bank'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12))),
+                        Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(LocaleService.tr('portal_col_status'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12))),
                       ],
                     ),
                     for (final p in payoutHistory)
@@ -1027,7 +1028,7 @@ class _AgencyDesktopPortalScreenState extends State<AgencyDesktopPortalScreen> {
                                 borderRadius: BorderRadius.circular(6),
                               ),
                               child: Text(
-                                p['status'] == 'processed' ? 'Выплачено' : 'В обработке',
+                                p['status'] == 'processed' ? LocaleService.tr('portal_fin_paid') : LocaleService.tr('portal_fin_processing'),
                                 style: TextStyle(color: p['status'] == 'processed' ? Colors.green : Colors.amber.shade800, fontSize: 11, fontWeight: FontWeight.bold),
                               ),
                             ),
@@ -1070,47 +1071,47 @@ class _AgencyDesktopPortalScreenState extends State<AgencyDesktopPortalScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Юридические и банковские реквизиты компании', style: AppText.sora(size: 16, weight: FontWeight.w700)),
+              Text(LocaleService.tr('portal_company_title'), style: AppText.sora(size: 16, weight: FontWeight.w700)),
               const SizedBox(height: 6),
-              const Text('Эти данные используются при формировании договоров с туристами и перечислении комиссионного вознаграждения.', style: TextStyle(color: Color(0xFF64748B), fontSize: 13)),
+              Text(LocaleService.tr('portal_company_subtitle'), style: const TextStyle(color: Color(0xFF64748B), fontSize: 13)),
               const SizedBox(height: 24),
 
               Row(
                 children: [
-                  Expanded(child: _fieldInput('Название турагентства (ТОО/ИП)', nameCtrl)),
+                  Expanded(child: _fieldInput(LocaleService.tr('portal_f_agency_name'), nameCtrl)),
                   const SizedBox(width: 16),
-                  Expanded(child: _fieldInput('БИН / ИИН компании', binCtrl, hint: '12 цифр')),
+                  Expanded(child: _fieldInput(LocaleService.tr('portal_f_bin'), binCtrl, hint: LocaleService.tr('portal_f_bin_hint'))),
                 ],
               ),
               const SizedBox(height: 16),
 
               Row(
                 children: [
-                  Expanded(child: _fieldInput('Юридический адрес', addressCtrl, hint: 'г. Алматы, пр. Достык, 180')),
+                  Expanded(child: _fieldInput(LocaleService.tr('portal_f_legal_address'), addressCtrl, hint: LocaleService.tr('portal_f_address_hint'))),
                   const SizedBox(width: 16),
-                  Expanded(child: _fieldInput('ФИО директора / контактного лица', contactCtrl)),
+                  Expanded(child: _fieldInput(LocaleService.tr('portal_f_director'), contactCtrl)),
                 ],
               ),
               const SizedBox(height: 16),
 
               Row(
                 children: [
-                  Expanded(child: _fieldInput('Банк обслуживания', bankCtrl, hint: 'Kaspi Bank / Halyk / Forte')),
+                  Expanded(child: _fieldInput(LocaleService.tr('portal_f_bank'), bankCtrl, hint: 'Kaspi Bank / Halyk / Forte')),
                   const SizedBox(width: 16),
-                  Expanded(child: _fieldInput('Расчетный счет IBAN', ibanCtrl, hint: 'KZ... (20 знаков)')),
+                  Expanded(child: _fieldInput(LocaleService.tr('portal_f_iban'), ibanCtrl, hint: LocaleService.tr('portal_f_iban_hint'))),
                   const SizedBox(width: 16),
-                  Expanded(child: _fieldInput('БИК банка', bicCtrl, hint: 'CASPKZKA')),
+                  Expanded(child: _fieldInput(LocaleService.tr('portal_f_bic'), bicCtrl, hint: 'CASPKZKA')),
                 ],
               ),
               const SizedBox(height: 16),
 
               Row(
                 children: [
-                  Expanded(child: _fieldInput('Контактный телефон менеджера', phoneCtrl)),
+                  Expanded(child: _fieldInput(LocaleService.tr('portal_f_phone'), phoneCtrl)),
                   const SizedBox(width: 16),
-                  Expanded(child: _fieldInput('Email для уведомлений о бронях', emailCtrl)),
+                  Expanded(child: _fieldInput(LocaleService.tr('portal_f_email'), emailCtrl)),
                   const SizedBox(width: 16),
-                  Expanded(child: _fieldInput('Telegram Chat ID (для бот-оповещений)', tgCtrl, hint: '@channel или chat_id')),
+                  Expanded(child: _fieldInput(LocaleService.tr('portal_f_telegram'), tgCtrl, hint: LocaleService.tr('portal_f_telegram_hint'))),
                 ],
               ),
 
@@ -1133,13 +1134,13 @@ class _AgencyDesktopPortalScreenState extends State<AgencyDesktopPortalScreen> {
                   if (res != null) {
                     if (!mounted) return;
                     ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('✅ Реквизиты агентства успешно сохранены!'), backgroundColor: AppColors.teal),
+                      SnackBar(content: Text(LocaleService.tr('portal_saved_success')), backgroundColor: AppColors.teal),
                     );
                     _loadAllData();
                   }
                 },
                 icon: const Icon(Icons.save_rounded, size: 18),
-                label: const Text('Сохранить реквизиты'),
+                label: Text(LocaleService.tr('portal_save_requisites')),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppColors.teal,
                   foregroundColor: Colors.white,
@@ -1192,40 +1193,40 @@ class _AgencyDesktopPortalScreenState extends State<AgencyDesktopPortalScreen> {
       context: context,
       builder: (dialogCtx) {
         return AlertDialog(
-          title: Text('Создать новый тур (B2B)', style: AppText.sora(size: 16, weight: FontWeight.w700)),
+          title: Text(LocaleService.tr('portal_dlg_create_title'), style: AppText.sora(size: 16, weight: FontWeight.w700)),
           content: SizedBox(
             width: 500,
             child: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  _fieldInput('Название тура', titleCtrl, hint: 'Летний отдых в Анталье 5★'),
+                  _fieldInput(LocaleService.tr('portal_dlg_tour_name'), titleCtrl, hint: LocaleService.tr('portal_dlg_tour_name_hint')),
                   const SizedBox(height: 12),
-                  _fieldInput('Направление / Город', destCtrl),
+                  _fieldInput(LocaleService.tr('portal_dlg_destination'), destCtrl),
                   const SizedBox(height: 12),
                   Row(
                     children: [
-                      Expanded(child: _fieldInput('Ночей', nightsCtrl)),
+                      Expanded(child: _fieldInput(LocaleService.tr('portal_dlg_nights'), nightsCtrl)),
                       const SizedBox(width: 12),
-                      Expanded(child: _fieldInput('Даты', datesCtrl)),
+                      Expanded(child: _fieldInput(LocaleService.tr('portal_dlg_dates'), datesCtrl)),
                     ],
                   ),
                   const SizedBox(height: 12),
                   Row(
                     children: [
-                      Expanded(child: _fieldInput('Цена от (₸)', priceCtrl)),
+                      Expanded(child: _fieldInput(LocaleService.tr('portal_dlg_price_from'), priceCtrl)),
                       const SizedBox(width: 12),
-                      Expanded(child: _fieldInput('Мест в квоте', seatsCtrl)),
+                      Expanded(child: _fieldInput(LocaleService.tr('portal_dlg_seats_quota'), seatsCtrl)),
                     ],
                   ),
                   const SizedBox(height: 12),
-                  _fieldInput('Отель', hotelCtrl),
+                  _fieldInput(LocaleService.tr('portal_dlg_hotel'), hotelCtrl),
                 ],
               ),
             ),
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(dialogCtx), child: const Text('Отмена')),
+            TextButton(onPressed: () => Navigator.pop(dialogCtx), child: Text(LocaleService.tr('cancel'))),
             ElevatedButton(
               onPressed: () async {
                 final newTour = {
@@ -1251,7 +1252,7 @@ class _AgencyDesktopPortalScreenState extends State<AgencyDesktopPortalScreen> {
                 }
               },
               style: ElevatedButton.styleFrom(backgroundColor: AppColors.teal, foregroundColor: Colors.white),
-              child: const Text('Опубликовать тур'),
+              child: Text(LocaleService.tr('portal_dlg_publish')),
             ),
           ],
         );
@@ -1267,17 +1268,17 @@ class _AgencyDesktopPortalScreenState extends State<AgencyDesktopPortalScreen> {
       context: context,
       builder: (dialogCtx) {
         return AlertDialog(
-          title: Text('Редактировать тур: ${tour.title}', style: AppText.sora(size: 15, weight: FontWeight.w700)),
+          title: Text('${LocaleService.tr('portal_dlg_edit_title_pre')}${tour.title}', style: AppText.sora(size: 15, weight: FontWeight.w700)),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              _fieldInput('Цена от (₸)', priceCtrl),
+              _fieldInput(LocaleService.tr('portal_dlg_price_from'), priceCtrl),
               const SizedBox(height: 12),
-              _fieldInput('Остаток мест', seatsCtrl),
+              _fieldInput(LocaleService.tr('portal_dlg_seats_left'), seatsCtrl),
             ],
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(dialogCtx), child: const Text('Отмена')),
+            TextButton(onPressed: () => Navigator.pop(dialogCtx), child: Text(LocaleService.tr('cancel'))),
             ElevatedButton(
               onPressed: () async {
                 final updatedPrice = int.tryParse(priceCtrl.text.replaceAll(RegExp(r'\D'), '')) ?? tour.priceFrom;
@@ -1295,7 +1296,7 @@ class _AgencyDesktopPortalScreenState extends State<AgencyDesktopPortalScreen> {
                 }
               },
               style: ElevatedButton.styleFrom(backgroundColor: AppColors.teal, foregroundColor: Colors.white),
-              child: const Text('Сохранить'),
+              child: Text(LocaleService.tr('portal_save')),
             ),
           ],
         );
@@ -1307,10 +1308,10 @@ class _AgencyDesktopPortalScreenState extends State<AgencyDesktopPortalScreen> {
     showDialog(
       context: context,
       builder: (dialogCtx) => AlertDialog(
-        title: const Text('Удаление тура'),
-        content: Text('Вы действительно хотите удалить тур «${tour.title}» из каталога?'),
+        title: Text(LocaleService.tr('portal_del_title')),
+        content: Text('${LocaleService.tr('portal_del_body_pre')}${tour.title}${LocaleService.tr('portal_del_body_post')}'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(dialogCtx), child: const Text('Отмена')),
+          TextButton(onPressed: () => Navigator.pop(dialogCtx), child: Text(LocaleService.tr('cancel'))),
           ElevatedButton(
             onPressed: () async {
               Navigator.pop(dialogCtx);
@@ -1318,7 +1319,7 @@ class _AgencyDesktopPortalScreenState extends State<AgencyDesktopPortalScreen> {
               if (ok) _loadAllData();
             },
             style: ElevatedButton.styleFrom(backgroundColor: Colors.red, foregroundColor: Colors.white),
-            child: const Text('Удалить'),
+            child: Text(LocaleService.tr('delete')),
           ),
         ],
       ),
@@ -1334,20 +1335,20 @@ class _AgencyDesktopPortalScreenState extends State<AgencyDesktopPortalScreen> {
     showDialog(
       context: context,
       builder: (dialogCtx) => AlertDialog(
-        title: Text('Запрос на вывод комиссии', style: AppText.sora(size: 16, weight: FontWeight.w700)),
+        title: Text(LocaleService.tr('portal_payout_title'), style: AppText.sora(size: 16, weight: FontWeight.w700)),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Доступно: ${_formatPrice(available)} ₸', style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.teal)),
+            Text('${LocaleService.tr('portal_payout_available_pre')}${_formatPrice(available)} ₸', style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.teal)),
             const SizedBox(height: 14),
-            _fieldInput('Сумма к выводу (₸)', amountCtrl),
+            _fieldInput(LocaleService.tr('portal_payout_amount'), amountCtrl),
             const SizedBox(height: 12),
-            _fieldInput('Номер счета IBAN', ibanCtrl, hint: 'KZ...'),
+            _fieldInput(LocaleService.tr('portal_payout_iban'), ibanCtrl, hint: 'KZ...'),
           ],
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(dialogCtx), child: const Text('Отмена')),
+          TextButton(onPressed: () => Navigator.pop(dialogCtx), child: Text(LocaleService.tr('cancel'))),
           ElevatedButton(
             onPressed: () async {
               final amt = int.tryParse(amountCtrl.text.replaceAll(RegExp(r'\D'), '')) ?? 0;
@@ -1359,13 +1360,13 @@ class _AgencyDesktopPortalScreenState extends State<AgencyDesktopPortalScreen> {
                 Navigator.pop(dialogCtx);
                 if (!mounted) return;
                 ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('✅ Заявка на выплату успешно отправлена!'), backgroundColor: AppColors.teal),
+                  SnackBar(content: Text(LocaleService.tr('portal_payout_success')), backgroundColor: AppColors.teal),
                 );
                 _loadAllData();
               }
             },
             style: ElevatedButton.styleFrom(backgroundColor: AppColors.teal, foregroundColor: Colors.white),
-            child: const Text('Отправить заявку'),
+            child: Text(LocaleService.tr('portal_payout_submit')),
           ),
         ],
       ),
@@ -1389,27 +1390,27 @@ class _AgencyDesktopPortalScreenState extends State<AgencyDesktopPortalScreen> {
       case 'paid':
         bg = Colors.blue.withValues(alpha: 0.12);
         fg = Colors.blue.shade700;
-        label = 'Новая';
+        label = LocaleService.tr('portal_badge_new');
         break;
       case 'confirmed':
         bg = Colors.amber.withValues(alpha: 0.15);
         fg = Colors.amber.shade900;
-        label = 'Подтвержден';
+        label = LocaleService.tr('portal_badge_confirmed');
         break;
       case 'voucher_issued':
         bg = AppColors.teal.withValues(alpha: 0.15);
         fg = AppColors.teal;
-        label = 'Ваучер выдан';
+        label = LocaleService.tr('portal_badge_voucher');
         break;
       case 'completed':
         bg = Colors.green.withValues(alpha: 0.12);
         fg = Colors.green.shade700;
-        label = 'Завершен';
+        label = LocaleService.tr('portal_badge_completed');
         break;
       case 'cancelled':
         bg = Colors.red.withValues(alpha: 0.12);
         fg = Colors.red.shade700;
-        label = 'Отменен';
+        label = LocaleService.tr('portal_badge_cancelled');
         break;
       default:
         bg = Colors.grey.withValues(alpha: 0.12);
