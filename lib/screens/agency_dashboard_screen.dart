@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../models/booking.dart';
 import '../models/tour.dart';
 import '../services/api_service.dart';
+import '../services/locale_service.dart';
 import '../services/notification_service.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_text_styles.dart';
@@ -93,7 +94,7 @@ class _AgencyDashboardScreenState extends State<AgencyDashboardScreen> with Sing
     final updated = await ApiService.toggleTourActive(tour.id);
     if (updated != null && mounted) {
       NotificationService.showNotification(
-        title: updated.isActive ? 'Тур возвращен в продажу' : 'Тур поставлен на паузу',
+        title: updated.isActive ? LocaleService.tr('ag_tour_resumed') : LocaleService.tr('ag_tour_paused'),
         body: '${tour.title} (${tour.destination})',
       );
       _loadTours();
@@ -104,8 +105,8 @@ class _AgencyDashboardScreenState extends State<AgencyDashboardScreen> with Sing
     final updated = await ApiService.updateBookingStatus(bookingId, nextStatus);
     if (updated != null && mounted) {
       NotificationService.showNotification(
-        title: 'Статус заявки обновлен',
-        body: 'Заявка $bookingId переведена в статус "$label"',
+        title: LocaleService.tr('ag_status_updated'),
+        body: '${LocaleService.tr('ag_status_body_pre')}$bookingId${LocaleService.tr('ag_status_body_mid')}$label${LocaleService.tr('ag_status_body_post')}',
       );
       _loadBookings();
       _loadAnalytics();
@@ -123,7 +124,7 @@ class _AgencyDashboardScreenState extends State<AgencyDashboardScreen> with Sing
       builder: (context) {
         return AlertDialog(
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-          title: Text('Редактирование тура', style: AppText.sora(size: 18, weight: FontWeight.w700)),
+          title: Text(LocaleService.tr('ag_edit_tour'), style: AppText.sora(size: 18, weight: FontWeight.w700)),
           content: SingleChildScrollView(
             child: SizedBox(
               width: 380,
@@ -137,7 +138,7 @@ class _AgencyDashboardScreenState extends State<AgencyDashboardScreen> with Sing
                     controller: priceController,
                     keyboardType: TextInputType.number,
                     decoration: InputDecoration(
-                      labelText: 'Цена от (₸)',
+                      labelText: LocaleService.tr('ag_price_from'),
                       border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                     ),
                   ),
@@ -145,7 +146,7 @@ class _AgencyDashboardScreenState extends State<AgencyDashboardScreen> with Sing
                   TextField(
                     controller: datesController,
                     decoration: InputDecoration(
-                      labelText: 'Даты (напр. 15 июня - 22 июня)',
+                      labelText: LocaleService.tr('ag_dates_label'),
                       border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                     ),
                   ),
@@ -154,7 +155,7 @@ class _AgencyDashboardScreenState extends State<AgencyDashboardScreen> with Sing
                     controller: nightsController,
                     keyboardType: TextInputType.number,
                     decoration: InputDecoration(
-                      labelText: 'Количество ночей',
+                      labelText: LocaleService.tr('ag_nights_label'),
                       border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                     ),
                   ),
@@ -163,7 +164,7 @@ class _AgencyDashboardScreenState extends State<AgencyDashboardScreen> with Sing
                     controller: descController,
                     maxLines: 3,
                     decoration: InputDecoration(
-                      labelText: 'Описание тура',
+                      labelText: LocaleService.tr('ag_desc_label'),
                       border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                     ),
                   ),
@@ -174,7 +175,7 @@ class _AgencyDashboardScreenState extends State<AgencyDashboardScreen> with Sing
           actions: [
             TextButton(
               onPressed: () => Navigator.of(context).pop(),
-              child: const Text('Отмена'),
+              child: Text(LocaleService.tr('ag_cancel')),
             ),
             ElevatedButton(
               onPressed: () async {
@@ -190,8 +191,8 @@ class _AgencyDashboardScreenState extends State<AgencyDashboardScreen> with Sing
                   Navigator.of(context).pop();
                   if (updated != null) {
                     NotificationService.showNotification(
-                      title: 'Тур успешно обновлен',
-                      body: 'Новая цена: ${price.toString()} ₸',
+                      title: LocaleService.tr('ag_tour_updated'),
+                      body: '${LocaleService.tr('ag_new_price_pre')}${price.toString()} ₸',
                     );
                     _loadTours();
                   }
@@ -201,7 +202,7 @@ class _AgencyDashboardScreenState extends State<AgencyDashboardScreen> with Sing
                 backgroundColor: AppColors.teal,
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
               ),
-              child: const Text('Сохранить', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+              child: Text(LocaleService.tr('ag_save'), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
             ),
           ],
         );
@@ -214,13 +215,13 @@ class _AgencyDashboardScreenState extends State<AgencyDashboardScreen> with Sing
     return Scaffold(
       backgroundColor: AppColors.bg,
       appBar: AppBar(
-        title: Text('Кабинет турагентства (B2B)', style: AppText.sora(size: 18, weight: FontWeight.w700)),
+        title: Text(LocaleService.tr('ag_title'), style: AppText.sora(size: 18, weight: FontWeight.w700)),
         backgroundColor: Colors.white,
         elevation: 0,
         actions: [
           IconButton(
             icon: const Icon(Icons.desktop_windows_rounded, color: AppColors.teal),
-            tooltip: 'Десктоп-портал для компаний',
+            tooltip: LocaleService.tr('ag_desktop_portal'),
             onPressed: () {
               Navigator.of(context).push(
                 MaterialPageRoute(builder: (_) => const AgencyDesktopPortalScreen()),
@@ -229,7 +230,7 @@ class _AgencyDashboardScreenState extends State<AgencyDashboardScreen> with Sing
           ),
           IconButton(
             icon: const Icon(Icons.headset_mic_rounded, color: AppColors.teal),
-            tooltip: 'Мини-CRM & Обзвон',
+            tooltip: LocaleService.tr('ag_mini_crm'),
             onPressed: () {
               Navigator.of(context).push(
                 MaterialPageRoute(builder: (_) => const CrmCallsScreen()),
@@ -244,10 +245,10 @@ class _AgencyDashboardScreenState extends State<AgencyDashboardScreen> with Sing
           indicatorColor: AppColors.teal,
           indicatorWeight: 3,
           labelStyle: AppText.work(size: 13, weight: FontWeight.w700),
-          tabs: const [
-            Tab(icon: Icon(Icons.bar_chart_rounded), text: 'Аналитика'),
-            Tab(icon: Icon(Icons.view_kanban_outlined), text: 'Заявки (CRM)'),
-            Tab(icon: Icon(Icons.beach_access_rounded), text: 'Мои туры'),
+          tabs: [
+            Tab(icon: const Icon(Icons.bar_chart_rounded), text: LocaleService.tr('ag_tab_analytics')),
+            Tab(icon: const Icon(Icons.view_kanban_outlined), text: LocaleService.tr('ag_tab_crm')),
+            Tab(icon: const Icon(Icons.beach_access_rounded), text: LocaleService.tr('ag_tab_tours')),
           ],
         ),
       ),
@@ -286,12 +287,12 @@ class _AgencyDashboardScreenState extends State<AgencyDashboardScreen> with Sing
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text('Период продаж:', style: AppText.work(size: 14, weight: FontWeight.w600, color: AppColors.muted)),
+              Text(LocaleService.tr('ag_period_label'), style: AppText.work(size: 14, weight: FontWeight.w600, color: AppColors.muted)),
               SegmentedButton<String>(
-                segments: const [
-                  ButtonSegment(value: 'week', label: Text('Неделя')),
-                  ButtonSegment(value: 'month', label: Text('Месяц')),
-                  ButtonSegment(value: 'all', label: Text('Все')),
+                segments: [
+                  ButtonSegment(value: 'week', label: Text(LocaleService.tr('ag_seg_week'))),
+                  ButtonSegment(value: 'month', label: Text(LocaleService.tr('ag_seg_month'))),
+                  ButtonSegment(value: 'all', label: Text(LocaleService.tr('ag_seg_all'))),
                 ],
                 selected: {_selectedPeriod},
                 onSelectionChanged: (set) {
@@ -319,7 +320,7 @@ class _AgencyDashboardScreenState extends State<AgencyDashboardScreen> with Sing
             children: [
               Expanded(
                 child: _kpiCard(
-                  title: 'Выручка продаж',
+                  title: LocaleService.tr('ag_kpi_revenue'),
                   value: '${_formatMoney(totalRevenue)} ₸',
                   icon: Icons.payments_rounded,
                   color: const Color(0xFF0284C7),
@@ -328,7 +329,7 @@ class _AgencyDashboardScreenState extends State<AgencyDashboardScreen> with Sing
               const SizedBox(width: 12),
               Expanded(
                 child: _kpiCard(
-                  title: 'Комиссия (10%)',
+                  title: LocaleService.tr('ag_kpi_commission'),
                   value: '${_formatMoney(commission)} ₸',
                   icon: Icons.account_balance_wallet_rounded,
                   color: const Color(0xFF059669),
@@ -341,7 +342,7 @@ class _AgencyDashboardScreenState extends State<AgencyDashboardScreen> with Sing
             children: [
               Expanded(
                 child: _kpiCard(
-                  title: 'Средний чек',
+                  title: LocaleService.tr('ag_kpi_avg'),
                   value: '${_formatMoney(avgCheck)} ₸',
                   icon: Icons.receipt_long_rounded,
                   color: const Color(0xFF7C3AED),
@@ -350,8 +351,8 @@ class _AgencyDashboardScreenState extends State<AgencyDashboardScreen> with Sing
               const SizedBox(width: 12),
               Expanded(
                 child: _kpiCard(
-                  title: 'Всего броней',
-                  value: '$totalBookings заявок',
+                  title: LocaleService.tr('ag_kpi_bookings'),
+                  value: '$totalBookings${LocaleService.tr('ag_bookings_suffix')}',
                   icon: Icons.flight_takeoff_rounded,
                   color: const Color(0xFFEA580C),
                 ),
@@ -374,7 +375,7 @@ class _AgencyDashboardScreenState extends State<AgencyDashboardScreen> with Sing
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text('Динамика продаж по дням', style: AppText.sora(size: 15, weight: FontWeight.w700)),
+                    Text(LocaleService.tr('ag_sales_dynamics'), style: AppText.sora(size: 15, weight: FontWeight.w700)),
                     const Icon(Icons.trending_up_rounded, color: AppColors.teal, size: 22),
                   ],
                 ),
@@ -382,7 +383,7 @@ class _AgencyDashboardScreenState extends State<AgencyDashboardScreen> with Sing
                 if (salesChart.isEmpty)
                   Padding(
                     padding: const EdgeInsets.all(24),
-                    child: Center(child: Text('Нет данных за выбранный период', style: AppText.work(color: AppColors.muted))),
+                    child: Center(child: Text(LocaleService.tr('ag_no_period_data'), style: AppText.work(color: AppColors.muted))),
                   )
                 else
                   _buildBarChart(salesChart),
@@ -402,12 +403,12 @@ class _AgencyDashboardScreenState extends State<AgencyDashboardScreen> with Sing
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Воронка обработки туристов', style: AppText.sora(size: 15, weight: FontWeight.w700)),
+                Text(LocaleService.tr('ag_funnel_title'), style: AppText.sora(size: 15, weight: FontWeight.w700)),
                 const SizedBox(height: 14),
-                _funnelItem('Новые заявки', statusCounts['new'] ?? 0, const Color(0xFFF59E0B)),
-                _funnelItem('Подтверждены', statusCounts['confirmed'] ?? 0, const Color(0xFF0284C7)),
-                _funnelItem('Выдан ваучер', statusCounts['voucher_issued'] ?? 0, const Color(0xFF10B981)),
-                _funnelItem('Завершены успешно', statusCounts['completed'] ?? 0, const Color(0xFF6B7280)),
+                _funnelItem(LocaleService.tr('ag_funnel_new'), statusCounts['new'] ?? 0, const Color(0xFFF59E0B)),
+                _funnelItem(LocaleService.tr('ag_funnel_confirmed'), statusCounts['confirmed'] ?? 0, const Color(0xFF0284C7)),
+                _funnelItem(LocaleService.tr('ag_funnel_voucher'), statusCounts['voucher_issued'] ?? 0, const Color(0xFF10B981)),
+                _funnelItem(LocaleService.tr('ag_funnel_completed'), statusCounts['completed'] ?? 0, const Color(0xFF6B7280)),
               ],
             ),
           ),
@@ -530,11 +531,11 @@ class _AgencyDashboardScreenState extends State<AgencyDashboardScreen> with Sing
                 scrollDirection: Axis.horizontal,
                 child: Row(
                   children: [
-                    _statusChip('all', 'Все'),
-                    _statusChip('new', 'Новые'),
-                    _statusChip('confirmed', 'Подтверждены'),
-                    _statusChip('voucher_issued', 'Ваучер выдан'),
-                    _statusChip('completed', 'Завершены'),
+                    _statusChip('all', LocaleService.tr('ag_filter_all')),
+                    _statusChip('new', LocaleService.tr('ag_filter_new')),
+                    _statusChip('confirmed', LocaleService.tr('ag_filter_confirmed')),
+                    _statusChip('voucher_issued', LocaleService.tr('ag_filter_voucher')),
+                    _statusChip('completed', LocaleService.tr('ag_filter_completed')),
                   ],
                 ),
               ),
@@ -542,7 +543,7 @@ class _AgencyDashboardScreenState extends State<AgencyDashboardScreen> with Sing
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text('Заявок найдено: ${_agencyBookings.length}', style: AppText.work(size: 13, color: AppColors.muted)),
+                  Text('${LocaleService.tr('ag_bookings_found_pre')}${_agencyBookings.length}', style: AppText.work(size: 13, color: AppColors.muted)),
                   OutlinedButton.icon(
                     onPressed: () {
                       final exportUrl = ApiService.getAgencyBookingsExportUrl(
@@ -550,14 +551,14 @@ class _AgencyDashboardScreenState extends State<AgencyDashboardScreen> with Sing
                       );
                       ScaffoldMessenger.of(context).showSnackBar(
                         SnackBar(
-                          content: Text('Манифест формируется по адресу:\n$exportUrl'),
+                          content: Text('${LocaleService.tr('ag_export_manifest_pre')}$exportUrl'),
                           backgroundColor: const Color(0xFF0284C7),
                           duration: const Duration(seconds: 4),
                         ),
                       );
                     },
                     icon: const Icon(Icons.table_view_rounded, size: 16, color: Color(0xFF059669)),
-                    label: const Text('Экспорт в Excel (XLSX)', style: TextStyle(color: Color(0xFF059669), fontWeight: FontWeight.bold, fontSize: 12)),
+                    label: Text(LocaleService.tr('ag_export_excel'), style: const TextStyle(color: Color(0xFF059669), fontWeight: FontWeight.bold, fontSize: 12)),
                     style: OutlinedButton.styleFrom(
                       side: const BorderSide(color: Color(0xFF059669)),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
@@ -575,7 +576,7 @@ class _AgencyDashboardScreenState extends State<AgencyDashboardScreen> with Sing
           child: _isLoadingBookings
               ? const Center(child: CircularProgressIndicator(color: AppColors.teal))
               : _agencyBookings.isEmpty
-                  ? Center(child: Text('Заявок с данным статусом нет', style: AppText.work(color: AppColors.muted)))
+                  ? Center(child: Text(LocaleService.tr('ag_no_bookings_status'), style: AppText.work(color: AppColors.muted)))
                   : RefreshIndicator(
                       onRefresh: _loadBookings,
                       color: AppColors.teal,
@@ -618,28 +619,28 @@ class _AgencyDashboardScreenState extends State<AgencyDashboardScreen> with Sing
 
   Widget _buildBookingKanbanCard(Booking b) {
     Color badgeColor = Colors.orange;
-    String statusTitle = 'Новая заявка';
+    String statusTitle = LocaleService.tr('ag_st_new');
 
     switch (b.status) {
       case 'confirmed':
         badgeColor = const Color(0xFF0284C7);
-        statusTitle = 'Подтверждена';
+        statusTitle = LocaleService.tr('ag_st_confirmed');
         break;
       case 'voucher_issued':
         badgeColor = const Color(0xFF10B981);
-        statusTitle = 'Ваучер выдан';
+        statusTitle = LocaleService.tr('ag_st_voucher');
         break;
       case 'completed':
         badgeColor = Colors.grey;
-        statusTitle = 'Завершена';
+        statusTitle = LocaleService.tr('ag_st_completed');
         break;
       case 'cancelled':
         badgeColor = Colors.red;
-        statusTitle = 'Отменена';
+        statusTitle = LocaleService.tr('ag_st_cancelled');
         break;
       default:
         badgeColor = Colors.amber.shade800;
-        statusTitle = 'Оплачена (Новая)';
+        statusTitle = LocaleService.tr('ag_st_paid_new');
     }
 
     return Container(
@@ -675,14 +676,14 @@ class _AgencyDashboardScreenState extends State<AgencyDashboardScreen> with Sing
               const SizedBox(width: 12),
               const Icon(Icons.people_outline_rounded, size: 14, color: AppColors.muted),
               const SizedBox(width: 4),
-              Text('${b.guestsCount} чел.', style: AppText.work(size: 13, color: AppColors.muted)),
+              Text('${b.guestsCount}${LocaleService.tr('ag_guests_suffix')}', style: AppText.work(size: 13, color: AppColors.muted)),
             ],
           ),
           const SizedBox(height: 8),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text('Сумма тура:', style: AppText.work(size: 13, color: AppColors.muted)),
+              Text(LocaleService.tr('ag_tour_sum'), style: AppText.work(size: 13, color: AppColors.muted)),
               Text('${_formatMoney(b.totalPrice)} ₸', style: AppText.sora(size: 15, weight: FontWeight.w700, color: AppColors.ink)),
             ],
           ),
@@ -695,34 +696,34 @@ class _AgencyDashboardScreenState extends State<AgencyDashboardScreen> with Sing
             children: [
               if (b.status == 'paid' || b.status == 'new' || b.status == 'pending')
                 ElevatedButton.icon(
-                  onPressed: () => _changeBookingStatus(b.id, 'confirmed', 'Подтверждена'),
+                  onPressed: () => _changeBookingStatus(b.id, 'confirmed', LocaleService.tr('ag_st_confirmed')),
                   icon: const Icon(Icons.check_circle_outline, size: 16),
-                  label: const Text('Подтвердить тур'),
+                  label: Text(LocaleService.tr('ag_confirm_tour')),
                   style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF0284C7), foregroundColor: Colors.white),
                 ),
               if (b.status == 'confirmed')
                 ElevatedButton.icon(
-                  onPressed: () => _changeBookingStatus(b.id, 'voucher_issued', 'Выдан ваучер'),
+                  onPressed: () => _changeBookingStatus(b.id, 'voucher_issued', LocaleService.tr('ag_funnel_voucher')),
                   icon: const Icon(Icons.assignment_turned_in_outlined, size: 16),
-                  label: const Text('Выдать ваучер'),
+                  label: Text(LocaleService.tr('ag_issue_voucher')),
                   style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF10B981), foregroundColor: Colors.white),
                 ),
               if (b.status == 'voucher_issued')
                 ElevatedButton.icon(
-                  onPressed: () => _changeBookingStatus(b.id, 'completed', 'Завершена'),
+                  onPressed: () => _changeBookingStatus(b.id, 'completed', LocaleService.tr('ag_st_completed')),
                   icon: const Icon(Icons.flag_circle_outlined, size: 16),
-                  label: const Text('Завершить тур'),
+                  label: Text(LocaleService.tr('ag_complete_tour')),
                   style: ElevatedButton.styleFrom(backgroundColor: Colors.grey.shade700, foregroundColor: Colors.white),
                 ),
               OutlinedButton.icon(
                 onPressed: () {
                   final pdfUrl = ApiService.getVoucherPdfUrl(b.id);
                   ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text('Ссылка на PDF ваучера:\n$pdfUrl')),
+                    SnackBar(content: Text('${LocaleService.tr('ag_voucher_pdf_link_pre')}$pdfUrl')),
                   );
                 },
                 icon: const Icon(Icons.picture_as_pdf_outlined, size: 16, color: Colors.red),
-                label: const Text('Ваучер PDF', style: TextStyle(color: Colors.red)),
+                label: Text(LocaleService.tr('ag_voucher_pdf'), style: const TextStyle(color: Colors.red)),
               ),
             ],
           ),
@@ -741,7 +742,7 @@ class _AgencyDashboardScreenState extends State<AgencyDashboardScreen> with Sing
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text('Всего туров: ${_agencyTours.length}', style: AppText.work(size: 14, weight: FontWeight.w600)),
+              Text('${LocaleService.tr('ag_total_tours_pre')}${_agencyTours.length}', style: AppText.work(size: 14, weight: FontWeight.w600)),
               ElevatedButton.icon(
                 onPressed: () {
                   Navigator.of(context).push(
@@ -749,7 +750,7 @@ class _AgencyDashboardScreenState extends State<AgencyDashboardScreen> with Sing
                   ).then((_) => _loadTours());
                 },
                 icon: const Icon(Icons.add_rounded, size: 18),
-                label: const Text('Создать тур', style: TextStyle(fontWeight: FontWeight.bold)),
+                label: Text(LocaleService.tr('ag_create_tour'), style: const TextStyle(fontWeight: FontWeight.bold)),
                 style: ElevatedButton.styleFrom(backgroundColor: AppColors.teal, foregroundColor: Colors.white),
               ),
             ],
@@ -759,7 +760,7 @@ class _AgencyDashboardScreenState extends State<AgencyDashboardScreen> with Sing
           child: _isLoadingTours
               ? const Center(child: CircularProgressIndicator(color: AppColors.teal))
               : _agencyTours.isEmpty
-                  ? Center(child: Text('У агентства пока нет опубликованных туров', style: AppText.work(color: AppColors.muted)))
+                  ? Center(child: Text(LocaleService.tr('ag_no_tours'), style: AppText.work(color: AppColors.muted)))
                   : RefreshIndicator(
                       onRefresh: _loadTours,
                       color: AppColors.teal,
@@ -816,7 +817,7 @@ class _AgencyDashboardScreenState extends State<AgencyDashboardScreen> with Sing
                     const SizedBox(height: 4),
                     Text('${tour.destination} · ${tour.dates}', style: AppText.work(size: 12, color: AppColors.muted)),
                     const SizedBox(height: 4),
-                    Text('от ${_formatMoney(tour.priceFrom)} ₸', style: AppText.sora(size: 14, weight: FontWeight.w700, color: AppColors.teal)),
+                    Text('${LocaleService.tr('ag_from_prefix')}${_formatMoney(tour.priceFrom)} ₸', style: AppText.sora(size: 14, weight: FontWeight.w700, color: AppColors.teal)),
                   ],
                 ),
               ),
@@ -844,7 +845,7 @@ class _AgencyDashboardScreenState extends State<AgencyDashboardScreen> with Sing
                 const SizedBox(width: 6),
                 Expanded(
                   child: Text(
-                    tour.isPromoted ? 'Реклама активна (ТОП выдачи)' : 'Тур на стандартных позициях',
+                    tour.isPromoted ? LocaleService.tr('ag_promo_active') : LocaleService.tr('ag_promo_standard'),
                     style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
@@ -860,7 +861,7 @@ class _AgencyDashboardScreenState extends State<AgencyDashboardScreen> with Sing
                     color: tour.isPromoted ? const Color(0xFFB45309) : AppColors.teal,
                   ),
                   label: Text(
-                    tour.isPromoted ? 'Продлить' : 'Продвинуть',
+                    tour.isPromoted ? LocaleService.tr('ag_extend') : LocaleService.tr('ag_promote'),
                     style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.bold,
@@ -891,7 +892,7 @@ class _AgencyDashboardScreenState extends State<AgencyDashboardScreen> with Sing
                   ),
                   const SizedBox(width: 6),
                   Text(
-                    tour.isActive ? 'В продаже' : 'На паузе',
+                    tour.isActive ? LocaleService.tr('ag_on_sale') : LocaleService.tr('ag_paused'),
                     style: TextStyle(
                       color: tour.isActive ? Colors.green.shade700 : Colors.orange.shade800,
                       fontWeight: FontWeight.bold,
@@ -904,7 +905,7 @@ class _AgencyDashboardScreenState extends State<AgencyDashboardScreen> with Sing
                 children: [
                   IconButton(
                     icon: const Icon(Icons.edit_outlined, color: AppColors.teal),
-                    tooltip: 'Редактировать цену/даты',
+                    tooltip: LocaleService.tr('ag_edit_price_dates'),
                     onPressed: () => _showEditTourDialog(tour),
                   ),
                   Switch(
@@ -927,9 +928,9 @@ class _AgencyDashboardScreenState extends State<AgencyDashboardScreen> with Sing
     bool isSubmitting = false;
 
     final tariffs = [
-      {'days': 3, 'title': 'Быстрый старт', 'price': 15000, 'badge': 'Тест'},
-      {'days': 7, 'title': 'Тур недели', 'price': 29000, 'badge': 'Хит'},
-      {'days': 30, 'title': 'Максимальный охват', 'price': 79000, 'badge': 'VIP'},
+      {'days': 3, 'title': 'Быстрый старт', 'price': 15000, 'badge': LocaleService.tr('ag_badge_test')},
+      {'days': 7, 'title': 'Тур недели', 'price': 29000, 'badge': LocaleService.tr('ag_badge_hit')},
+      {'days': 30, 'title': 'Максимальный охват', 'price': 79000, 'badge': LocaleService.tr('ag_badge_vip')},
     ];
 
     showModalBottomSheet(
@@ -974,7 +975,7 @@ class _AgencyDashboardScreenState extends State<AgencyDashboardScreen> with Sing
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text('Продвижение тура в ТОП', style: AppText.h3.copyWith(fontSize: 18)),
+                            Text(LocaleService.tr('ag_promote_title'), style: AppText.h3.copyWith(fontSize: 18)),
                             Text(tour.title, style: AppText.work(size: 13, color: AppColors.muted), maxLines: 1, overflow: TextOverflow.ellipsis),
                           ],
                         ),
@@ -983,7 +984,7 @@ class _AgencyDashboardScreenState extends State<AgencyDashboardScreen> with Sing
                   ),
                   const SizedBox(height: 18),
 
-                  Text('Выберите срок размещения', style: AppText.work(size: 13, weight: FontWeight.w700, color: AppColors.ink)),
+                  Text(LocaleService.tr('ag_choose_term'), style: AppText.work(size: 13, weight: FontWeight.w700, color: AppColors.ink)),
                   const SizedBox(height: 10),
 
                   // Карточки тарифов
@@ -1023,7 +1024,7 @@ class _AgencyDashboardScreenState extends State<AgencyDashboardScreen> with Sing
                                   ),
                                 ),
                                 const SizedBox(height: 8),
-                                Text('$days дней', style: AppText.work(size: 13, weight: FontWeight.bold)),
+                                Text('$days${LocaleService.tr('ag_days_suffix')}', style: AppText.work(size: 13, weight: FontWeight.bold)),
                                 const SizedBox(height: 4),
                                 Text('${_formatMoney(t['price'] as int)} ₸', style: const TextStyle(fontSize: 12, color: Color(0xFFD97706), fontWeight: FontWeight.bold)),
                               ],
@@ -1046,24 +1047,24 @@ class _AgencyDashboardScreenState extends State<AgencyDashboardScreen> with Sing
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Row(
+                        Row(
                           children: [
-                            Icon(Icons.check_circle_rounded, size: 16, color: Color(0xFF16A34A)),
-                            SizedBox(width: 6),
-                            Text('Преимущества платного продвижения:', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF15803D))),
+                            const Icon(Icons.check_circle_rounded, size: 16, color: Color(0xFF16A34A)),
+                            const SizedBox(width: 6),
+                            Text(LocaleService.tr('ag_benefits_title'), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF15803D))),
                           ],
                         ),
                         const SizedBox(height: 6),
-                        Text('• Тур поднимается на 1-е место в каталоге и результатах поиска.', style: AppText.work(size: 11.5, color: const Color(0xFF166534))),
-                        Text('• Золотой бейдж «Реклама • ТОП» привлекает на 300% больше кликов.', style: AppText.work(size: 11.5, color: const Color(0xFF166534))),
-                        Text('• Прямой переход к бронированию и звонкам в агентство.', style: AppText.work(size: 11.5, color: const Color(0xFF166534))),
+                        Text(LocaleService.tr('ag_benefit1'), style: AppText.work(size: 11.5, color: const Color(0xFF166534))),
+                        Text(LocaleService.tr('ag_benefit2'), style: AppText.work(size: 11.5, color: const Color(0xFF166534))),
+                        Text(LocaleService.tr('ag_benefit3'), style: AppText.work(size: 11.5, color: const Color(0xFF166534))),
                       ],
                     ),
                   ),
                   const SizedBox(height: 16),
 
                   // Способ оплаты
-                  Text('Способ оплаты рекламы', style: AppText.work(size: 13, weight: FontWeight.w700, color: AppColors.ink)),
+                  Text(LocaleService.tr('ag_payment_method'), style: AppText.work(size: 13, weight: FontWeight.w700, color: AppColors.ink)),
                   const SizedBox(height: 8),
                   Row(
                     children: ['Kaspi Pay', 'Банковская карта'].map((m) {
@@ -1083,7 +1084,7 @@ class _AgencyDashboardScreenState extends State<AgencyDashboardScreen> with Sing
                               ),
                             ),
                             child: Text(
-                              m,
+                              m == 'Kaspi Pay' ? m : LocaleService.tr('ag_bank_card'),
                               textAlign: TextAlign.center,
                               style: TextStyle(
                                 fontSize: 13,
@@ -1124,7 +1125,7 @@ class _AgencyDashboardScreenState extends State<AgencyDashboardScreen> with Sing
                                         children: [
                                           const Icon(Icons.rocket_launch_rounded, color: Colors.white, size: 18),
                                           const SizedBox(width: 8),
-                                          Expanded(child: Text(res['message']?.toString() ?? 'Тур успешно поднят в ТОП!')),
+                                          Expanded(child: Text(res['message']?.toString() ?? LocaleService.tr('ag_promote_success'))),
                                         ],
                                       ),
                                       backgroundColor: const Color(0xFFD97706),
@@ -1133,7 +1134,7 @@ class _AgencyDashboardScreenState extends State<AgencyDashboardScreen> with Sing
                                 } else {
                                   ScaffoldMessenger.of(context).showSnackBar(
                                     SnackBar(
-                                      content: Text(res?['message']?.toString() ?? 'Ошибка оформления продвижения'),
+                                      content: Text(res?['message']?.toString() ?? LocaleService.tr('ag_promote_error')),
                                     ),
                                   );
                                 }
@@ -1147,7 +1148,7 @@ class _AgencyDashboardScreenState extends State<AgencyDashboardScreen> with Sing
                       ),
                       child: isSubmitting
                           ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
-                          : Text('Оплатить ${_formatMoney(price)} ₸ и запустить', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+                          : Text('${LocaleService.tr('ag_pay_pre')}${_formatMoney(price)}${LocaleService.tr('ag_pay_post')}', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
                     ),
                   ),
                 ],
