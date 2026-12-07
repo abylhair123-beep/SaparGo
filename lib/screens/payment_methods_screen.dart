@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../services/api_service.dart';
+import '../services/locale_service.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_text_styles.dart';
 import 'legal_docs_screen.dart';
@@ -44,7 +45,7 @@ class _PaymentMethodsScreenState extends State<PaymentMethodsScreen> {
         backgroundColor: Colors.white,
         elevation: 0,
         surfaceTintColor: Colors.transparent,
-        title: Text('Способы оплаты', style: AppText.sora(size: 18, weight: FontWeight.w700, color: AppColors.ink)),
+        title: Text(LocaleService.tr('pay_title'), style: AppText.sora(size: 18, weight: FontWeight.w700, color: AppColors.ink)),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back_ios_new_rounded, color: AppColors.ink, size: 20),
           onPressed: () => Navigator.of(context).pop(),
@@ -85,12 +86,12 @@ class _PaymentMethodsScreenState extends State<PaymentMethodsScreen> {
                             Text('Kaspi Pay', style: AppText.sora(size: 15, weight: FontWeight.w700)),
                             const SizedBox(height: 4),
                             Text(
-                              'При бронировании вы получите QR-код или ссылку и оплатите тур в приложении Kaspi.kz.',
+                              LocaleService.tr('pay_kaspi_desc'),
                               style: AppText.work(size: 12, color: AppColors.muted).copyWith(height: 1.4),
                             ),
                             const SizedBox(height: 6),
                             Text(
-                              available ? 'Доступно' : 'Временно недоступно',
+                              available ? LocaleService.tr('pay_available') : LocaleService.tr('pay_unavailable'),
                               style: AppText.work(
                                 size: 12,
                                 weight: FontWeight.w600,
@@ -106,11 +107,11 @@ class _PaymentMethodsScreenState extends State<PaymentMethodsScreen> {
                 const SizedBox(height: 24),
 
                 // Юридическая информация и комплаенс
-                Text('Юридическая информация для банков и клиентов', style: AppText.sora(size: 14, weight: FontWeight.w700)),
+                Text(LocaleService.tr('pay_legal_header'), style: AppText.sora(size: 14, weight: FontWeight.w700)),
                 const SizedBox(height: 10),
                 _legalButton(
-                  title: 'Публичная оферта и договор туруслуг',
-                  subtitle: 'Соответствие Закону РК № 211-II «О туристской деятельности»',
+                  title: LocaleService.tr('pay_offer_title'),
+                  subtitle: LocaleService.tr('pay_offer_sub'),
                   icon: Icons.description_outlined,
                   onTap: () => Navigator.of(context).push(
                     MaterialPageRoute(builder: (_) => const LegalDocsScreen(initialDoc: LegalDocType.offer)),
@@ -118,8 +119,8 @@ class _PaymentMethodsScreenState extends State<PaymentMethodsScreen> {
                 ),
                 const SizedBox(height: 8),
                 _legalButton(
-                  title: 'Политика возврата и аннуляции броней',
-                  subtitle: 'Регламент возврата средств на Kaspi',
+                  title: LocaleService.tr('pay_refund_title'),
+                  subtitle: LocaleService.tr('pay_refund_sub'),
                   icon: Icons.assignment_return_outlined,
                   onTap: () => Navigator.of(context).push(
                     MaterialPageRoute(builder: (_) => const LegalDocsScreen(initialDoc: LegalDocType.refund)),
@@ -127,8 +128,8 @@ class _PaymentMethodsScreenState extends State<PaymentMethodsScreen> {
                 ),
                 const SizedBox(height: 8),
                 _legalButton(
-                  title: 'Политика конфиденциальности и защита ПДН',
-                  subtitle: 'Закон РК № 94-V «О персональных данных и их защите»',
+                  title: LocaleService.tr('pay_privacy_title'),
+                  subtitle: LocaleService.tr('pay_privacy_sub'),
                   icon: Icons.privacy_tip_outlined,
                   onTap: () => Navigator.of(context).push(
                     MaterialPageRoute(builder: (_) => const LegalDocsScreen(initialDoc: LegalDocType.privacy)),
@@ -136,8 +137,8 @@ class _PaymentMethodsScreenState extends State<PaymentMethodsScreen> {
                 ),
                 const SizedBox(height: 8),
                 _legalButton(
-                  title: 'Правила авиаперевозок, багаж & Туркод',
-                  subtitle: 'Приказ МИИР РК № 540 и Система гарантирования прав «Туристік Қамқор»',
+                  title: LocaleService.tr('pay_aviation_title'),
+                  subtitle: LocaleService.tr('pay_aviation_sub'),
                   icon: Icons.flight_takeoff_rounded,
                   onTap: () => Navigator.of(context).push(
                     MaterialPageRoute(builder: (_) => const LegalDocsScreen(initialDoc: LegalDocType.aviation)),

@@ -946,6 +946,20 @@ class LocaleService {
       'portal_badge_voucher': 'Ваучер выдан',
       'portal_badge_completed': 'Завершен',
       'portal_badge_cancelled': 'Отменен',
+      // Payment methods
+      'pay_title': 'Способы оплаты',
+      'pay_kaspi_desc': 'При бронировании вы получите QR-код или ссылку и оплатите тур в приложении Kaspi.kz.',
+      'pay_available': 'Доступно',
+      'pay_unavailable': 'Временно недоступно',
+      'pay_legal_header': 'Юридическая информация для банков и клиентов',
+      'pay_offer_title': 'Публичная оферта и договор туруслуг',
+      'pay_offer_sub': 'Соответствие Закону РК № 211-II «О туристской деятельности»',
+      'pay_refund_title': 'Политика возврата и аннуляции броней',
+      'pay_refund_sub': 'Регламент возврата средств на Kaspi',
+      'pay_privacy_title': 'Политика конфиденциальности и защита ПДН',
+      'pay_privacy_sub': 'Закон РК № 94-V «О персональных данных и их защите»',
+      'pay_aviation_title': 'Правила авиаперевозок, багаж & Туркод',
+      'pay_aviation_sub': 'Приказ МИИР РК № 540 и Система гарантирования прав «Туристік Қамқор»',
     },
     'kk': {
       // Табы
@@ -1824,6 +1838,20 @@ class LocaleService {
       'portal_badge_voucher': 'Ваучер берілді',
       'portal_badge_completed': 'Аяқталды',
       'portal_badge_cancelled': 'Бас тартылды',
+      // Payment methods
+      'pay_title': 'Төлем тәсілдері',
+      'pay_kaspi_desc': 'Брондау кезінде сіз QR-код немесе сілтеме аласыз және турды Kaspi.kz қолданбасында төлейсіз.',
+      'pay_available': 'Қолжетімді',
+      'pay_unavailable': 'Уақытша қолжетімсіз',
+      'pay_legal_header': 'Банктер мен клиенттерге арналған заңды ақпарат',
+      'pay_offer_title': 'Жария оферта және турқызмет шарты',
+      'pay_offer_sub': 'ҚР «Туристік қызмет туралы» № 211-II Заңына сәйкестік',
+      'pay_refund_title': 'Брондарды қайтару және жою саясаты',
+      'pay_refund_sub': 'Kaspi-ге қаражатты қайтару регламенті',
+      'pay_privacy_title': 'Құпиялылық саясаты және ДК қорғау',
+      'pay_privacy_sub': 'ҚР «Дербес деректер және оларды қорғау туралы» № 94-V Заңы',
+      'pay_aviation_title': 'Әуе тасымалы ережелері, багаж & Туркод',
+      'pay_aviation_sub': 'ҚР ИИДМ № 540 бұйрығы және «Туристік Қамқор» құқықтарды кепілдендіру жүйесі',
     },
     'en': {
       // Табы
@@ -2702,6 +2730,20 @@ class LocaleService {
       'portal_badge_voucher': 'Voucher issued',
       'portal_badge_completed': 'Completed',
       'portal_badge_cancelled': 'Cancelled',
+      // Payment methods
+      'pay_title': 'Payment methods',
+      'pay_kaspi_desc': 'When booking, you will receive a QR code or link and pay for the tour in the Kaspi.kz app.',
+      'pay_available': 'Available',
+      'pay_unavailable': 'Temporarily unavailable',
+      'pay_legal_header': 'Legal information for banks and clients',
+      'pay_offer_title': 'Public offer and tour service agreement',
+      'pay_offer_sub': 'Compliance with RK Law No. 211-II "On tourism activities"',
+      'pay_refund_title': 'Booking refund and cancellation policy',
+      'pay_refund_sub': 'Regulations for refunds via Kaspi',
+      'pay_privacy_title': 'Privacy policy and personal data protection',
+      'pay_privacy_sub': 'RK Law No. 94-V "On personal data and its protection"',
+      'pay_aviation_title': 'Air transport rules, baggage & Turcode',
+      'pay_aviation_sub': 'RK MIID Order No. 540 and the "Turistik Qamqor" rights guarantee system',
     },
   };
 }
