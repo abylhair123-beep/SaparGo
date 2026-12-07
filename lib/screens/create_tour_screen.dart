@@ -1,8 +1,8 @@
 import 'package:flutter/foundation.dart';
-import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import '../services/api_service.dart';
+import '../services/locale_service.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_text_styles.dart';
 import '../widgets/primary_button.dart';
@@ -80,7 +80,7 @@ class _CreateTourScreenState extends State<CreateTourScreen> {
         _photoName = picked.name;
       });
     } catch (e) {
-      _showSnack('Не удалось выбрать фото: $e');
+      _showSnack('${LocaleService.tr('ct_pick_failed')}: $e');
     }
   }
 
@@ -92,7 +92,7 @@ class _CreateTourScreenState extends State<CreateTourScreen> {
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
     if (_photoBytes == null) {
-      _showSnack('Добавьте фото тура');
+      _showSnack(LocaleService.tr('ct_add_photo_required'));
       return;
     }
 
@@ -102,7 +102,7 @@ class _CreateTourScreenState extends State<CreateTourScreen> {
       final user = await ApiService.login(_emailCtrl.text.trim(), _passwordCtrl.text);
       final token = ApiService.token;
       if (user == null || token == null) {
-        _showSnack('Не удалось войти. Проверьте email и пароль агентства.');
+        _showSnack(LocaleService.tr('ct_login_failed'));
         return;
       }
 
@@ -114,7 +114,7 @@ class _CreateTourScreenState extends State<CreateTourScreen> {
         folder: 'tours',
       );
       if (photoUrl == null) {
-        _showSnack('Не удалось загрузить фото.');
+        _showSnack(LocaleService.tr('ct_upload_failed'));
         return;
       }
 
@@ -138,12 +138,12 @@ class _CreateTourScreenState extends State<CreateTourScreen> {
       );
 
       if (tour == null) {
-        _showSnack('Не удалось создать тур.');
+        _showSnack(LocaleService.tr('ct_create_failed'));
         return;
       }
 
       if (mounted) {
-        _showSnack('Тур «${tour.title}» создан!');
+        _showSnack('${LocaleService.tr('ct_created_pre')}${tour.title}${LocaleService.tr('ct_created_post')}');
         Navigator.of(context).pop(true);
       }
     } finally {
@@ -159,7 +159,7 @@ class _CreateTourScreenState extends State<CreateTourScreen> {
         backgroundColor: Colors.white,
         elevation: 0,
         foregroundColor: AppColors.ink,
-        title: Text('Создать тур', style: AppText.h4),
+        title: Text(LocaleService.tr('ct_title'), style: AppText.h4),
       ),
       body: SafeArea(
         child: Form(
@@ -171,22 +171,22 @@ class _CreateTourScreenState extends State<CreateTourScreen> {
               _photoPicker(),
               const SizedBox(height: 20),
 
-              _label('Название тура'),
-              _field(_titleCtrl, hint: 'Турция, Анталия 5*'),
-              _label('Направление'),
-              _field(_destinationCtrl, hint: 'Анталия, Турция'),
-              _label('Категория'),
+              _label(LocaleService.tr('ct_f_title')),
+              _field(_titleCtrl, hint: LocaleService.tr('ct_hint_title')),
+              _label(LocaleService.tr('ct_f_dest')),
+              _field(_destinationCtrl, hint: LocaleService.tr('ct_hint_dest')),
+              _label(LocaleService.tr('ct_f_category')),
               _categoryDropdown(),
-              _label('Ночей'),
-              _field(_nightsCtrl, hint: '7 ночей'),
-              _label('Даты'),
-              _field(_datesCtrl, hint: 'вылет 15 нояб'),
-              _label('Питание'),
-              _field(_mealCtrl, hint: 'всё включено'),
-              _label('Цена от, ₸'),
-              _field(_priceCtrl, hint: '350000', keyboard: TextInputType.number),
-              _label('Описание'),
-              _field(_descriptionCtrl, hint: 'Коротко о туре…', maxLines: 3),
+              _label(LocaleService.tr('ct_f_nights')),
+              _field(_nightsCtrl, hint: LocaleService.tr('ct_hint_nights')),
+              _label(LocaleService.tr('ct_f_dates')),
+              _field(_datesCtrl, hint: LocaleService.tr('ct_hint_dates')),
+              _label(LocaleService.tr('ct_f_meal')),
+              _field(_mealCtrl, hint: LocaleService.tr('ct_hint_meal')),
+              _label(LocaleService.tr('ct_f_price')),
+              _field(_priceCtrl, hint: LocaleService.tr('ct_hint_price'), keyboard: TextInputType.number),
+              _label(LocaleService.tr('ct_f_desc')),
+              _field(_descriptionCtrl, hint: LocaleService.tr('ct_hint_desc'), maxLines: 3),
 
               const SizedBox(height: 20),
               _agencySection(),
@@ -195,7 +195,7 @@ class _CreateTourScreenState extends State<CreateTourScreen> {
               _submitting
                   ? const Center(child: CircularProgressIndicator(color: AppColors.teal))
                   : PrimaryButton(
-                      label: 'Опубликовать тур',
+                      label: LocaleService.tr('ct_publish'),
                       variant: ButtonVariant.teal,
                       onPressed: _submit,
                     ),
@@ -232,7 +232,7 @@ class _CreateTourScreenState extends State<CreateTourScreen> {
                         borderRadius: BorderRadius.circular(999),
                       ),
                       child: Text(
-                        'Изменить фото',
+                        LocaleService.tr('ct_change_photo'),
                         style: AppText.work(size: 12, weight: FontWeight.w600, color: Colors.white),
                       ),
                     ),
@@ -244,7 +244,7 @@ class _CreateTourScreenState extends State<CreateTourScreen> {
                 children: [
                   const Icon(Icons.add_photo_alternate_outlined, size: 40, color: AppColors.teal),
                   const SizedBox(height: 8),
-                  Text('Добавить фото тура', style: AppText.work(size: 14, color: AppColors.muted)),
+                  Text(LocaleService.tr('ct_add_photo'), style: AppText.work(size: 14, color: AppColors.muted)),
                 ],
               ),
       ),
@@ -262,16 +262,16 @@ class _CreateTourScreenState extends State<CreateTourScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Данные агентства', style: AppText.work(size: 13, weight: FontWeight.w600)),
+          Text(LocaleService.tr('ct_agency_data'), style: AppText.work(size: 13, weight: FontWeight.w600)),
           const SizedBox(height: 4),
           Text(
-            'Для публикации нужен вход агентства (демо уже заполнено).',
+            LocaleService.tr('ct_agency_hint'),
             style: AppText.caption,
           ),
           const SizedBox(height: 10),
-          _field(_emailCtrl, hint: 'email агентства', keyboard: TextInputType.emailAddress),
+          _field(_emailCtrl, hint: LocaleService.tr('ct_email_hint'), keyboard: TextInputType.emailAddress),
           const SizedBox(height: 8),
-          _field(_passwordCtrl, hint: 'пароль', obscure: true),
+          _field(_passwordCtrl, hint: LocaleService.tr('ct_password_hint'), obscure: true),
         ],
       ),
     );
@@ -290,7 +290,7 @@ class _CreateTourScreenState extends State<CreateTourScreen> {
           value: _category,
           isExpanded: true,
           items: _categories
-              .map((c) => DropdownMenuItem(value: c, child: Text(c, style: AppText.work(size: 14.5))))
+              .map((c) => DropdownMenuItem(value: c, child: Text(LocaleService.categoryLabel(c), style: AppText.work(size: 14.5))))
               .toList(),
           onChanged: _submitting ? null : (v) => setState(() => _category = v ?? _category),
         ),
@@ -316,7 +316,7 @@ class _CreateTourScreenState extends State<CreateTourScreen> {
       obscureText: obscure,
       maxLines: maxLines,
       style: AppText.work(size: 14.5, color: AppColors.ink),
-      validator: (v) => (v == null || v.trim().isEmpty) ? 'Заполните поле' : null,
+      validator: (v) => (v == null || v.trim().isEmpty) ? LocaleService.tr('ct_fill_field') : null,
       decoration: InputDecoration(
         hintText: hint,
         hintStyle: AppText.work(size: 14, color: AppColors.mutedLight),

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../models/financial_summary.dart';
 import '../services/api_service.dart';
+import '../services/locale_service.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_text_styles.dart';
 
@@ -39,7 +40,7 @@ class _AdminFinanceScreenState extends State<AdminFinanceScreen> {
       });
     } else {
       setState(() {
-        _errorMessage = 'Не удалось загрузить финансовые данные платформы';
+        _errorMessage = LocaleService.tr('af_load_error');
         _isLoading = false;
       });
     }
@@ -107,8 +108,8 @@ class _AdminFinanceScreenState extends State<AdminFinanceScreen> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text('Внести финансовую проводку', style: AppText.h3.copyWith(fontSize: 18)),
-                              Text('Реклама, маркетинг, сервисы или прочие статьи', style: AppText.work(size: 13, color: AppColors.muted)),
+                              Text(LocaleService.tr('af_add_title'), style: AppText.h3.copyWith(fontSize: 18)),
+                              Text(LocaleService.tr('af_add_subtitle'), style: AppText.work(size: 13, color: AppColors.muted)),
                             ],
                           ),
                         ),
@@ -143,7 +144,7 @@ class _AdminFinanceScreenState extends State<AdminFinanceScreen> {
                                   Icon(Icons.arrow_downward_rounded, size: 16, color: isIncome ? const Color(0xFF2E7D32) : AppColors.muted),
                                   const SizedBox(width: 6),
                                   Text(
-                                    'Приход (+)',
+                                    LocaleService.tr('af_income_plus'),
                                     style: TextStyle(
                                       fontWeight: FontWeight.bold,
                                       color: isIncome ? const Color(0xFF2E7D32) : AppColors.muted,
@@ -179,7 +180,7 @@ class _AdminFinanceScreenState extends State<AdminFinanceScreen> {
                                   Icon(Icons.arrow_upward_rounded, size: 16, color: !isIncome ? AppColors.coral : AppColors.muted),
                                   const SizedBox(width: 6),
                                   Text(
-                                    'Расход (-)',
+                                    LocaleService.tr('af_expense_minus'),
                                     style: TextStyle(
                                       fontWeight: FontWeight.bold,
                                       color: !isIncome ? AppColors.coral : AppColors.muted,
@@ -195,7 +196,7 @@ class _AdminFinanceScreenState extends State<AdminFinanceScreen> {
                     const SizedBox(height: 16),
 
                     // Категория
-                    Text('Категория статьи', style: AppText.work(size: 13, weight: FontWeight.w600, color: AppColors.ink)),
+                    Text(LocaleService.tr('af_category_label'), style: AppText.work(size: 13, weight: FontWeight.w600, color: AppColors.ink)),
                     const SizedBox(height: 6),
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 14),
@@ -208,16 +209,16 @@ class _AdminFinanceScreenState extends State<AdminFinanceScreen> {
                           value: category,
                           isExpanded: true,
                           items: isIncome
-                              ? const [
-                                  DropdownMenuItem(value: 'advertising', child: Text('Реклама и промо-баннеры')),
-                                  DropdownMenuItem(value: 'featured_tour', child: Text('Топ-размещение тура агентством')),
-                                  DropdownMenuItem(value: 'other_income', child: Text('Прочие сервисные доходы')),
+                              ? [
+                                  DropdownMenuItem(value: 'advertising', child: Text(LocaleService.tr('af_cat_advertising'))),
+                                  DropdownMenuItem(value: 'featured_tour', child: Text(LocaleService.tr('af_cat_featured_tour'))),
+                                  DropdownMenuItem(value: 'other_income', child: Text(LocaleService.tr('af_cat_other_income'))),
                                 ]
-                              : const [
-                                  DropdownMenuItem(value: 'marketing', child: Text('Маркетинг и таргет реклама')),
-                                  DropdownMenuItem(value: 'operational', child: Text('Серверы, SMS и IT-инфраструктура')),
-                                  DropdownMenuItem(value: 'agency_payout', child: Text('Выплата турагентству')),
-                                  DropdownMenuItem(value: 'other_expense', child: Text('Прочие расходы платформы')),
+                              : [
+                                  DropdownMenuItem(value: 'marketing', child: Text(LocaleService.tr('af_cat_marketing'))),
+                                  DropdownMenuItem(value: 'operational', child: Text(LocaleService.tr('af_cat_operational'))),
+                                  DropdownMenuItem(value: 'agency_payout', child: Text(LocaleService.tr('af_cat_agency_payout'))),
+                                  DropdownMenuItem(value: 'other_expense', child: Text(LocaleService.tr('af_cat_other_expense'))),
                                 ],
                           onChanged: (val) {
                             if (val != null) setModalState(() => category = val);
@@ -228,12 +229,12 @@ class _AdminFinanceScreenState extends State<AdminFinanceScreen> {
                     const SizedBox(height: 14),
 
                     // Название
-                    Text('Название проводки', style: AppText.work(size: 13, weight: FontWeight.w600, color: AppColors.ink)),
+                    Text(LocaleService.tr('af_title_label'), style: AppText.work(size: 13, weight: FontWeight.w600, color: AppColors.ink)),
                     const SizedBox(height: 6),
                     TextField(
                       controller: titleCtrl,
                       decoration: InputDecoration(
-                        hintText: isIncome ? 'Например: Рекламный контракт с Отелем' : 'Например: Таргетированная реклама в Meta',
+                        hintText: isIncome ? LocaleService.tr('af_title_hint_income') : LocaleService.tr('af_title_hint_expense'),
                         filled: true,
                         fillColor: AppColors.surface,
                         border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
@@ -243,13 +244,13 @@ class _AdminFinanceScreenState extends State<AdminFinanceScreen> {
                     const SizedBox(height: 14),
 
                     // Сумма
-                    Text('Сумма (₸)', style: AppText.work(size: 13, weight: FontWeight.w600, color: AppColors.ink)),
+                    Text(LocaleService.tr('af_amount_label'), style: AppText.work(size: 13, weight: FontWeight.w600, color: AppColors.ink)),
                     const SizedBox(height: 6),
                     TextField(
                       controller: amountCtrl,
                       keyboardType: TextInputType.number,
                       decoration: InputDecoration(
-                        hintText: '50 000',
+                        hintText: LocaleService.tr('af_amount_hint'),
                         filled: true,
                         fillColor: AppColors.surface,
                         border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
@@ -259,12 +260,12 @@ class _AdminFinanceScreenState extends State<AdminFinanceScreen> {
                     const SizedBox(height: 14),
 
                     // Описание
-                    Text('Примечание / договор (необязательно)', style: AppText.work(size: 13, weight: FontWeight.w600, color: AppColors.ink)),
+                    Text(LocaleService.tr('af_note_label'), style: AppText.work(size: 13, weight: FontWeight.w600, color: AppColors.ink)),
                     const SizedBox(height: 6),
                     TextField(
                       controller: descCtrl,
                       decoration: InputDecoration(
-                        hintText: 'Номер счёта или договора...',
+                        hintText: LocaleService.tr('af_note_hint'),
                         filled: true,
                         fillColor: AppColors.surface,
                         border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
@@ -284,7 +285,7 @@ class _AdminFinanceScreenState extends State<AdminFinanceScreen> {
                                 final amount = int.tryParse(amountCtrl.text.replaceAll(' ', '')) ?? 0;
                                 if (titleCtrl.text.trim().isEmpty || amount <= 0) {
                                   ScaffoldMessenger.of(context).showSnackBar(
-                                    const SnackBar(content: Text('Укажите корректное название и сумму проводки')),
+                                    SnackBar(content: Text(LocaleService.tr('af_invalid'))),
                                   );
                                   return;
                                 }
@@ -304,13 +305,13 @@ class _AdminFinanceScreenState extends State<AdminFinanceScreen> {
                                     _loadData();
                                     ScaffoldMessenger.of(context).showSnackBar(
                                       SnackBar(
-                                        content: Text('✓ Проводка "${res.title}" успешно сохранена!'),
+                                        content: Text('${LocaleService.tr('af_saved_pre')}${res.title}${LocaleService.tr('af_saved_post')}'),
                                         backgroundColor: const Color(0xFF2E7D32),
                                       ),
                                     );
                                   } else {
                                     ScaffoldMessenger.of(context).showSnackBar(
-                                      const SnackBar(content: Text('Ошибка сохранения проводки')),
+                                      SnackBar(content: Text(LocaleService.tr('af_save_error'))),
                                     );
                                   }
                                 }
@@ -323,7 +324,7 @@ class _AdminFinanceScreenState extends State<AdminFinanceScreen> {
                         ),
                         child: isSubmitting
                             ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
-                            : Text('Внести ${isIncome ? "приход" : "расход"}', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+                            : Text(isIncome ? LocaleService.tr('af_submit_income') : LocaleService.tr('af_submit_expense'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
                       ),
                     ),
                   ],
@@ -341,14 +342,14 @@ class _AdminFinanceScreenState extends State<AdminFinanceScreen> {
     return Scaffold(
       backgroundColor: AppColors.bg,
       appBar: AppBar(
-        title: const Text('Финансовый баланс платформы', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
+        title: Text(LocaleService.tr('af_screen_title'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
         backgroundColor: Colors.white,
         foregroundColor: AppColors.ink,
         elevation: 0,
         actions: [
           IconButton(
             icon: const Icon(Icons.refresh_rounded),
-            tooltip: 'Обновить баланс',
+            tooltip: LocaleService.tr('af_refresh'),
             onPressed: _loadData,
           ),
         ],
@@ -358,7 +359,7 @@ class _AdminFinanceScreenState extends State<AdminFinanceScreen> {
         backgroundColor: AppColors.teal,
         foregroundColor: Colors.white,
         icon: const Icon(Icons.add_rounded),
-        label: const Text('Проводка', style: TextStyle(fontWeight: FontWeight.bold)),
+        label: Text(LocaleService.tr('af_fab'), style: const TextStyle(fontWeight: FontWeight.bold)),
       ),
       body: _isLoading
           ? const Center(child: CircularProgressIndicator(color: AppColors.teal))
@@ -374,7 +375,7 @@ class _AdminFinanceScreenState extends State<AdminFinanceScreen> {
                       ElevatedButton(
                         onPressed: _loadData,
                         style: ElevatedButton.styleFrom(backgroundColor: AppColors.teal, foregroundColor: Colors.white),
-                        child: const Text('Повторить'),
+                        child: Text(LocaleService.tr('af_retry')),
                       ),
                     ],
                   ),
@@ -399,7 +400,7 @@ class _AdminFinanceScreenState extends State<AdminFinanceScreen> {
 
                       // 4. Структура приходов
                       _buildBreakdownSection(
-                        title: 'Структура приходов',
+                        title: LocaleService.tr('af_income_structure'),
                         icon: Icons.trending_up_rounded,
                         color: const Color(0xFF2E7D32),
                         items: _summary?.incomeBreakdown ?? [],
@@ -409,7 +410,7 @@ class _AdminFinanceScreenState extends State<AdminFinanceScreen> {
 
                       // 5. Структура расходов
                       _buildBreakdownSection(
-                        title: 'Структура расходов',
+                        title: LocaleService.tr('af_expense_structure'),
                         icon: Icons.trending_down_rounded,
                         color: AppColors.coral,
                         items: _summary?.expenseBreakdown ?? [],
@@ -428,10 +429,10 @@ class _AdminFinanceScreenState extends State<AdminFinanceScreen> {
 
   Widget _buildPeriodSelector() {
     final periods = [
-      {'key': 'all', 'label': 'За всё время'},
-      {'key': 'month', 'label': 'Месяц'},
-      {'key': 'week', 'label': 'Неделя'},
-      {'key': 'today', 'label': 'Сегодня'},
+      {'key': 'all', 'label': LocaleService.tr('af_period_all')},
+      {'key': 'month', 'label': LocaleService.tr('af_period_month')},
+      {'key': 'week', 'label': LocaleService.tr('af_period_week')},
+      {'key': 'today', 'label': LocaleService.tr('af_period_today')},
     ];
 
     return SingleChildScrollView(
@@ -499,7 +500,7 @@ class _AdminFinanceScreenState extends State<AdminFinanceScreen> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Text('ИТОГ (ЧИСТАЯ ПРИБЫЛЬ)', style: TextStyle(color: Colors.white70, fontSize: 12, fontWeight: FontWeight.bold, letterSpacing: 0.5)),
+                  Text(LocaleService.tr('af_net_label'), style: const TextStyle(color: Colors.white70, fontSize: 12, fontWeight: FontWeight.bold, letterSpacing: 0.5)),
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                     decoration: BoxDecoration(
@@ -507,7 +508,7 @@ class _AdminFinanceScreenState extends State<AdminFinanceScreen> {
                       borderRadius: BorderRadius.circular(20),
                     ),
                     child: Text(
-                      '${s.marginPercentage}% маржинальность',
+                      '${s.marginPercentage}${LocaleService.tr('af_margin_suffix')}',
                       style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold),
                     ),
                   ),
@@ -519,9 +520,9 @@ class _AdminFinanceScreenState extends State<AdminFinanceScreen> {
                 style: const TextStyle(color: Colors.white, fontSize: 32, fontWeight: FontWeight.bold, letterSpacing: -0.5),
               ),
               const SizedBox(height: 12),
-              const Text(
-                'Свободный остаток средств на счетах маркетплейса',
-                style: TextStyle(color: Colors.white70, fontSize: 12),
+              Text(
+                LocaleService.tr('af_free_balance'),
+                style: const TextStyle(color: Colors.white70, fontSize: 12),
               ),
             ],
           ),
@@ -554,7 +555,7 @@ class _AdminFinanceScreenState extends State<AdminFinanceScreen> {
                           child: const Icon(Icons.arrow_downward_rounded, color: Color(0xFF2E7D32), size: 16),
                         ),
                         const SizedBox(width: 8),
-                        const Text('ПРИХОД', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF2E7D32))),
+                        Text(LocaleService.tr('af_income_cap'), style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF2E7D32))),
                       ],
                     ),
                     const SizedBox(height: 12),
@@ -563,7 +564,7 @@ class _AdminFinanceScreenState extends State<AdminFinanceScreen> {
                       style: const TextStyle(fontSize: 19, fontWeight: FontWeight.bold, color: Color(0xFF15803D)),
                     ),
                     const SizedBox(height: 4),
-                    const Text('Оплаты туров + реклама', style: TextStyle(fontSize: 11, color: AppColors.muted)),
+                    Text(LocaleService.tr('af_income_desc'), style: const TextStyle(fontSize: 11, color: AppColors.muted)),
                   ],
                 ),
               ),
@@ -593,7 +594,7 @@ class _AdminFinanceScreenState extends State<AdminFinanceScreen> {
                           child: const Icon(Icons.arrow_upward_rounded, color: AppColors.coral, size: 16),
                         ),
                         const SizedBox(width: 8),
-                        const Text('РАСХОД', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.coral)),
+                        Text(LocaleService.tr('af_expense_cap'), style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.coral)),
                       ],
                     ),
                     const SizedBox(height: 12),
@@ -602,7 +603,7 @@ class _AdminFinanceScreenState extends State<AdminFinanceScreen> {
                       style: const TextStyle(fontSize: 19, fontWeight: FontWeight.bold, color: AppColors.coral),
                     ),
                     const SizedBox(height: 4),
-                    const Text('Выплаты агентствам + блогеры', style: TextStyle(fontSize: 11, color: AppColors.muted)),
+                    Text(LocaleService.tr('af_expense_desc'), style: const TextStyle(fontSize: 11, color: AppColors.muted)),
                   ],
                 ),
               ),
@@ -632,12 +633,12 @@ class _AdminFinanceScreenState extends State<AdminFinanceScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text('Динамика баланса (7 дней)', style: AppText.h3.copyWith(fontSize: 16)),
+              Text(LocaleService.tr('af_chart_title'), style: AppText.h3.copyWith(fontSize: 16)),
               Row(
                 children: [
-                  _legendDot(const Color(0xFF2E7D32), 'Приход'),
+                  _legendDot(const Color(0xFF2E7D32), LocaleService.tr('af_legend_income')),
                   const SizedBox(width: 10),
-                  _legendDot(AppColors.coral, 'Расход'),
+                  _legendDot(AppColors.coral, LocaleService.tr('af_legend_expense')),
                 ],
               ),
             ],
@@ -725,7 +726,7 @@ class _AdminFinanceScreenState extends State<AdminFinanceScreen> {
           ),
           const SizedBox(height: 16),
           if (items.isEmpty)
-            const Text('Нет данных за выбранный период', style: TextStyle(color: AppColors.muted, fontSize: 13))
+            Text(LocaleService.tr('af_no_period_data'), style: const TextStyle(color: AppColors.muted, fontSize: 13))
           else
             ...items.map((item) {
               return Padding(
@@ -775,16 +776,16 @@ class _AdminFinanceScreenState extends State<AdminFinanceScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text('Журнал финансовых проводок', style: AppText.h3.copyWith(fontSize: 16)),
-              Text('Всего: ${list.length}', style: const TextStyle(fontSize: 12, color: AppColors.muted)),
+              Text(LocaleService.tr('af_log_title'), style: AppText.h3.copyWith(fontSize: 16)),
+              Text('${LocaleService.tr('af_total_prefix')}${list.length}', style: const TextStyle(fontSize: 12, color: AppColors.muted)),
             ],
           ),
           const SizedBox(height: 14),
           if (list.isEmpty)
-            const Center(
+            Center(
               child: Padding(
-                padding: EdgeInsets.all(16),
-                child: Text('Операции не найдены', style: TextStyle(color: AppColors.muted)),
+                padding: const EdgeInsets.all(16),
+                child: Text(LocaleService.tr('af_no_ops'), style: const TextStyle(color: AppColors.muted)),
               ),
             )
           else
@@ -820,7 +821,7 @@ class _AdminFinanceScreenState extends State<AdminFinanceScreen> {
                         children: [
                           Text(tx.title, style: AppText.sora(size: 13, weight: FontWeight.w700), maxLines: 1, overflow: TextOverflow.ellipsis),
                           const SizedBox(height: 2),
-                          Text('${tx.description ?? "Транзакция"} • $dateStr', style: AppText.work(size: 11, color: AppColors.muted)),
+                          Text('${tx.description ?? LocaleService.tr('af_tx_fallback')} • $dateStr', style: AppText.work(size: 11, color: AppColors.muted)),
                         ],
                       ),
                     ),
