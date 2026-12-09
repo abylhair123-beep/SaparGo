@@ -131,6 +131,17 @@ class _AuthScreenState extends State<AuthScreen> {
   // ==================== ОБРАБОТЧИКИ ====================
 
   Future<void> _handleLogin() async {
+    // Пароль обязателен: без него нельзя войти ни в один аккаунт.
+    final emailError = validateEmailInput(_emailController.text);
+    if (emailError != null) {
+      setState(() => _errorMessage = emailError);
+      return;
+    }
+    if (_passwordController.text.isEmpty) {
+      setState(() => _errorMessage = LocaleService.tr('val_password_enter'));
+      return;
+    }
+
     setState(() {
       _isLoading = true;
       _errorMessage = null;

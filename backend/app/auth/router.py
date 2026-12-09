@@ -259,6 +259,12 @@ def login(request: Request, login_data: UserLogin, db: Session = Depends(get_db)
 def login_oauth(request: Request, form_data: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(get_db)):
     clean_email = form_data.username.lower().strip()
     client_ip = request.client.host if request.client else "unknown"
+    # Пароль обязателен: пустой пароль не должен давать доступ ни к одному аккаунту.
+    if not form_data.password or not form_data.password.strip():
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Неверный email или пароль",
+        )
     user = db.query(User).filter(User.email == clean_email).first()
     if not user or not verify_password(form_data.password, user.hashed_password):
         log_audit_event(

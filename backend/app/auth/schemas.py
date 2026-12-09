@@ -1,6 +1,14 @@
 from datetime import datetime
 from typing import List, Optional
-from pydantic import BaseModel, EmailStr, Field
+from pydantic import BaseModel, EmailStr, Field, field_validator
+
+
+def _require_non_empty_password(value: str) -> str:
+    """Пароль обязателен. Пустой или состоящий из пробелов пароль недопустим —
+    иначе можно было бы зарегистрироваться/войти без пароля."""
+    if value is None or not value.strip():
+        raise ValueError("Пароль обязателен")
+    return value
 
 
 class UserBase(BaseModel):
@@ -19,10 +27,14 @@ class UserRegister(UserBase):
     password: str
     agency_name: Optional[str] = Field(default=None, alias="agencyName")
 
+    _validate_password = field_validator("password")(_require_non_empty_password)
+
 
 class UserLogin(BaseModel):
     email: EmailStr
     password: str
+
+    _validate_password = field_validator("password")(_require_non_empty_password)
 
 
 class Token(BaseModel):

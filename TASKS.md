@@ -75,8 +75,8 @@
 - [ ] **[OPS]** Публичная ссылка на Политику конфиденциальности (URL на сайте, не только в приложении) — обязательна для обоих сторов.
 - [ ] **[OPS]** Указать, что оплата туров идёт через Kaspi/Halyk (реальные услуги — освобождены от Apple IAP, задекларировать корректно).
 - [ ] **[OPS]** Для iOS-сборки нужен Mac (аренда MacStadium / macincloud) — Flutter iOS собирается только на macOS.
-- [ ] **[FE]** Поднять версию `0.1.0` → `1.0.0+1` в `pubspec.yaml` перед релизом.
-- [ ] **[FE]** Проверить на устройстве единое имя приложения `SAPAR` (Android и iOS).
+- [x] **[FE]** Версия поднята `0.1.0` → `1.0.0+1` в `pubspec.yaml`.
+- [x] **[FE]** Имя приложения `SAPAR` на обеих платформах (Android `label`, iOS `CFBundleDisplayName`). `CFBundleName` оставлен `turfirm` (внутреннее, не видно пользователю).
 - [ ] **[Android]** Adaptive icon (foreground + background, `mipmap-anydpi-v26`) и monochrome для themed-иконок Android 12+ — сейчас только статичный `ic_launcher.png` 192×192.
 
 ---
