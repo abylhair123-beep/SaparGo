@@ -62,6 +62,15 @@ def ensure_marketing_schema(db: Session) -> None:
     db.execute(text(
         "CREATE INDEX IF NOT EXISTS ix_payments_ticket_booking_id ON payments (ticket_booking_id)"
     ))
+    # Билеты авиа/ЖД: условия тарифа, данные пассажиров и выписка билета администратором
+    db.execute(text("ALTER TABLE ticket_flights ADD COLUMN IF NOT EXISTS fare_rules TEXT"))
+    for col, ddl in (
+        ("passengers", "JSON"),
+        ("ticket_file_url", "VARCHAR(500)"),
+        ("admin_note", "TEXT"),
+        ("issued_at", "TIMESTAMP"),
+    ):
+        db.execute(text(f"ALTER TABLE ticket_bookings ADD COLUMN IF NOT EXISTS {col} {ddl}"))
     # Скрытие агентств (демо-данные) из публичных списков
     db.execute(text("ALTER TABLE agencies ADD COLUMN IF NOT EXISTS is_hidden BOOLEAN DEFAULT FALSE NOT NULL"))
     # Скидки по промокоду/коду блогера, учтённые в сумме брони
@@ -103,6 +112,8 @@ def _fix_referral_rewards_credited_before_payment(db: Session) -> None:
 DEMO_AGENCY_IDS = ("agn-turan-travel", "agn-voyage-asia", "agn-nomad-explore")
 DEMO_USER_EMAILS = ("turan@sapar.kz", "voyage@sapar.kz", "aigerim@mail.kz")
 DEMO_REFERRAL_CODES = ("TRAVEL_KZ", "SAPAR_SPECIAL")
+# Демо-рейсы и поезда из seed_tickets: на бою снимаются с продажи
+DEMO_TICKET_FLIGHT_IDS = ("FLT-KC853", "FLT-IQ411", "FLT-KC915", "FLT-IQ505", "FLT-DV703", "TRN-001X", "TRN-011T")
 
 
 def retire_demo_data(db: Session) -> None:
@@ -138,6 +149,15 @@ def retire_demo_data(db: Session) -> None:
     ).all():
         partner.is_active = False
         logger.info("[demo] демо-код блогера %s отключён", partner.code)
+        changed = True
+
+    hidden_flights = (
+        db.query(TicketFlight)
+        .filter(TicketFlight.id.in_(DEMO_TICKET_FLIGHT_IDS), TicketFlight.is_active.is_(True))
+        .update({TicketFlight.is_active: False}, synchronize_session=False)
+    )
+    if hidden_flights:
+        logger.info("[demo] снято с продажи демо-рейсов/поездов: %s", hidden_flights)
         changed = True
 
     if changed:

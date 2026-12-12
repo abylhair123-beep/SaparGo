@@ -21,6 +21,7 @@ class TicketFlight {
   final int availableSeats;
   final String? aircraftOrTrainModel;
   final String provider;
+  final String? fareRules;
 
   const TicketFlight({
     required this.id,
@@ -45,6 +46,7 @@ class TicketFlight {
     required this.availableSeats,
     this.aircraftOrTrainModel,
     required this.provider,
+    this.fareRules,
   });
 
   factory TicketFlight.fromJson(Map<String, dynamic> json) {
@@ -75,6 +77,7 @@ class TicketFlight {
       availableSeats: (json['available_seats'] as num?)?.toInt() ?? 0,
       aircraftOrTrainModel: json['aircraft_or_train_model'] as String?,
       provider: json['provider'] as String? ?? 'sapar_charter',
+      fareRules: json['fare_rules'] as String?,
     );
   }
 
@@ -123,6 +126,7 @@ class TicketBooking {
   final String ticketNumber;
   final String? pnrCode;
   final String? seatNumbers;
+  final String? ticketFileUrl;
   final DateTime createdAt;
 
   const TicketBooking({
@@ -140,6 +144,7 @@ class TicketBooking {
     required this.ticketNumber,
     this.pnrCode,
     this.seatNumbers,
+    this.ticketFileUrl,
     required this.createdAt,
   });
 
@@ -155,10 +160,11 @@ class TicketBooking {
       passengersCount: (json['passengers_count'] as num?)?.toInt() ?? 1,
       totalPrice: (json['total_price'] as num?)?.toInt() ?? 0,
       paymentMethod: json['payment_method'] as String? ?? 'Kaspi Pay',
-      status: json['status'] as String? ?? 'paid',
+      status: json['status'] as String? ?? 'pending',
       ticketNumber: json['ticket_number'] as String? ?? '',
       pnrCode: json['pnr_code'] as String? ?? json['ticket_number'] as String? ?? '',
       seatNumbers: json['seat_numbers'] as String? ?? json['seat_number'] as String?,
+      ticketFileUrl: json['ticket_file_url'] as String?,
       createdAt: json['created_at'] != null
           ? DateTime.tryParse(json['created_at'] as String) ?? DateTime.now()
           : DateTime.now(),
@@ -166,11 +172,17 @@ class TicketBooking {
   }
 
   String get seatNumber => seatNumbers ?? '';
+
+  /// Билет выписан администратором: есть настоящий номер билета от перевозчика.
+  bool get isIssued => status == 'issued' && ticketNumber.isNotEmpty;
+
   String get statusLabel {
     switch (status) {
+      case 'issued':
+        return 'Выписан';
       case 'confirmed':
       case 'paid':
-        return 'Подтверждён';
+        return 'Оплачен, оформляется';
       case 'cancelled':
         return 'Отменён';
       case 'pending':

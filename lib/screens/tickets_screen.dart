@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../models/ticket_model.dart';
 import '../services/api_service.dart';
 import '../services/locale_service.dart';
@@ -777,9 +778,46 @@ class _TicketsScreenState extends State<TicketsScreen> with SingleTickerProvider
     );
   }
 
+  String _ticketStatusBadge(String status) {
+    switch (status) {
+      case 'pending':
+        return LocaleService.tr('tkt_status_pending');
+      case 'paid':
+      case 'confirmed':
+        return LocaleService.tr('tkt_status_paid');
+      case 'issued':
+        return LocaleService.tr('tkt_status_issued');
+      case 'cancelled':
+        return LocaleService.tr('tkt_status_cancelled');
+      default:
+        return status.toUpperCase();
+    }
+  }
+
+  Future<void> _openTicketFile(TicketBooking booking) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final url = booking.ticketFileUrl;
+    if (booking.isIssued && url != null && url.isNotEmpty) {
+      final uri = Uri.tryParse(url);
+      if (uri != null && await launchUrl(uri, webOnlyWindowName: '_blank')) return;
+    }
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(booking.isIssued
+            ? '${LocaleService.tr('ticket_number')}: ${booking.ticketNumber}'
+            : LocaleService.tr('tkt_not_issued_yet')),
+        backgroundColor: AppColors.teal,
+      ),
+    );
+  }
+
   Widget _buildTicketVoucherCard(TicketBooking booking) {
     final flight = booking.flight;
     final isTrain = flight?.transportType == 'train';
+    final isCancelled = booking.status == 'cancelled';
+    final headerColor = isCancelled
+        ? AppColors.muted
+        : (isTrain ? const Color(0xFF1565C0) : AppColors.teal);
 
     return Container(
       margin: const EdgeInsets.only(bottom: 14),
@@ -801,7 +839,7 @@ class _TicketsScreenState extends State<TicketsScreen> with SingleTickerProvider
           Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: isTrain ? const Color(0xFF1565C0) : AppColors.teal,
+              color: headerColor,
               borderRadius: const BorderRadius.vertical(top: Radius.circular(19)),
             ),
             child: Row(
@@ -824,7 +862,7 @@ class _TicketsScreenState extends State<TicketsScreen> with SingleTickerProvider
                     borderRadius: BorderRadius.circular(6),
                   ),
                   child: Text(
-                    LocaleService.tr('paid_caps'),
+                    _ticketStatusBadge(booking.status),
                     style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 10),
                   ),
                 ),
@@ -845,14 +883,17 @@ class _TicketsScreenState extends State<TicketsScreen> with SingleTickerProvider
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(LocaleService.tr('ticket_number'), style: const TextStyle(fontSize: 10, color: AppColors.muted)),
-                        Text(booking.ticketNumber, style: AppText.sora(size: 13, weight: FontWeight.w700)),
+                        Text(
+                          booking.ticketNumber.isNotEmpty ? booking.ticketNumber : LocaleService.tr('tkt_number_pending'),
+                          style: AppText.sora(size: 13, weight: FontWeight.w700),
+                        ),
                       ],
                     ),
                     Column(
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
                         Text(LocaleService.tr('flight_train'), style: const TextStyle(fontSize: 10, color: AppColors.muted)),
-                        Text(flight?.flightNumber ?? 'KC-853', style: AppText.sora(size: 13, weight: FontWeight.w700)),
+                        Text(flight?.flightNumber ?? '—', style: AppText.sora(size: 13, weight: FontWeight.w700)),
                       ],
                     ),
                   ],
@@ -863,9 +904,9 @@ class _TicketsScreenState extends State<TicketsScreen> with SingleTickerProvider
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text(flight?.departureCity ?? 'Алматы', style: AppText.sora(size: 15, weight: FontWeight.w700)),
+                    Text(flight?.departureCity ?? '—', style: AppText.sora(size: 15, weight: FontWeight.w700)),
                     const Icon(Icons.arrow_forward_rounded, color: AppColors.teal, size: 18),
-                    Text(flight?.arrivalCity ?? 'Астана', style: AppText.sora(size: 15, weight: FontWeight.w700)),
+                    Text(flight?.arrivalCity ?? '—', style: AppText.sora(size: 15, weight: FontWeight.w700)),
                   ],
                 ),
                 const SizedBox(height: 10),
@@ -885,7 +926,7 @@ class _TicketsScreenState extends State<TicketsScreen> with SingleTickerProvider
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
                         Text(LocaleService.tr('seat'), style: const TextStyle(fontSize: 10, color: AppColors.muted)),
-                        Text(booking.seatNumbers ?? '14A', style: AppText.sora(size: 12.5, weight: FontWeight.w700, color: AppColors.teal)),
+                        Text((booking.seatNumbers ?? '').isNotEmpty ? booking.seatNumbers! : '—', style: AppText.sora(size: 12.5, weight: FontWeight.w700, color: AppColors.teal)),
                       ],
                     ),
                   ],
@@ -901,14 +942,7 @@ class _TicketsScreenState extends State<TicketsScreen> with SingleTickerProvider
                       style: AppText.sora(size: 16, weight: FontWeight.w800, color: AppColors.ink),
                     ),
                     OutlinedButton.icon(
-                      onPressed: () {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text('${LocaleService.tr('receipt_ready_prefix')} #${booking.ticketNumber} ${LocaleService.tr('receipt_ready_suffix')}'),
-                            backgroundColor: AppColors.teal,
-                          ),
-                        );
-                      },
+                      onPressed: () => _openTicketFile(booking),
                       icon: const Icon(Icons.download_rounded, size: 16, color: AppColors.teal),
                       label: Text(LocaleService.tr('route_receipt'), style: const TextStyle(fontSize: 12, color: AppColors.teal)),
                       style: OutlinedButton.styleFrom(
@@ -950,6 +984,13 @@ class _TicketBookingSheetState extends State<_TicketBookingSheet> {
   final _emailCtrl = TextEditingController(
       text: ApiService.currentUser?.email.isNotEmpty == true ? ApiService.currentUser!.email : '');
   final _docCtrl = TextEditingController();
+  // Пассажиры 2..N (первый — поля выше) и даты рождения всех пассажиров
+  late final List<TextEditingController> _paxNameCtrls =
+      List.generate(widget.passengersCount - 1, (_) => TextEditingController());
+  late final List<TextEditingController> _paxDocCtrls =
+      List.generate(widget.passengersCount - 1, (_) => TextEditingController());
+  late final List<TextEditingController> _birthCtrls =
+      List.generate(widget.passengersCount, (_) => TextEditingController());
 
   String _paymentMethod = 'Kaspi Pay';
   bool _isSubmitting = false;
@@ -961,7 +1002,27 @@ class _TicketBookingSheetState extends State<_TicketBookingSheet> {
     _phoneCtrl.dispose();
     _emailCtrl.dispose();
     _docCtrl.dispose();
+    for (final c in [..._paxNameCtrls, ..._paxDocCtrls, ..._birthCtrls]) {
+      c.dispose();
+    }
     super.dispose();
+  }
+
+  /// ДД.ММ.ГГГГ -> ГГГГ-ММ-ДД (как ждёт сервер); пусто или ошибка -> null
+  String? _isoBirthDate(String raw) {
+    final m = RegExp(r'^(\d{1,2})\.(\d{1,2})\.(\d{4})$').firstMatch(raw.trim());
+    if (m == null) return null;
+    final d = m.group(1)!.padLeft(2, '0');
+    final mo = m.group(2)!.padLeft(2, '0');
+    return '${m.group(3)}-$mo-$d';
+  }
+
+  Widget _field(TextEditingController c, String label, {TextInputType? keyboard}) {
+    return TextField(
+      controller: c,
+      keyboardType: keyboard,
+      decoration: InputDecoration(labelText: label, border: const OutlineInputBorder(), isDense: true),
+    );
   }
 
   Future<void> _submitBooking() async {
@@ -975,6 +1036,20 @@ class _TicketBookingSheetState extends State<_TicketBookingSheet> {
         SnackBar(content: Text(LocaleService.tr('fill_all_passenger'))),
       );
       return;
+    }
+    final passengers = <Map<String, String?>>[
+      {'full_name': name, 'document_number': doc, 'birth_date': _isoBirthDate(_birthCtrls[0].text)},
+    ];
+    for (var i = 0; i < _paxNameCtrls.length; i++) {
+      final paxName = _paxNameCtrls[i].text.trim();
+      final paxDoc = _paxDocCtrls[i].text.trim();
+      if (paxName.length < 3 || paxDoc.length < 4) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(LocaleService.tr('tkt_fill_all_pax'))),
+        );
+        return;
+      }
+      passengers.add({'full_name': paxName, 'document_number': paxDoc, 'birth_date': _isoBirthDate(_birthCtrls[i + 1].text)});
     }
 
     if (!_termsAccepted) {
@@ -996,6 +1071,7 @@ class _TicketBookingSheetState extends State<_TicketBookingSheet> {
       customerEmail: email,
       documentNumber: doc,
       passengersCount: widget.passengersCount,
+      passengers: passengers,
     );
 
     if (!mounted) return;
@@ -1003,7 +1079,7 @@ class _TicketBookingSheetState extends State<_TicketBookingSheet> {
 
     if (res == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(LocaleService.tr('ticket_booking_failed'))),
+        SnackBar(content: Text(ApiService.lastTicketError ?? LocaleService.tr('ticket_booking_failed'))),
       );
       return;
     }
@@ -1040,9 +1116,9 @@ class _TicketBookingSheetState extends State<_TicketBookingSheet> {
         navigator.pop();
         messenger.showSnackBar(
           SnackBar(
-            content: Text('🎉 Билет #${res.ticketNumber} оплачен! Места: ${res.seatNumbers}'),
+            content: Text('🎉 ${LocaleService.tr('tkt_paid_issuing')}'),
             backgroundColor: AppColors.teal,
-            duration: const Duration(seconds: 4),
+            duration: const Duration(seconds: 6),
           ),
         );
       },
@@ -1078,6 +1154,22 @@ class _TicketBookingSheetState extends State<_TicketBookingSheet> {
               '${widget.flight.carrierName} • ${widget.flight.departureCity} ➔ ${widget.flight.arrivalCity}',
               style: AppText.work(size: 12.5, color: AppColors.muted),
             ),
+            if ((widget.flight.fareRules ?? '').isNotEmpty) ...[
+              const SizedBox(height: 10),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF8FAFC),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: AppColors.border),
+                ),
+                child: Text(
+                  '${LocaleService.tr('tkt_fare_rules')}: ${widget.flight.fareRules}',
+                  style: const TextStyle(fontSize: 11.5, color: AppColors.ink, height: 1.4),
+                ),
+              ),
+            ],
             const SizedBox(height: 16),
 
             // Данные пассажира
@@ -1099,6 +1191,18 @@ class _TicketBookingSheetState extends State<_TicketBookingSheet> {
               ),
             ),
             const SizedBox(height: 10),
+            _field(_birthCtrls[0], LocaleService.tr('tkt_birth_date'), keyboard: TextInputType.datetime),
+            const SizedBox(height: 10),
+            for (var i = 0; i < _paxNameCtrls.length; i++) ...[
+              Text('${LocaleService.tr('tkt_passenger_n')} ${i + 2}', style: AppText.sora(size: 13, weight: FontWeight.w600)),
+              const SizedBox(height: 6),
+              _field(_paxNameCtrls[i], LocaleService.tr('passenger_name_doc')),
+              const SizedBox(height: 8),
+              _field(_paxDocCtrls[i], LocaleService.tr('iin_passport')),
+              const SizedBox(height: 8),
+              _field(_birthCtrls[i + 1], LocaleService.tr('tkt_birth_date'), keyboard: TextInputType.datetime),
+              const SizedBox(height: 12),
+            ],
             Row(
               children: [
                 Expanded(

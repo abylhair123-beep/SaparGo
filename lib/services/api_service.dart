@@ -2080,6 +2080,9 @@ class ApiService {
     return [];
   }
 
+  /// Текст ошибки последнего оформления билета (от сервера), если есть
+  static String? lastTicketError;
+
   /// Оформление и оплата билета
   static Future<TicketBooking?> bookTicket({
     required String flightId,
@@ -2089,7 +2092,9 @@ class ApiService {
     required String documentNumber,
     int passengersCount = 1,
     String paymentMethod = 'Kaspi Pay',
+    List<Map<String, String?>>? passengers,
   }) async {
+    lastTicketError = null;
     try {
       final uri = Uri.parse('$baseUrl/tickets/book');
       final body = {
@@ -2100,6 +2105,7 @@ class ApiService {
         'document_number': documentNumber,
         'passengers_count': passengersCount,
         'payment_method': paymentMethod,
+        if (passengers != null) 'passengers': passengers,
       };
 
       final response = await http
@@ -2110,6 +2116,10 @@ class ApiService {
         final json = jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
         return TicketBooking.fromJson(json);
       }
+      try {
+        final err = jsonDecode(utf8.decode(response.bodyBytes));
+        if (err is Map && err['detail'] is String) lastTicketError = err['detail'] as String;
+      } catch (_) {}
     } catch (e) {
       debugPrint('[ApiService] bookTicket error: $e');
     }
