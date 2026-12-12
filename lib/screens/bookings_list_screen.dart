@@ -4,6 +4,7 @@ import '../services/api_service.dart';
 import '../services/locale_service.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_text_styles.dart';
+import '../widgets/booking_documents.dart';
 
 class BookingsListScreen extends StatefulWidget {
   const BookingsListScreen({super.key});
@@ -194,7 +195,7 @@ class _BookingsListScreenState extends State<BookingsListScreen> {
   }
 
   Widget _bookingCard(BookingResult b) {
-    final isPaid = b.status.toLowerCase() == 'paid';
+    final isPaid = b.isPaid;
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -284,6 +285,8 @@ class _BookingsListScreenState extends State<BookingsListScreen> {
               ),
             ],
           ),
+          // Билеты, которые турфирма выдала после оплаты
+          BookingDocumentsSection(booking: b),
         ],
       ),
     );

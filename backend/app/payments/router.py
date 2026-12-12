@@ -17,8 +17,6 @@ from app.dependencies import get_current_admin, get_current_user_optional
 from app.payments.models import Payment, XPaymentWebhookDelivery
 from app.payments.providers import get_payment_provider
 from app.tickets.models import TICKET_PAID_STATUSES, TicketBooking
-from app.tickets.notifications import notify_ticket_paid
-from app.tickets.sales import sales_open
 from app.payments.providers.xpayment import XPaymentError, XPaymentProvider
 from app.payments.schemas import (
     PaymentInitiateRequest,
@@ -103,8 +101,6 @@ def _set_order_status(db: Session, payment: Payment, booking_status: str) -> Non
         elif booking_status == "cancelled" and was_paid and ticket.flight:
             ticket.flight.available_seats += ticket.passengers_count
         ticket.status = booking_status
-        if booking_status == "paid":
-            notify_ticket_paid(ticket)
 
 
 _XPAYMENT_ERROR_TEXTS = {
@@ -187,14 +183,13 @@ def initiate_payment(
         amount = booking.total_price
         description = f"Оплата тура по брони #{booking.id}"
     elif req.ticket_booking_id:
-        ticket = db.query(TicketBooking).filter(TicketBooking.id == req.ticket_booking_id).first()
-        if not ticket:
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Билет не найден")
-        order = ticket
-        amount = ticket.total_price
-        description = f"Оплата билета #{ticket.id}"
+        # Продажа авиа/ЖД билетов на сайте отключена: билеты выдают турфирмы к оплаченной брони тура
+        raise HTTPException(
+            status_code=status.HTTP_410_GONE,
+            detail="Продажа отдельных билетов отключена. Билеты выдаёт турфирма после оплаты тура.",
+        )
     else:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Укажите bookingId или ticketBookingId")
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Укажите bookingId")
 
     # Покупка только для зарегистрированных: гостевые заказы (без аккаунта) не оплачиваются.
     if order.user_id is None:
@@ -210,19 +205,6 @@ def initiate_payment(
 
     if order.status in ("paid", "confirmed", "voucher_issued", "completed", "issued"):
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Заказ уже оплачен")
-    if ticket is not None:
-        if ticket.status == "cancelled":
-            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Заказ билета отменён — оформите новый")
-        flight = ticket.flight
-        if flight is None or not flight.is_active:
-            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Рейс снят с продажи")
-        if not sales_open(flight):
-            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Продажа на этот рейс уже закрыта")
-        if flight.available_seats < ticket.passengers_count:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail=f"Недостаточно свободных мест: осталось {flight.available_seats}",
-            )
     if booking is not None and not seats_available(booking):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,

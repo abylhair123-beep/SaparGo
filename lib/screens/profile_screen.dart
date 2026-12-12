@@ -19,7 +19,6 @@ import 'notification_settings_screen.dart';
 import 'partner_dashboard_screen.dart';
 import 'payment_methods_screen.dart';
 import 'support_care_screen.dart';
-import 'tickets_screen.dart';
 
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key});
@@ -642,17 +641,6 @@ class _AuthenticatedView extends StatelessWidget {
           onTap: () {
             Navigator.of(context).push(
               MaterialPageRoute(builder: (_) => const BookingsListScreen()),
-            );
-          },
-        ),
-        const SizedBox(height: 10),
-        _menuTile(
-          icon: Icons.airplane_ticket_outlined,
-          title: LocaleService.tr('menu_tickets_title'),
-          subtitle: LocaleService.tr('menu_tickets_sub'),
-          onTap: () {
-            Navigator.of(context).push(
-              MaterialPageRoute(builder: (_) => const TicketsScreen()),
             );
           },
         ),

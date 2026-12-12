@@ -1,7 +1,7 @@
 from datetime import datetime, timedelta, timezone
 from typing import List, Optional
 import uuid
-from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
+from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPException, Query, Request, Response, UploadFile, status
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
@@ -20,12 +20,17 @@ from app.agencies.schemas import (
     AgencyUpdate,
 )
 from app.auth.models import User
-from app.bookings.models import Booking
+from app.bookings.models import BOOKING_DOCUMENT_KINDS, Booking, BookingDocument
+from app.bookings.seats import SEAT_HOLDING_STATUSES
 from app.bookings.router import _booking_to_response
 from app.bookings.schemas import BookingResponse
 from app.core.audit import log_audit_event
 from app.database import get_db
 from app.dependencies import get_current_agency_user, get_current_user
+from app.notifications.service import BookingDocumentsNotificationData, notify_booking_documents
+from app.storage.providers import get_storage_provider
+from app.storage.router import _absolute_url
+from app.storage.service import UploadValidationError, save_document
 from app.tours.models import Tour
 from app.tours.router import _tour_to_response
 from app.tours.schemas import TourCreate, TourResponse, TourUpdate
@@ -293,6 +298,149 @@ def update_agency_booking_status(
         resource="bookings",
         user_id=current_user.id,
         details={"booking_id": booking.id, "old_status": old_status, "new_status": payload.status},
+    )
+    return _booking_to_response(booking)
+
+
+# --- Билеты и документы клиенту по оплаченной брони ---
+
+
+def _agency_booking(booking_id: str, current_user: User, db: Session) -> Booking:
+    agency = _get_user_agency(current_user, db)
+    query = db.query(Booking).filter(Booking.id == booking_id)
+    if current_user.role != "admin":
+        query = query.filter(Booking.agency_id == agency.id)
+    booking = query.first()
+    if not booking:
+        raise HTTPException(status_code=404, detail="Бронирование не найдено в вашем агентстве")
+    return booking
+
+
+def _documents_snapshot(booking: Booking, docs: List[BookingDocument]) -> BookingDocumentsNotificationData:
+    return BookingDocumentsNotificationData(
+        booking_id=booking.id,
+        customer_name=booking.customer_name,
+        customer_email=booking.customer_email,
+        tour_title=booking.tour.title if booking.tour else booking.tour_id,
+        agency_name=booking.agency_rel.name if booking.agency_rel else "",
+        documents=[
+            {
+                "kind": d.kind,
+                "title": d.title,
+                "ticket_number": d.ticket_number,
+                "passenger_name": d.passenger_name,
+                "file_url": d.file_url,
+            }
+            for d in docs
+        ],
+    )
+
+
+def _clean(value: Optional[str], limit: int) -> Optional[str]:
+    value = (value or "").strip()
+    return value[:limit] or None
+
+
+@router.post("/me/bookings/{booking_id}/documents", response_model=BookingResponse, status_code=status.HTTP_201_CREATED)
+async def add_booking_document(
+    booking_id: str,
+    request: Request,
+    background_tasks: BackgroundTasks,
+    kind: str = Form("air_ticket", description="air_ticket, train_ticket, voucher, insurance, visa, other"),
+    title: Optional[str] = Form(None, description="Например: Алматы → Анталья, 12.01, KC-915"),
+    ticket_number: Optional[str] = Form(None, description="Номер билета / брони у перевозчика"),
+    passenger_name: Optional[str] = Form(None, description="ФИО пассажира"),
+    url: Optional[str] = Form(None, description="Ссылка на билет, если файл хранится в другом месте"),
+    notify_customer: bool = Form(True, description="Отправить клиенту письмо"),
+    file: Optional[UploadFile] = File(None, description="PDF или фото билета"),
+    current_user: User = Depends(get_current_agency_user),
+    db: Session = Depends(get_db),
+):
+    """Турфирма выдаёт клиенту билет (или ваучер, страховку) по оплаченной брони.
+    Нужен файл (PDF/JPG/PNG) или ссылка, или хотя бы номер билета."""
+    booking = _agency_booking(booking_id, current_user, db)
+    if booking.status not in SEAT_HOLDING_STATUSES:
+        raise HTTPException(
+            status_code=400,
+            detail="Билеты можно выдать только по оплаченной брони (оплата ещё не поступила или бронь отменена)",
+        )
+    if kind not in BOOKING_DOCUMENT_KINDS:
+        raise HTTPException(status_code=400, detail=f"Тип документа: одно из {', '.join(BOOKING_DOCUMENT_KINDS)}")
+
+    link = _clean(url, 1000)
+    if link and not link.lower().startswith(("https://", "http://")):
+        raise HTTPException(status_code=400, detail="Ссылка на билет должна начинаться с https://")
+
+    file_url, file_key = link, None
+    if file is not None and (file.filename or file.size):
+        data = await file.read()
+        try:
+            result = save_document(data=data, content_type=file.content_type or "", filename=file.filename or "")
+        except UploadValidationError as e:
+            raise HTTPException(status_code=400, detail=str(e))
+        file_url, file_key = _absolute_url(request, result.url), result.key
+
+    number = _clean(ticket_number, 100)
+    if not file_url and not number:
+        raise HTTPException(status_code=400, detail="Прикрепите файл билета, ссылку или укажите номер билета")
+
+    doc = BookingDocument(
+        booking_id=booking.id,
+        kind=kind,
+        title=_clean(title, 255),
+        ticket_number=number,
+        passenger_name=_clean(passenger_name, 255),
+        file_url=file_url,
+        file_key=file_key,
+        created_by=current_user.id,
+        created_at=datetime.now(timezone.utc),
+    )
+    db.add(doc)
+    db.commit()
+    db.refresh(booking)
+
+    log_audit_event(
+        db,
+        action="BOOKING_DOCUMENT_ADDED",
+        resource="bookings",
+        user_id=current_user.id,
+        details={"booking_id": booking.id, "document_id": doc.id, "kind": kind},
+    )
+    if notify_customer:
+        background_tasks.add_task(notify_booking_documents, _documents_snapshot(booking, [doc]))
+    return _booking_to_response(booking)
+
+
+@router.delete("/me/bookings/{booking_id}/documents/{document_id}", response_model=BookingResponse)
+def delete_booking_document(
+    booking_id: str,
+    document_id: str,
+    current_user: User = Depends(get_current_agency_user),
+    db: Session = Depends(get_db),
+):
+    """Удалить ошибочно выданный билет/документ (файл тоже удаляется из хранилища)."""
+    booking = _agency_booking(booking_id, current_user, db)
+    doc = (
+        db.query(BookingDocument)
+        .filter(BookingDocument.id == document_id, BookingDocument.booking_id == booking.id)
+        .first()
+    )
+    if not doc:
+        raise HTTPException(status_code=404, detail="Документ не найден")
+    if doc.file_key:
+        try:
+            get_storage_provider().delete(doc.file_key)
+        except Exception:
+            pass  # файл мог быть уже удалён — запись всё равно убираем
+    db.delete(doc)
+    db.commit()
+    db.refresh(booking)
+    log_audit_event(
+        db,
+        action="BOOKING_DOCUMENT_DELETED",
+        resource="bookings",
+        user_id=current_user.id,
+        details={"booking_id": booking.id, "document_id": document_id},
     )
     return _booking_to_response(booking)
 

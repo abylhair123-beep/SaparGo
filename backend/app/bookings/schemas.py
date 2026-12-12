@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import Optional
+from typing import List, Optional
 from pydantic import BaseModel, Field
 
 
@@ -23,6 +23,21 @@ class BookingStatusUpdate(BaseModel):
     status: str  # "pending", "confirmed", "paid", "cancelled"
 
 
+class BookingDocumentResponse(BaseModel):
+    id: str
+    kind: str
+    title: Optional[str] = None
+    ticket_number: Optional[str] = Field(default=None, alias="ticketNumber")
+    passenger_name: Optional[str] = Field(default=None, alias="passengerName")
+    file_url: Optional[str] = Field(default=None, alias="fileUrl")
+    created_at: datetime = Field(alias="createdAt")
+
+    model_config = {
+        "populate_by_name": True,
+        "from_attributes": True,
+    }
+
+
 class BookingResponse(BaseModel):
     id: str
     tour_id: str = Field(alias="tourId")
@@ -44,6 +59,8 @@ class BookingResponse(BaseModel):
     terms_accepted: bool = Field(default=True, alias="termsAccepted")
     tour_code: Optional[str] = Field(default=None, alias="tourCode")
     created_at: datetime = Field(alias="createdAt")
+    # Билеты и документы, которые турфирма выдала по этой брони
+    documents: List[BookingDocumentResponse] = Field(default_factory=list)
 
     model_config = {
         "populate_by_name": True,
