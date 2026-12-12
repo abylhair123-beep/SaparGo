@@ -4,7 +4,7 @@ from typing import List, Optional
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request, Response, status
 from sqlalchemy.orm import Session
 
-from app.bookings.seats import apply_seat_change
+from app.bookings.seats import apply_seat_change, check_status_change
 from app.agencies.models import Agency
 from app.auth.models import User
 from app.bookings.models import Booking
@@ -73,6 +73,9 @@ def _booking_to_response(b: Booking) -> BookingResponse:
         termsAccepted=getattr(b, "terms_accepted", True),
         tourCode=getattr(b, "tour_code", None),
         createdAt=b.created_at,
+        tourTitle=b.tour.title if b.tour else None,
+        tourDates=b.tour.dates if b.tour else None,
+        agencyName=b.agency_rel.name if b.agency_rel else None,
         documents=[BookingDocumentResponse.model_validate(d) for d in (b.documents or [])],
     )
 
@@ -208,9 +211,13 @@ def get_bookings(
     if current_user.role == "client":
         query = query.filter(Booking.user_id == current_user.id)
     elif current_user.role == "agency":
-        if not current_user.agency:
-            return []
-        query = query.filter(Booking.agency_id == current_user.agency.id)
+        # Брони клиентов турфирмы + туры, которые сотрудник купил сам
+        if current_user.agency:
+            query = query.filter(
+                (Booking.agency_id == current_user.agency.id) | (Booking.user_id == current_user.id)
+            )
+        else:
+            query = query.filter(Booking.user_id == current_user.id)
     elif current_user.role == "admin":
         if agency_id:
             query = query.filter(Booking.agency_id == agency_id)
@@ -320,6 +327,7 @@ def update_booking_status(
         if not current_user.agency or current_user.agency.id != booking.agency_id:
             raise HTTPException(status_code=403, detail="Нет прав на изменение статуса этого бронирования")
 
+    check_status_change(booking, status_in.status, current_user)
     previous_status = booking.status
     apply_seat_change(booking, previous_status, status_in.status)
     booking.status = status_in.status

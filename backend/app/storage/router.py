@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, Upl
 
 from app.auth.models import User
 from app.core.config import settings
-from app.dependencies import get_current_agency_user
+from app.dependencies import get_current_admin, get_current_agency_user
 from app.storage.providers import get_storage_provider
 from app.storage.service import UploadValidationError, save_image
 
@@ -62,9 +62,10 @@ async def upload_image(
 @router.delete("", status_code=status.HTTP_204_NO_CONTENT)
 def delete_image(
     key: str = Query(..., description="Ключ файла из ответа загрузки"),
-    current_user: User = Depends(get_current_agency_user),
+    current_user: User = Depends(get_current_admin),
 ):
-    """Удаление ранее загруженного файла по ключу."""
+    """Удаление ранее загруженного файла по ключу (только администратор:
+    по ключу нельзя понять, чей это файл, а турфирма могла бы удалить чужие фото)."""
     ok = get_storage_provider().delete(key)
     if not ok:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Файл не найден")

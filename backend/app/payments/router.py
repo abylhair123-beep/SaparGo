@@ -2,14 +2,16 @@ from datetime import datetime, timezone
 import json
 import uuid
 import logging
+import threading
 from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from fastapi.concurrency import run_in_threadpool
+from sqlalchemy import event
 from sqlalchemy.orm import Session
 
 from app.auth.models import User
 from app.bookings.models import Booking
-from app.bookings.seats import apply_seat_change, seats_available
+from app.bookings.seats import SEAT_HOLDING_STATUSES, apply_seat_change, seats_available
 from app.referrals.rewards import credit_referral_reward, revoke_referral_reward
 from app.core.config import settings
 from app.database import get_db
@@ -75,13 +77,36 @@ def _apply_xpayment_status(db: Session, payment: Payment, data: dict) -> None:
         _set_order_status(db, payment, booking_status)
 
 
+def _notify_paid_after_commit(db: Session, booking: Booking) -> None:
+    """Письмо клиенту и Telegram турфирме об оплате — только после записи в БД
+    и в отдельном потоке, чтобы сбой почты не ломал вебхук xPayment."""
+    from app.bookings.router import _build_notification_data
+    from app.notifications.service import notify_booking_paid
+
+    data = _build_notification_data(db, booking, booking.tour)
+
+    def _send(_session) -> None:
+        def _run() -> None:
+            try:
+                notify_booking_paid(data)
+            except Exception:
+                logger.exception("[notify] не удалось отправить уведомление об оплате %s", data.booking_id)
+
+        threading.Thread(target=_run, daemon=True).start()
+
+    event.listen(db, "after_commit", _send, once=True)
+
+
 def _set_order_status(db: Session, payment: Payment, booking_status: str) -> None:
     """Переносит статус оплаты на заказ: бронь тура или билет."""
     if payment.booking_id:
         booking = db.query(Booking).filter(Booking.id == payment.booking_id).first()
         if booking and booking.status != booking_status:
+            newly_paid = booking_status == "paid" and booking.status not in SEAT_HOLDING_STATUSES
             apply_seat_change(booking, booking.status, booking_status)
             booking.status = booking_status
+            if newly_paid:
+                _notify_paid_after_commit(db, booking)
         if booking:
             # Вознаграждение блогеру — только за реально полученные деньги
             if booking_status == "paid":

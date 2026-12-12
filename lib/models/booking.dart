@@ -94,6 +94,9 @@ class BookingResult {
     this.termsAccepted = true,
     required this.createdAt,
     this.documents = const [],
+    this.tourTitle,
+    this.tourDates,
+    this.agencyName,
   });
 
   final String id;
@@ -114,8 +117,13 @@ class BookingResult {
   final bool termsAccepted;
   final DateTime createdAt;
   final List<BookingDocument> documents;
+  final String? tourTitle;
+  final String? tourDates;
+  final String? agencyName;
 
   bool get isPaid => kPaidBookingStatuses.contains(status.toLowerCase());
+  bool get isCancelled => status.toLowerCase() == 'cancelled';
+  bool get awaitsPayment => !isPaid && !isCancelled;
 
   factory BookingResult.fromJson(Map<String, dynamic> json) {
     return BookingResult(
@@ -142,6 +150,9 @@ class BookingResult {
           .whereType<Map<String, dynamic>>()
           .map(BookingDocument.fromJson)
           .toList(),
+      tourTitle: json['tourTitle'] as String?,
+      tourDates: json['tourDates'] as String?,
+      agencyName: json['agencyName'] as String?,
     );
   }
 }
