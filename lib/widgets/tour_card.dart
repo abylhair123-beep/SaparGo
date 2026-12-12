@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import '../models/tour.dart';
 import '../services/api_service.dart';
+import '../services/locale_service.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_text_styles.dart';
 import 'app_icon.dart';
@@ -253,7 +254,7 @@ class TourCard extends StatelessWidget {
                     if (tour.seatsLeft == 0) ...[
                       const SizedBox(height: 6),
                       Text(
-                        'Мест нет',
+                        LocaleService.tr('sold_out'),
                         style: AppText.work(size: 11.5, weight: FontWeight.w600, color: Colors.red.shade700),
                       ),
                     ],
