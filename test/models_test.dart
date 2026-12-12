@@ -5,7 +5,6 @@ import 'package:turfirm/models/crm_models.dart';
 import 'package:turfirm/models/financial_summary.dart';
 import 'package:turfirm/models/referral.dart';
 import 'package:turfirm/models/review.dart';
-import 'package:turfirm/models/ticket_model.dart';
 import 'package:turfirm/models/tour.dart';
 import 'package:turfirm/models/user.dart';
 import 'package:turfirm/services/api_service.dart';
@@ -403,58 +402,37 @@ void main() {
       expect(stats.statusBreakdown['successful'], 12);
     });
 
-    test('TicketFlight and TicketBooking fromJson / toJson', () {
-      final flightJson = {
-        'id': 'tk-air-1',
-        'transport_type': 'flight',
-        'carrier_name': 'Air Astana',
-        'flight_number': 'KC-911',
-        'departure_city': 'Алматы',
-        'departure_airport': 'ALA',
-        'arrival_city': 'Анталия',
-        'arrival_airport': 'AYT',
-        'departure_time': '2026-11-20T08:30:00',
-        'arrival_time': '2026-11-20T12:45:00',
-        'duration_minutes': 375,
-        'price_kzt': 145000,
-        'seats_left': 18,
-        'baggage_included': true,
-        'baggage_info': '23 кг багаж + 8 кг ручная',
-        'seat_class': 'economy',
-        'is_charter_quota': true,
-        'refundable': true,
-      };
-
-      final flight = TicketFlight.fromJson(flightJson);
-      expect(flight.carrierName, 'Air Astana');
-      expect(flight.flightNumber, 'KC-911');
-      expect(flight.durationFormatted, '6 ч 15 мин');
-      expect(flight.isFlight, isTrue);
-
-      final bookingJson = {
-        'id': 'tb-101',
-        'flight_id': 'tk-air-1',
-        'ticket_number': '465-9821345',
-        'pnr_code': 'KZ7Q9P',
-        'customer_name': 'Тимур Сериков',
-        'customer_phone': '+7 701 555 12 34',
-        'customer_email': 'timur@sapar.kz',
-        'document_number': 'N12345678',
-        'passengers_count': 1,
-        'seat_number': '14B',
-        'total_price_kzt': 145000,
+    test('BookingResult parses documents issued by the tour company', () {
+      final booking = BookingResult.fromJson({
+        'id': 'BK-1',
+        'tourId': 'antalya-7n',
+        'agencyId': 'agn-1',
+        'customerName': 'Тимур Сериков',
+        'customerPhone': '+77015551234',
+        'customerEmail': 'timur@sapar.kz',
+        'guestsCount': 2,
+        'totalPrice': 300000,
         'status': 'confirmed',
-        'payment_method': 'Kaspi Pay',
-        'created_at': '2026-11-09T10:00:00',
-        'flight': flightJson,
-      };
+        'createdAt': '2026-11-09T10:00:00',
+        'documents': [
+          {
+            'id': 'DOC-1',
+            'kind': 'air_ticket',
+            'ticketNumber': '465-9821345',
+            'passengerName': 'Тимур Сериков',
+            'fileUrl': 'https://sapargo.kz/uploads/documents/a.pdf',
+            'createdAt': '2026-11-10T10:00:00',
+          },
+        ],
+      });
+      expect(booking.isPaid, isTrue);
+      expect(booking.documents, hasLength(1));
+      expect(booking.documents.first.ticketNumber, '465-9821345');
+      expect(booking.documents.first.hasFile, isTrue);
 
-      final booking = TicketBooking.fromJson(bookingJson);
-      expect(booking.ticketNumber, '465-9821345');
-      expect(booking.pnrCode, 'KZ7Q9P');
-      expect(booking.seatNumber, '14B');
-      expect(booking.statusLabel, 'Подтверждён');
-      expect(booking.flight?.carrierName, 'Air Astana');
+      final pending = BookingResult.fromJson({'id': 'BK-2', 'status': 'pending'});
+      expect(pending.isPaid, isFalse);
+      expect(pending.documents, isEmpty);
     });
   });
 

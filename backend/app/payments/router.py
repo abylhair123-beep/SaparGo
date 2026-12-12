@@ -2,21 +2,23 @@ from datetime import datetime, timezone
 import json
 import uuid
 import logging
+import threading
 from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from fastapi.concurrency import run_in_threadpool
+from sqlalchemy import event
 from sqlalchemy.orm import Session
 
 from app.auth.models import User
 from app.bookings.models import Booking
-from app.bookings.seats import apply_seat_change, seats_available
+from app.bookings.seats import SEAT_HOLDING_STATUSES, apply_seat_change, seats_available
 from app.referrals.rewards import credit_referral_reward, revoke_referral_reward
 from app.core.config import settings
 from app.database import get_db
 from app.dependencies import get_current_admin, get_current_user_optional
 from app.payments.models import Payment, XPaymentWebhookDelivery
 from app.payments.providers import get_payment_provider
-from app.tickets.models import TicketBooking
+from app.tickets.models import TICKET_PAID_STATUSES, TicketBooking
 from app.payments.providers.xpayment import XPaymentError, XPaymentProvider
 from app.payments.schemas import (
     PaymentInitiateRequest,
@@ -75,13 +77,36 @@ def _apply_xpayment_status(db: Session, payment: Payment, data: dict) -> None:
         _set_order_status(db, payment, booking_status)
 
 
+def _notify_paid_after_commit(db: Session, booking: Booking) -> None:
+    """Письмо клиенту и Telegram турфирме об оплате — только после записи в БД
+    и в отдельном потоке, чтобы сбой почты не ломал вебхук xPayment."""
+    from app.bookings.router import _build_notification_data
+    from app.notifications.service import notify_booking_paid
+
+    data = _build_notification_data(db, booking, booking.tour)
+
+    def _send(_session) -> None:
+        def _run() -> None:
+            try:
+                notify_booking_paid(data)
+            except Exception:
+                logger.exception("[notify] не удалось отправить уведомление об оплате %s", data.booking_id)
+
+        threading.Thread(target=_run, daemon=True).start()
+
+    event.listen(db, "after_commit", _send, once=True)
+
+
 def _set_order_status(db: Session, payment: Payment, booking_status: str) -> None:
     """Переносит статус оплаты на заказ: бронь тура или билет."""
     if payment.booking_id:
         booking = db.query(Booking).filter(Booking.id == payment.booking_id).first()
         if booking and booking.status != booking_status:
+            newly_paid = booking_status == "paid" and booking.status not in SEAT_HOLDING_STATUSES
             apply_seat_change(booking, booking.status, booking_status)
             booking.status = booking_status
+            if newly_paid:
+                _notify_paid_after_commit(db, booking)
         if booking:
             # Вознаграждение блогеру — только за реально полученные деньги
             if booking_status == "paid":
@@ -90,13 +115,17 @@ def _set_order_status(db: Session, payment: Payment, booking_status: str) -> Non
                 revoke_referral_reward(booking)
     if payment.ticket_booking_id:
         ticket = db.query(TicketBooking).filter(TicketBooking.id == payment.ticket_booking_id).first()
-        if ticket and ticket.status != booking_status:
-            # Места списываем только когда билет реально оплачен, и возвращаем при отмене
-            if booking_status == "paid" and ticket.status != "paid" and ticket.flight:
-                ticket.flight.available_seats = max(0, ticket.flight.available_seats - ticket.passengers_count)
-            elif booking_status == "cancelled" and ticket.status == "paid" and ticket.flight:
-                ticket.flight.available_seats += ticket.passengers_count
-            ticket.status = booking_status
+        if ticket is None or ticket.status == booking_status:
+            return
+        was_paid = ticket.status in TICKET_PAID_STATUSES
+        if booking_status == "paid" and was_paid:
+            return  # повтор события об оплате: выписанный билет не откатываем в «оплачен»
+        # Места списываем только когда билет реально оплачен, и возвращаем при отмене
+        if booking_status == "paid" and ticket.flight:
+            ticket.flight.available_seats = max(0, ticket.flight.available_seats - ticket.passengers_count)
+        elif booking_status == "cancelled" and was_paid and ticket.flight:
+            ticket.flight.available_seats += ticket.passengers_count
+        ticket.status = booking_status
 
 
 _XPAYMENT_ERROR_TEXTS = {
@@ -179,14 +208,13 @@ def initiate_payment(
         amount = booking.total_price
         description = f"Оплата тура по брони #{booking.id}"
     elif req.ticket_booking_id:
-        ticket = db.query(TicketBooking).filter(TicketBooking.id == req.ticket_booking_id).first()
-        if not ticket:
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Билет не найден")
-        order = ticket
-        amount = ticket.total_price
-        description = f"Оплата билета #{ticket.id}"
+        # Продажа авиа/ЖД билетов на сайте отключена: билеты выдают турфирмы к оплаченной брони тура
+        raise HTTPException(
+            status_code=status.HTTP_410_GONE,
+            detail="Продажа отдельных билетов отключена. Билеты выдаёт турфирма после оплаты тура.",
+        )
     else:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Укажите bookingId или ticketBookingId")
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Укажите bookingId")
 
     # Покупка только для зарегистрированных: гостевые заказы (без аккаунта) не оплачиваются.
     if order.user_id is None:
@@ -200,7 +228,7 @@ def initiate_payment(
     if current_user is not None and current_user.role != "admin" and order.user_id != current_user.id:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Это не ваш заказ")
 
-    if order.status in ("paid", "confirmed", "voucher_issued", "completed"):
+    if order.status in ("paid", "confirmed", "voucher_issued", "completed", "issued"):
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Заказ уже оплачен")
     if booking is not None and not seats_available(booking):
         raise HTTPException(

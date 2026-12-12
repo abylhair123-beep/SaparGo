@@ -9,6 +9,7 @@ import '../theme/app_text_styles.dart';
 import 'agency_desktop_portal_screen.dart';
 import 'create_tour_screen.dart';
 import 'crm_calls_screen.dart';
+import '../widgets/booking_documents.dart';
 
 class AgencyDashboardScreen extends StatefulWidget {
   const AgencyDashboardScreen({super.key});
@@ -90,8 +91,20 @@ class _AgencyDashboardScreenState extends State<AgencyDashboardScreen> with Sing
     }
   }
 
+  /// Показать понятную ошибку последнего действия (текст приходит с сервера).
+  void _showActionError([String? fallback]) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(ApiService.lastActionError ?? fallback ?? 'Не получилось. Попробуйте ещё раз.'),
+        backgroundColor: Colors.red.shade700,
+      ),
+    );
+  }
+
   Future<void> _toggleTourActive(Tour tour) async {
     final updated = await ApiService.toggleTourActive(tour.id);
+    if (updated == null) _showActionError();
     if (updated != null && mounted) {
       NotificationService.showNotification(
         title: updated.isActive ? LocaleService.tr('ag_tour_resumed') : LocaleService.tr('ag_tour_paused'),
@@ -103,6 +116,7 @@ class _AgencyDashboardScreenState extends State<AgencyDashboardScreen> with Sing
 
   Future<void> _changeBookingStatus(String bookingId, String nextStatus, String label) async {
     final updated = await ApiService.updateBookingStatus(bookingId, nextStatus);
+    if (updated == null) _showActionError();
     if (updated != null && mounted) {
       NotificationService.showNotification(
         title: LocaleService.tr('ag_status_updated'),
@@ -195,6 +209,8 @@ class _AgencyDashboardScreenState extends State<AgencyDashboardScreen> with Sing
                       body: '${LocaleService.tr('ag_new_price_pre')}${price.toString()} ₸',
                     );
                     _loadTours();
+                  } else {
+                    _showActionError();
                   }
                 }
               },
@@ -638,6 +654,10 @@ class _AgencyDashboardScreenState extends State<AgencyDashboardScreen> with Sing
         badgeColor = Colors.red;
         statusTitle = LocaleService.tr('ag_st_cancelled');
         break;
+      case 'pending':
+        badgeColor = Colors.grey.shade600;
+        statusTitle = LocaleService.tr('ag_st_awaiting_payment');
+        break;
       default:
         badgeColor = Colors.amber.shade800;
         statusTitle = LocaleService.tr('ag_st_paid_new');
@@ -694,7 +714,7 @@ class _AgencyDashboardScreenState extends State<AgencyDashboardScreen> with Sing
             spacing: 8,
             runSpacing: 8,
             children: [
-              if (b.status == 'paid' || b.status == 'new' || b.status == 'pending')
+              if (b.status == 'paid' || b.status == 'new')
                 ElevatedButton.icon(
                   onPressed: () => _changeBookingStatus(b.id, 'confirmed', LocaleService.tr('ag_st_confirmed')),
                   icon: const Icon(Icons.check_circle_outline, size: 16),
@@ -714,6 +734,19 @@ class _AgencyDashboardScreenState extends State<AgencyDashboardScreen> with Sing
                   icon: const Icon(Icons.flag_circle_outlined, size: 16),
                   label: Text(LocaleService.tr('ag_complete_tour')),
                   style: ElevatedButton.styleFrom(backgroundColor: Colors.grey.shade700, foregroundColor: Colors.white),
+                ),
+              if (b.isPaid)
+                ElevatedButton.icon(
+                  onPressed: () => showIssueTicketsSheet(
+                    context,
+                    b,
+                    onChanged: (_) => _loadBookings(),
+                  ),
+                  icon: const Icon(Icons.airplane_ticket_outlined, size: 16),
+                  label: Text(b.documents.isEmpty
+                      ? LocaleService.tr('doc_issue_btn')
+                      : '${LocaleService.tr('doc_issue_btn')} (${b.documents.length})'),
+                  style: ElevatedButton.styleFrom(backgroundColor: AppColors.teal, foregroundColor: Colors.white),
                 ),
               OutlinedButton.icon(
                 onPressed: () {

@@ -4,8 +4,8 @@ from pydantic import BaseModel, Field
 
 
 class ReviewCreate(BaseModel):
-    tour_id: str = Field(alias="tourId")
-    author_name: str = Field(alias="authorName")
+    tour_id: Optional[str] = Field(default=None, alias="tourId")
+    author_name: Optional[str] = Field(default=None, alias="authorName")
     rating: float
     comment: str
     photos: List[str] = Field(default_factory=list)

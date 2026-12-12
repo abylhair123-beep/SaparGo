@@ -16,8 +16,16 @@ ALLOWED_IMAGE_TYPES = {
     "image/gif": ".gif",
 }
 
+# Билеты и документы к брони: PDF или фото/скан
+ALLOWED_DOCUMENT_TYPES = {
+    "application/pdf": ".pdf",
+    "image/jpeg": ".jpg",
+    "image/png": ".png",
+    "image/webp": ".webp",
+}
+
 # Разрешённые папки для раскладки файлов
-ALLOWED_FOLDERS = {"tours", "agencies", "misc"}
+ALLOWED_FOLDERS = {"tours", "agencies", "misc", "documents"}
 
 
 class UploadValidationError(Exception):
@@ -62,4 +70,31 @@ def save_image(*, data: bytes, content_type: str, filename: str, folder: str = "
     provider = get_storage_provider()
     result = provider.save(data=data, filename=key, content_type=content_type)
     logger.info("Загружен файл %s через backend=%s", result.key, result.backend)
+    return result
+
+
+def save_document(*, data: bytes, content_type: str, filename: str) -> UploadResult:
+    """Сохраняет билет/документ к брони (PDF, JPG, PNG, WEBP).
+
+    Имя файла — случайный UUID (128 бит), поэтому ссылку нельзя подобрать перебором.
+    """
+    content_type = (content_type or "").lower()
+    if content_type not in ALLOWED_DOCUMENT_TYPES and (filename or "").lower().endswith(".pdf"):
+        content_type = "application/pdf"  # некоторые браузеры присылают octet-stream
+    if content_type not in ALLOWED_DOCUMENT_TYPES:
+        raise UploadValidationError("Загрузите билет в формате PDF, JPG, PNG или WEBP")
+    max_bytes = settings.max_upload_mb * 1024 * 1024
+    if not data:
+        raise UploadValidationError("Файл пустой")
+    if len(data) > max_bytes:
+        raise UploadValidationError(
+            f"Файл слишком большой ({len(data) // 1024} КБ). Максимум — {settings.max_upload_mb} МБ"
+        )
+    if content_type == "application/pdf" and not data.startswith(b"%PDF"):
+        raise UploadValidationError("Файл не похож на PDF")
+
+    key = f"documents/{uuid.uuid4().hex}{ALLOWED_DOCUMENT_TYPES[content_type]}"
+    provider = get_storage_provider()
+    result = provider.save(data=data, filename=key, content_type=content_type)
+    logger.info("Загружен документ %s через backend=%s", result.key, result.backend)
     return result

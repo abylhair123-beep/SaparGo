@@ -189,6 +189,16 @@ def test_reviews():
     res = client.post("/api/v1/reviews/tours/antalya-7n", json=rev_payload)
     assert res.status_code == 201
 
+    # Пути, которые использует приложение: GET /reviews/tour/{id}, POST /reviews
+    assert any(r["authorName"] == "Нурлан" for r in client.get("/api/v1/reviews/tour/antalya-7n").json())
+    res = client.post("/api/v1/reviews", json={**rev_payload, "rating": 4.0, "comment": "Обновил отзыв"})
+    assert res.status_code == 201, res.text
+    mine = [r for r in client.get("/api/v1/reviews/tour/antalya-7n").json() if r["authorName"] == "Нурлан"]
+    assert len(mine) == 1 and mine[0]["rating"] == 4.0  # один отзыв на человека
+    # Накрутка: оценка вне 1–5 и анонимный отзыв отклоняются
+    assert client.post("/api/v1/reviews", json={**rev_payload, "rating": 100}).status_code == 400
+    assert client.post("/api/v1/reviews", json=rev_payload, headers={"Authorization": ""}).status_code == 401
+
     res_list = client.get("/api/v1/reviews/tours/antalya-7n")
     assert res_list.status_code == 200
     reviews = res_list.json()
@@ -1160,8 +1170,9 @@ def test_tour_promotion_ranking_and_accounting():
     target_tour = tours[-1]  # берём тур, который изначально не в самом топе
     tour_id = target_tour["id"]
 
-    # 2. Покупка рекламного тарифа «Тур недели» (7 дней, 29 000 ₸)
-    promote_res = client.post(f"/api/v1/tours/{tour_id}/promote", headers=agency_headers, json={
+    # 2. Рекламный тариф «Тур недели» (7 дней, 29 000 ₸) подключает администратор после оплаты
+    assert client.post(f"/api/v1/tours/{tour_id}/promote", headers=agency_headers, json={"days": 7}).status_code == 403
+    promote_res = client.post(f"/api/v1/tours/{tour_id}/promote", headers=_admin_headers(), json={
         "days": 7,
         "tier": "top",
         "paymentMethod": "Kaspi Pay",
@@ -1308,94 +1319,93 @@ def test_crm_call_center_and_voip_system():
     assert "call_id" in webhook_data
 
 
-def test_tickets_search_and_booking_flow(fake_xpayment):
-    """Тест модуля билетов: поиск авиа и ЖД рейсов, фильтры, бронирование и получение билетов."""
-    # 1. Популярные города
-    cities_res = client.get("/api/v1/tickets/cities")
-    assert cities_res.status_code == 200
-    cities = cities_res.json()
-    assert len(cities) >= 5
-    city_names = [c["city"] for c in cities]
-    assert "Алматы" in city_names
-    assert "Астана" in city_names
+def test_agency_issues_tickets_after_paid_booking(fake_xpayment):
+    """Турфирма выдаёт клиенту билеты по оплаченной брони; клиент видит их в своей брони."""
+    agency_token = client.post("/api/v1/auth/login", json={
+        "email": "turan@sapar.kz", "password": "Agency123!",
+    }).json()["access_token"]
+    agency = {"Authorization": f"Bearer {agency_token}"}
+    tour = client.get("/api/v1/tours?agencyId=agn-turan-travel").json()[0]
 
-    # 2. Поиск всех билетов
-    search_all = client.get("/api/v1/tickets/search")
-    assert search_all.status_code == 200
-    all_tickets = search_all.json()
-    assert len(all_tickets) >= 5
+    booking = client.post("/api/v1/bookings", json={
+        "tourId": tour["id"], "customerName": "Ержан Сапаров", "customerPhone": "+77015550011",
+        "customerEmail": "erzhan@test.kz", "guestsCount": 2, "paymentMethod": "Kaspi Pay",
+    }).json()
+    assert booking["documents"] == []
+    url = f"/api/v1/agencies/me/bookings/{booking['id']}/documents"
 
-    # 3. Фильтрация только по авиарейсам
-    flights_res = client.get("/api/v1/tickets/search?transport_type=flight&departure_city=Алматы")
-    assert flights_res.status_code == 200
-    flights = flights_res.json()
-    assert len(flights) >= 1
-    for f in flights:
-        assert f["transport_type"] == "flight"
-        assert "Алматы" in f["departure_city"]
+    # До оплаты выдавать билеты нельзя
+    res = client.post(url, headers=agency, data={"kind": "air_ticket", "ticket_number": "465-1"})
+    assert res.status_code == 400
 
-    # 4. Фильтрация только по поездам (ЖД)
-    trains_res = client.get("/api/v1/tickets/search?transport_type=train")
-    assert trains_res.status_code == 200
-    trains = trains_res.json()
-    assert len(trains) >= 1
-    for t in trains:
-        assert t["transport_type"] == "train"
-
-    # 5. Оформление и покупка билета
-    target_flight = flights[0]
-    initial_seats = target_flight["available_seats"]
-
-    book_res = client.post("/api/v1/tickets/book", json={
-        "flight_id": target_flight["id"],
-        "customer_name": "Касымхан Жандосов",
-        "customer_phone": "+7 701 333 44 55",
-        "customer_email": "kasymkhan@sapar.kz",
-        "document_number": "990102300456",
-        "passengers_count": 2,
-        "payment_method": "Kaspi Pay",
-    })
-    assert book_res.status_code == 201
-    booking = book_res.json()
-    assert booking["customer_name"] == "Касымхан Жандосов"
-    assert booking["passengers_count"] == 2
-    assert booking["total_price"] == target_flight["price"] * 2
-    assert "ticket_number" in booking
-    assert "seat_numbers" in booking
-    # Билет ждёт оплаты, места ещё не списаны
-    assert booking["status"] == "pending"
-    assert client.get(f"/api/v1/tickets/{target_flight['id']}").json()["available_seats"] == initial_seats
-
-    # Оплата Kaspi через xPayment
-    pay_res = client.post("/api/v1/payments/initiate", json={
-        "ticketBookingId": booking["id"], "paymentMethod": "Kaspi Pay",
-    })
-    assert pay_res.status_code == 201
-    pay = pay_res.json()
-    assert pay["ticketBookingId"] == booking["id"]
-    assert pay["bookingId"] is None
-    assert pay["amount"] == booking["total_price"]
-    assert pay["paymentUrl"]
-    # Пока xPayment не подтвердил — не оплачено
-    assert client.post(f"/api/v1/payments/{pay['paymentId']}/confirm").json()["status"] != "success"
-    ext_id = next(iter(fake_xpayment.payments))
-    fake_xpayment.payments[ext_id]["status"] = "COMPLETED"
+    pay = client.post("/api/v1/payments/initiate", json={"bookingId": booking["id"]}).json()
+    fake_xpayment.payments[list(fake_xpayment.payments)[-1]]["status"] = "COMPLETED"
     assert client.post(f"/api/v1/payments/{pay['paymentId']}/confirm").json()["status"] == "success"
 
-    # Проверка списания мест после оплаты
-    updated_flight_res = client.get(f"/api/v1/tickets/{target_flight['id']}")
-    assert updated_flight_res.status_code == 200
-    assert updated_flight_res.json()["available_seats"] == initial_seats - 2
+    # Покупатель не может выдавать билеты сам себе
+    assert client.post(url, data={"ticket_number": "x"}).status_code == 403
 
-    # 6. Получение списка моих купленных билетов
-    my_tickets = client.get("/api/v1/tickets/bookings/me?email=kasymkhan@sapar.kz")
-    assert my_tickets.status_code == 200
-    user_bookings = my_tickets.json()
-    assert any(b["id"] == booking["id"] and b["status"] == "paid" for b in user_bookings)
+    # Пустой документ и неверный тип файла отклоняются
+    assert client.post(url, headers=agency, data={"kind": "air_ticket"}).status_code == 400
+    bad = client.post(url, headers=agency, data={"kind": "air_ticket"},
+                      files={"file": ("t.exe", b"MZ...", "application/octet-stream")})
+    assert bad.status_code == 400
+    fake_pdf = client.post(url, headers=agency, files={"file": ("t.pdf", b"not a pdf", "application/pdf")})
+    assert fake_pdf.status_code == 400
+    assert client.post(url, headers=agency, data={"kind": "rocket", "ticket_number": "1"}).status_code == 400
+    assert client.post(url, headers=agency, data={"url": "ftp://x"}).status_code == 400
 
-    # Повторно оплатить уже оплаченный билет нельзя
-    again = client.post("/api/v1/payments/initiate", json={"ticketBookingId": booking["id"]})
-    assert again.status_code == 400
+    # Загружаем PDF билета первого пассажира
+    res = client.post(url, headers=agency, data={
+        "kind": "air_ticket", "title": "Алматы → Анталья, KC-915", "ticket_number": "465-2400123456",
+        "passenger_name": "Ержан Сапаров",
+    }, files={"file": ("ticket.pdf", b"%PDF-1.4 test ticket", "application/pdf")})
+    assert res.status_code == 201, res.text
+    docs = res.json()["documents"]
+    assert len(docs) == 1
+    assert docs[0]["ticketNumber"] == "465-2400123456"
+    assert docs[0]["fileUrl"].endswith(".pdf") and "/uploads/documents/" in docs[0]["fileUrl"]
+    file_path = docs[0]["fileUrl"].split("/uploads/", 1)[1]
+    assert client.get(f"/uploads/{file_path}").content.startswith(b"%PDF")
+
+    # Второй пассажир — билет по ссылке, без письма
+    res = client.post(url, headers=agency, data={
+        "kind": "train_ticket", "passenger_name": "Айгерим Сапарова",
+        "url": "https://example.com/train.pdf", "notify_customer": "false",
+    })
+    assert res.status_code == 201
+    assert len(res.json()["documents"]) == 2
+
+    # Клиент видит билеты в своей брони и в списке броней
+    mine = client.get(f"/api/v1/bookings/{booking['id']}").json()
+    assert [d["kind"] for d in mine["documents"]] == ["air_ticket", "train_ticket"]
+    listed = next(b for b in client.get("/api/v1/bookings").json() if b["id"] == booking["id"])
+    assert len(listed["documents"]) == 2
+    # и турфирма — в своей канбан-доске
+    board = client.get("/api/v1/agencies/me/bookings", headers=agency).json()
+    assert len(next(b for b in board if b["id"] == booking["id"])["documents"]) == 2
+
+    # Другая турфирма не может трогать чужую бронь
+    other = client.post("/api/v1/auth/login", json={"email": "voyage@sapar.kz", "password": "Agency123!"})
+    if other.status_code == 200:
+        other_h = {"Authorization": f"Bearer {other.json()['access_token']}"}
+        assert client.post(url, headers=other_h, data={"ticket_number": "1"}).status_code == 404
+
+    # Удаление ошибочного документа убирает и файл
+    doc_id = docs[0]["id"]
+    res = client.delete(f"{url}/{doc_id}", headers=agency)
+    assert res.status_code == 200
+    assert [d["id"] for d in res.json()["documents"]] != [doc_id]
+    assert len(res.json()["documents"]) == 1
+    assert client.get(f"/uploads/{file_path}").status_code == 404
+
+
+def test_standalone_ticket_sales_removed():
+    """Отдельная продажа авиа/ЖД билетов убрана: билеты выдают турфирмы."""
+    assert client.get("/api/v1/tickets/search").status_code == 404
+    assert client.post("/api/v1/tickets/book", json={}).status_code in (404, 405)
+    res = client.post("/api/v1/payments/initiate", json={"ticketBookingId": "TKT-1"})
+    assert res.status_code == 410
 
 
 # ==================== ЭПИК 12: КИБЕРБЕЗОПАСНОСТЬ (2FA, XSS, AUDIT) ====================
@@ -2089,7 +2099,7 @@ def test_delete_account_keeps_paid_bookings():
         db.close()
 
 
-def test_guest_cannot_buy_tour_or_ticket():
+def test_guest_cannot_buy_tour():
     guest = TestClient(app)
     res = guest.post("/api/v1/bookings", json={
         "tourId": "antalya-7n", "customerName": "Гость", "customerPhone": "+77010000020",
@@ -2097,12 +2107,6 @@ def test_guest_cannot_buy_tour_or_ticket():
     })
     assert res.status_code == 401
     assert "Войдите" in res.json()["detail"]
-    flight_id = client.get("/api/v1/tickets/search").json()[0]["id"]
-    res = guest.post("/api/v1/tickets/book", json={
-        "flight_id": flight_id, "customer_name": "Гость", "customer_phone": "+77010000020", "document_number": "990101300000",
-        "customer_email": "guest@test.kz", "passengers_count": 1,
-    })
-    assert res.status_code == 401
 
 
 def test_cannot_pay_someone_elses_booking(fake_xpayment):
@@ -2173,3 +2177,188 @@ def test_register_cannot_self_assign_admin_role():
     })
     assert res.status_code == 201, res.text
     assert res.json()["role"] == "client"
+
+
+# ==================== ПОЛНЫЙ СКВОЗНОЙ СЦЕНАРИЙ: НОВАЯ ТУРФИРМА + НОВЫЙ КЛИЕНТ ====================
+
+
+def _register(email, role, **extra):
+    res = client.post("/api/v1/auth/register", json={
+        "email": email, "password": "StrongPass2026!", "fullName": extra.pop("fullName", "Тест Тестов"),
+        "role": role, **extra,
+    })
+    assert res.status_code == 201, res.text
+    return {"Authorization": f"Bearer {res.json()['access_token']}"}
+
+
+def _new_tour_payload(**over):
+    data = {
+        "title": "Чарын и Кольсай за 3 дня", "destination": "Алматинская область", "category": "Горы",
+        "nights": "2 ночи", "dates": "10–12 янв", "meal": "Завтраки", "priceFrom": 85000,
+        "description": "Сквозной тест", "departureCity": "Алматы", "seatsLeft": 10,
+        "photoUrl": "https://example.com/main.jpg",
+        "hotelPhotos": ["https://example.com/h1.jpg", "https://example.com/h2.jpg"],
+        "amenityTags": ["mountains"], "childrenAllowed": False,
+    }
+    data.update(over)
+    return data
+
+
+def test_e2e_new_agency_and_new_client_full_flow(fake_xpayment):
+    agency = _register("e2e-agency@test.kz", "agency", agencyName="E2E Travel", phone="+77010000101")
+    buyer = _register("e2e-client@test.kz", "client", phone="+77010000102")
+
+    # --- Турфирма: профиль и тур через кабинет (/agencies/me/tours) ---
+    profile = client.get("/api/v1/agencies/me/profile", headers=agency)
+    assert profile.status_code == 200 and profile.json()["name"] == "E2E Travel"
+
+    # Каталог закэширован до создания тура
+    assert client.get("/api/v1/tours?search=Кольсай").json() == []
+    res = client.post("/api/v1/agencies/me/tours", headers=agency, json=_new_tour_payload(id="test-free"))
+    assert res.status_code == 201, res.text
+    tour = res.json()
+    # id выдаёт сервер (иначе «test-…» отключает сервисный сбор), фото и параметры сохраняются
+    assert not tour["id"].startswith("test-")
+    assert tour["hotelPhotos"] == ["https://example.com/h1.jpg", "https://example.com/h2.jpg"]
+    assert tour["seatsLeft"] == 10
+    # Новый тур сразу виден в каталоге (кэш сброшен)
+    found = client.get("/api/v1/tours?search=Кольсай").json()
+    assert [t["id"] for t in found] == [tour["id"]]
+
+    # Тур через основной путь приложения (POST /tours) тоже сразу виден
+    res = client.post("/api/v1/tours", headers=agency, json=_new_tour_payload(title="Бурабай выходные", id="test-x2"))
+    assert res.status_code == 201, res.text
+    assert not res.json()["id"].startswith("test-")
+
+    # Турфирма не может накрутить себе рейтинг/отзывы или бесплатно включить рекламу через PUT
+    res = client.put(f"/api/v1/tours/{tour['id']}", headers=agency,
+                     json={"rating": 5.0, "reviewsCount": 999, "isPromoted": True, "priceFrom": 90000})
+    assert res.status_code == 200
+    assert res.json()["reviewsCount"] == 0 and res.json()["isPromoted"] is False
+    assert res.json()["priceFrom"] == 90000
+    # Новая цена сразу видна в каталоге
+    assert client.get("/api/v1/tours?search=Кольсай").json()[0]["priceFrom"] == 90000
+
+    # Клиент не может создавать туры
+    assert client.post("/api/v1/tours", headers=buyer, json=_new_tour_payload()).status_code == 403
+
+    # --- Клиент: поиск, избранное, бронь, оплата ---
+    assert client.post(f"/api/v1/favorites/{tour['id']}", headers=buyer).status_code == 201
+    assert [t["id"] for t in client.get("/api/v1/favorites", headers=buyer).json()] == [tour["id"]]
+
+    res = client.post("/api/v1/bookings", headers=buyer, json={
+        "tourId": tour["id"], "customerName": "Клиент Сквозной", "customerPhone": "+77010000102",
+        "customerEmail": "e2e-client@test.kz", "guestsCount": 2,
+    })
+    assert res.status_code == 201, res.text
+    booking = res.json()
+    assert booking["status"] == "pending" and booking["totalPrice"] == 2 * 90000 + 9800
+
+    # Пока клиент не оплатил, турфирма не может «подтвердить» бронь или выдать ваучер
+    for st in ("confirmed", "paid", "voucher_issued"):
+        res = client.patch(f"/api/v1/bookings/{booking['id']}/status", headers=agency, json={"status": st})
+        assert res.status_code == 400, (st, res.text)
+        assert "оплат" in res.json()["detail"].lower()
+    # Мусорный статус отклоняется
+    res = client.patch(f"/api/v1/bookings/{booking['id']}/status", headers=agency, json={"status": "hacked"})
+    assert res.status_code == 400
+    # Неоплаченная бронь не считается выручкой и не даёт вывести деньги
+    fin = client.get("/api/v1/agencies/me/finances", headers=agency).json()
+    assert fin["totalSalesKzt"] == 0 and fin["availableBalanceKzt"] == 0
+    assert client.get("/api/v1/agencies/me/stats", headers=agency).json()["totalRevenueKzt"] == 0
+
+    pay = client.post("/api/v1/payments/initiate", headers=buyer, json={"bookingId": booking["id"]})
+    assert pay.status_code == 201, pay.text
+    fake_xpayment.payments[list(fake_xpayment.payments)[-1]]["status"] = "COMPLETED"
+    assert client.post(f"/api/v1/payments/{pay.json()['paymentId']}/confirm").json()["status"] == "success"
+
+    mine = client.get("/api/v1/bookings", headers=buyer).json()
+    assert [b["status"] for b in mine if b["id"] == booking["id"]] == ["paid"]
+    assert mine[0]["tourTitle"] == "Чарын и Кольсай за 3 дня" and mine[0]["agencyName"] == "E2E Travel"
+    assert client.get(f"/api/v1/tours/{tour['id']}").json()["seatsLeft"] == 8
+
+    # --- Турфирма: видит оплаченную бронь, ведёт её по статусам, выдаёт билет ---
+    board = client.get("/api/v1/agencies/me/bookings", headers=agency).json()
+    assert [b["id"] for b in board] == [booking["id"]]
+    for st in ("confirmed", "voucher_issued"):
+        res = client.patch(f"/api/v1/bookings/{booking['id']}/status", headers=agency, json={"status": st})
+        assert res.status_code == 200, res.text
+    res = client.post(f"/api/v1/agencies/me/bookings/{booking['id']}/documents", headers=agency,
+                      data={"kind": "voucher", "ticket_number": "V-1"})
+    assert res.status_code == 201, res.text
+    # Выручка считается и после «Подтвержден»/«Ваучер выдан»
+    assert client.get("/api/v1/agencies/me/stats", headers=agency).json()["totalRevenueKzt"] == booking["totalPrice"]
+    assert client.get("/api/v1/agencies/me/finances", headers=agency).json()["totalSalesKzt"] == booking["totalPrice"]
+    assert client.get(f"/api/v1/bookings/{booking['id']}", headers=buyer).json()["documents"][0]["ticketNumber"] == "V-1"
+
+    # Удаление тура с оплаченной бронью не стирает бронь клиента — тур просто снимается с продажи
+    assert client.delete(f"/api/v1/agencies/me/tours/{tour['id']}", headers=agency).status_code == 204
+    kept = client.get(f"/api/v1/bookings/{booking['id']}", headers=buyer)
+    assert kept.status_code == 200 and len(kept.json()["documents"]) == 1
+    assert client.get("/api/v1/tours?search=Кольсай").json() == []
+    assert client.delete(f"/api/v1/tours/{tour['id']}", headers=agency).status_code == 204
+    assert client.get(f"/api/v1/bookings/{booking['id']}", headers=buyer).status_code == 200
+
+    # Тур без броней удаляется полностью
+    empty = client.post("/api/v1/agencies/me/tours", headers=agency, json=_new_tour_payload(title="Пустой")).json()
+    assert client.delete(f"/api/v1/agencies/me/tours/{empty['id']}", headers=agency).status_code == 204
+    assert client.get(f"/api/v1/tours/{empty['id']}").status_code == 404
+
+
+def test_agency_cannot_delete_other_agency_uploads():
+    agency = _register("e2e-uploader@test.kz", "agency", agencyName="Uploader")
+    up = client.post("/api/v1/uploads?folder=tours", headers=agency,
+                     files={"file": ("a.png", b"\x89PNG\r\n\x1a\n" + b"0" * 64, "image/png")})
+    assert up.status_code == 201, up.text
+    thief = _register("e2e-thief@test.kz", "agency", agencyName="Thief")
+    res = client.delete(f"/api/v1/uploads?key={up.json()['key']}", headers=thief)
+    assert res.status_code == 403
+
+
+def test_promotion_is_not_free_for_agency():
+    agency = _register("e2e-promo@test.kz", "agency", agencyName="Promo Travel")
+    tour = client.post("/api/v1/agencies/me/tours", headers=agency, json=_new_tour_payload(title="Промо")).json()
+    res = client.post(f"/api/v1/tours/{tour['id']}/promote", headers=agency, json={"days": 7})
+    assert res.status_code == 403
+    assert client.get(f"/api/v1/tours/{tour['id']}").json()["isPromoted"] is False
+
+
+def test_client_and_agency_notified_when_booking_paid(fake_xpayment, monkeypatch):
+    import threading as _t
+    from app.notifications import service as svc
+
+    sent = []
+    done = _t.Event()
+
+    def fake_paid(data):
+        sent.append((data.booking_id, data.status))
+        done.set()
+
+    monkeypatch.setattr(svc, "notify_booking_paid", fake_paid)
+    tour = client.get("/api/v1/tours").json()[0]
+    booking = client.post("/api/v1/bookings", json={
+        "tourId": tour["id"], "customerName": "Оплата Письмо", "customerPhone": "+77010000201",
+        "customerEmail": "paid-mail@test.kz",
+    }).json()
+    pay = client.post("/api/v1/payments/initiate", json={"bookingId": booking["id"]}).json()
+    fake_xpayment.payments[list(fake_xpayment.payments)[-1]]["status"] = "COMPLETED"
+    client.post(f"/api/v1/payments/{pay['paymentId']}/confirm")
+    client.post(f"/api/v1/payments/{pay['paymentId']}/confirm")  # повтор — без второго письма
+    assert done.wait(5)
+    assert sent == [(booking["id"], "paid")]
+
+
+def test_booking_rejected_with_clear_reason_when_no_seats_or_too_many_guests():
+    agency = _register("e2e-seats@test.kz", "agency", agencyName="Seats Travel")
+    tour = client.post("/api/v1/agencies/me/tours", headers=agency,
+                       json=_new_tour_payload(title="Без мест", seatsLeft=1, maxGuests=2)).json()
+    body = {"tourId": tour["id"], "customerName": "Клиент", "customerPhone": "+77010000301",
+            "customerEmail": "seats@test.kz"}
+    res = client.post("/api/v1/bookings", json={**body, "guestsCount": 2})
+    assert res.status_code == 400 and "осталось 1" in res.json()["detail"]
+    client.put(f"/api/v1/agencies/me/tours/{tour['id']}", headers=agency, json={"seatsLeft": 10})
+    res = client.post("/api/v1/bookings", json={**body, "guestsCount": 3})
+    assert res.status_code == 400 and "не больше 2" in res.json()["detail"]
+    client.put(f"/api/v1/agencies/me/tours/{tour['id']}", headers=agency, json={"seatsLeft": 0})
+    res = client.post("/api/v1/bookings", json={**body, "guestsCount": 1})
+    assert res.status_code == 400 and "мест не осталось" in res.json()["detail"]

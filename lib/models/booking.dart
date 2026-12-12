@@ -39,6 +39,41 @@ class BookingRequest {
   }
 }
 
+/// Билет или документ, который турфирма выдала по оплаченной брони.
+class BookingDocument {
+  const BookingDocument({
+    required this.id,
+    required this.kind,
+    this.title,
+    this.ticketNumber,
+    this.passengerName,
+    this.fileUrl,
+  });
+
+  final String id;
+  final String kind; // air_ticket, train_ticket, voucher, insurance, visa, other
+  final String? title;
+  final String? ticketNumber;
+  final String? passengerName;
+  final String? fileUrl;
+
+  factory BookingDocument.fromJson(Map<String, dynamic> json) {
+    return BookingDocument(
+      id: json['id'] as String? ?? '',
+      kind: json['kind'] as String? ?? 'other',
+      title: json['title'] as String?,
+      ticketNumber: json['ticketNumber'] as String? ?? json['ticket_number'] as String?,
+      passengerName: json['passengerName'] as String? ?? json['passenger_name'] as String?,
+      fileUrl: json['fileUrl'] as String? ?? json['file_url'] as String?,
+    );
+  }
+
+  bool get hasFile => fileUrl != null && fileUrl!.isNotEmpty;
+}
+
+/// Статусы, при которых бронь оплачена и турфирма может выдать билеты.
+const Set<String> kPaidBookingStatuses = {'paid', 'confirmed', 'voucher_issued', 'completed'};
+
 class BookingResult {
   const BookingResult({
     required this.id,
@@ -58,6 +93,10 @@ class BookingResult {
     this.tourCode,
     this.termsAccepted = true,
     required this.createdAt,
+    this.documents = const [],
+    this.tourTitle,
+    this.tourDates,
+    this.agencyName,
   });
 
   final String id;
@@ -77,6 +116,14 @@ class BookingResult {
   final String? tourCode;
   final bool termsAccepted;
   final DateTime createdAt;
+  final List<BookingDocument> documents;
+  final String? tourTitle;
+  final String? tourDates;
+  final String? agencyName;
+
+  bool get isPaid => kPaidBookingStatuses.contains(status.toLowerCase());
+  bool get isCancelled => status.toLowerCase() == 'cancelled';
+  bool get awaitsPayment => !isPaid && !isCancelled;
 
   factory BookingResult.fromJson(Map<String, dynamic> json) {
     return BookingResult(
@@ -99,6 +146,13 @@ class BookingResult {
       createdAt: json['createdAt'] != null
           ? DateTime.tryParse(json['createdAt'].toString()) ?? DateTime.now()
           : DateTime.now(),
+      documents: (json['documents'] as List<dynamic>? ?? const [])
+          .whereType<Map<String, dynamic>>()
+          .map(BookingDocument.fromJson)
+          .toList(),
+      tourTitle: json['tourTitle'] as String?,
+      tourDates: json['tourDates'] as String?,
+      agencyName: json['agencyName'] as String?,
     );
   }
 }

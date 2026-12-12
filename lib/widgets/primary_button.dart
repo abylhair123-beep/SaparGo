@@ -44,7 +44,7 @@ class PrimaryButton extends StatelessWidget {
         break;
     }
     return Material(
-      color: bg,
+      color: onPressed == null ? Colors.grey.shade400 : bg,
       borderRadius: BorderRadius.circular(14),
       child: InkWell(
         borderRadius: BorderRadius.circular(14),

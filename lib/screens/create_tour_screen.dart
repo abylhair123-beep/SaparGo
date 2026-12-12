@@ -105,6 +105,11 @@ class _CreateTourScreenState extends State<CreateTourScreen> {
         _showSnack(LocaleService.tr('ct_login_failed'));
         return;
       }
+      // Публиковать туры может только аккаунт турфирмы (или администратор)
+      if (user.role != 'agency' && user.role != 'admin') {
+        _showSnack(LocaleService.tr('ct_not_agency'));
+        return;
+      }
 
       // 2. Загрузка фото -> URL
       final photoUrl = await ApiService.uploadImage(
@@ -114,7 +119,7 @@ class _CreateTourScreenState extends State<CreateTourScreen> {
         folder: 'tours',
       );
       if (photoUrl == null) {
-        _showSnack(LocaleService.tr('ct_upload_failed'));
+        _showSnack(ApiService.lastUploadError ?? LocaleService.tr('ct_upload_failed'));
         return;
       }
 

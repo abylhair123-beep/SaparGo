@@ -16,7 +16,6 @@ import 'create_tour_screen.dart';
 import 'favorites_screen.dart';
 import 'profile_screen.dart';
 import 'search_screen.dart';
-import 'tickets_screen.dart';
 import 'tour_detail_screen.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -46,27 +45,23 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget _buildCurrentTab() {
     switch (_tabIndex) {
       case 1:
-        return const TicketsScreen();
-      case 2:
         return const SearchScreen();
-      case 3:
+      case 2:
         return const BookingsListScreen();
-      case 4:
+      case 3:
         return const ProfileScreen();
       default:
         return _HomeCatalogTab(
-          onOpenSearch: () => setState(() => _tabIndex = 2),
-          onOpenTickets: () => setState(() => _tabIndex = 1),
+          onOpenSearch: () => setState(() => _tabIndex = 1),
         );
     }
   }
 }
 
 class _HomeCatalogTab extends StatefulWidget {
-  const _HomeCatalogTab({required this.onOpenSearch, this.onOpenTickets});
+  const _HomeCatalogTab({required this.onOpenSearch});
 
   final VoidCallback onOpenSearch;
-  final VoidCallback? onOpenTickets;
 
   @override
   State<_HomeCatalogTab> createState() => _HomeCatalogTabState();
@@ -278,46 +273,6 @@ class _HomeCatalogTabState extends State<_HomeCatalogTab> {
             if (_searchFocus.hasFocus && _searchController.text.trim().isNotEmpty)
               _buildHomeSuggestions(),
             const SizedBox(height: 14),
-            // Быстрый переключатель сервисов
-            Row(
-              children: [
-                Expanded(
-                  child: _serviceQuickButton(
-                    icon: Icons.beach_access_rounded,
-                    label: LocaleService.tr('svc_tours'),
-                    isActive: true,
-                    onTap: () {},
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: _serviceQuickButton(
-                    icon: Icons.flight_takeoff_rounded,
-                    label: LocaleService.tr('svc_flights'),
-                    isActive: false,
-                    onTap: () {
-                      Navigator.of(context).push(
-                        MaterialPageRoute(builder: (_) => const TicketsScreen(initialTransportType: 'flight')),
-                      );
-                    },
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: _serviceQuickButton(
-                    icon: Icons.train_rounded,
-                    label: LocaleService.tr('svc_trains'),
-                    isActive: false,
-                    onTap: () {
-                      Navigator.of(context).push(
-                        MaterialPageRoute(builder: (_) => const TicketsScreen(initialTransportType: 'train')),
-                      );
-                    },
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 14),
             SizedBox(
               height: 40,
               child: ListView.separated(
@@ -403,59 +358,6 @@ class _HomeCatalogTabState extends State<_HomeCatalogTab> {
     );
   }
 
-  Widget _serviceQuickButton({
-    required IconData icon,
-    required String label,
-    required bool isActive,
-    required VoidCallback onTap,
-  }) {
-    return Container(
-      decoration: BoxDecoration(
-        color: isActive ? AppColors.teal : Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: isActive ? AppColors.teal : AppColors.border,
-        ),
-        boxShadow: isActive
-            ? [
-                BoxShadow(
-                  color: AppColors.teal.withValues(alpha: 0.25),
-                  blurRadius: 8,
-                  offset: const Offset(0, 3),
-                ),
-              ]
-            : null,
-      ),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(14),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(icon, size: 16, color: isActive ? Colors.white : AppColors.ink),
-                const SizedBox(width: 6),
-                Flexible(
-                  child: Text(
-                    label,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: isActive ? Colors.white : AppColors.ink,
-                      fontSize: 12.5,
-                      fontWeight: isActive ? FontWeight.w700 : FontWeight.w600,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
 }
 
 class _TopBar extends StatelessWidget {
@@ -654,7 +556,6 @@ class _BottomTabBar extends StatelessWidget {
 
   List<(String, String)> _getTabs() => [
     (AppIcons.home, LocaleService.tr('nav_home')),
-    (AppIcons.flight, LocaleService.tr('nav_tickets')),
     (AppIcons.searchTab, LocaleService.tr('nav_search')),
     (AppIcons.ticket, LocaleService.tr('nav_bookings')),
     (AppIcons.user, LocaleService.tr('nav_profile')),

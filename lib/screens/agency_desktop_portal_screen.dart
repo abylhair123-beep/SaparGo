@@ -6,6 +6,7 @@ import '../services/api_service.dart';
 import '../services/locale_service.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_text_styles.dart';
+import '../widgets/booking_documents.dart';
 
 class AgencyDesktopPortalScreen extends StatefulWidget {
   const AgencyDesktopPortalScreen({super.key});
@@ -709,14 +710,18 @@ class _AgencyDesktopPortalScreenState extends State<AgencyDesktopPortalScreen> {
                                 DataCell(Text(t.nights, style: const TextStyle(fontSize: 12.5))),
                                 DataCell(Text('${t.hotelStars}★', style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12.5))),
                                 DataCell(Text('${_formatPrice(t.priceFrom)} ₸', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13))),
-                                DataCell(Text('${t.seatsLeft ?? 20}', style: const TextStyle(fontSize: 12.5))),
+                                DataCell(Text(t.seatsLeft == null ? '—' : '${t.seatsLeft}', style: TextStyle(fontSize: 12.5, color: t.seatsLeft == 0 ? Colors.red : null, fontWeight: t.seatsLeft == 0 ? FontWeight.bold : null))),
                                 DataCell(
                                   Switch.adaptive(
                                     value: t.isActive,
                                     activeTrackColor: AppColors.teal,
                                     onChanged: (val) async {
                                       final updated = await ApiService.toggleTourActive(t.id);
-                                      if (updated != null) _loadAllData();
+                                      if (updated != null) {
+                                        _loadAllData();
+                                      } else {
+                                        _showActionError();
+                                      }
                                     },
                                   ),
                                 ),
@@ -869,13 +874,31 @@ class _AgencyDesktopPortalScreenState extends State<AgencyDesktopPortalScreen> {
                                       ),
                                     ),
                                     onSelected: (newStatus) async {
+                                      if (newStatus == 'tickets') {
+                                        await showIssueTicketsSheet(context, b, onChanged: (_) => _loadAllData());
+                                        return;
+                                      }
                                       final res = await ApiService.updateBookingStatus(b.id, newStatus);
-                                      if (res != null) _loadAllData();
+                                      if (res != null) {
+                                        _loadAllData();
+                                      } else {
+                                        _showActionError();
+                                      }
                                     },
                                     itemBuilder: (context) => [
-                                      PopupMenuItem(value: 'confirmed', child: Text(LocaleService.tr('portal_pm_confirm'))),
-                                      PopupMenuItem(value: 'voucher_issued', child: Text(LocaleService.tr('portal_pm_voucher'))),
-                                      PopupMenuItem(value: 'completed', child: Text(LocaleService.tr('portal_pm_complete'))),
+                                      if (b.isPaid)
+                                        PopupMenuItem(
+                                          value: 'tickets',
+                                          child: Text(b.documents.isEmpty
+                                              ? LocaleService.tr('doc_issue_btn')
+                                              : '${LocaleService.tr('doc_issue_btn')} (${b.documents.length})'),
+                                        ),
+                                      // Неоплаченную бронь подтвердить нельзя — только отменить
+                                      if (b.isPaid) ...[
+                                        PopupMenuItem(value: 'confirmed', child: Text(LocaleService.tr('portal_pm_confirm'))),
+                                        PopupMenuItem(value: 'voucher_issued', child: Text(LocaleService.tr('portal_pm_voucher'))),
+                                        PopupMenuItem(value: 'completed', child: Text(LocaleService.tr('portal_pm_complete'))),
+                                      ],
                                       PopupMenuItem(value: 'cancelled', child: Text(LocaleService.tr('portal_pm_cancel'))),
                                     ],
                                   ),
@@ -1137,6 +1160,8 @@ class _AgencyDesktopPortalScreenState extends State<AgencyDesktopPortalScreen> {
                       SnackBar(content: Text(LocaleService.tr('portal_saved_success')), backgroundColor: AppColors.teal),
                     );
                     _loadAllData();
+                  } else {
+                    _showActionError();
                   }
                 },
                 icon: const Icon(Icons.save_rounded, size: 18),
@@ -1249,6 +1274,8 @@ class _AgencyDesktopPortalScreenState extends State<AgencyDesktopPortalScreen> {
                   Navigator.pop(dialogCtx);
                   if (!mounted) return;
                   _loadAllData();
+                } else {
+                  _showActionError();
                 }
               },
               style: ElevatedButton.styleFrom(backgroundColor: AppColors.teal, foregroundColor: Colors.white),
@@ -1304,6 +1331,17 @@ class _AgencyDesktopPortalScreenState extends State<AgencyDesktopPortalScreen> {
     );
   }
 
+  /// Показать понятную ошибку последнего действия (текст приходит с сервера).
+  void _showActionError([String? fallback]) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(ApiService.lastActionError ?? fallback ?? 'Не получилось. Попробуйте ещё раз.'),
+        backgroundColor: Colors.red.shade700,
+      ),
+    );
+  }
+
   void _confirmDeleteTour(Tour tour) {
     showDialog(
       context: context,
@@ -1316,7 +1354,11 @@ class _AgencyDesktopPortalScreenState extends State<AgencyDesktopPortalScreen> {
             onPressed: () async {
               Navigator.pop(dialogCtx);
               final ok = await ApiService.deleteAgencyTour(tour.id);
-              if (ok) _loadAllData();
+              if (ok) {
+                _loadAllData();
+              } else {
+                _showActionError();
+              }
             },
             style: ElevatedButton.styleFrom(backgroundColor: Colors.red, foregroundColor: Colors.white),
             child: Text(LocaleService.tr('delete')),
@@ -1352,7 +1394,10 @@ class _AgencyDesktopPortalScreenState extends State<AgencyDesktopPortalScreen> {
           ElevatedButton(
             onPressed: () async {
               final amt = int.tryParse(amountCtrl.text.replaceAll(RegExp(r'\D'), '')) ?? 0;
-              if (amt <= 0 || amt > available) return;
+              if (amt <= 0 || amt > available) {
+                _showActionError('Сумма должна быть больше нуля и не больше доступного остатка');
+                return;
+              }
 
               final res = await ApiService.createAgencyPayoutRequest(amount: amt, iban: ibanCtrl.text.trim());
               if (res != null) {
@@ -1363,6 +1408,8 @@ class _AgencyDesktopPortalScreenState extends State<AgencyDesktopPortalScreen> {
                   SnackBar(content: Text(LocaleService.tr('portal_payout_success')), backgroundColor: AppColors.teal),
                 );
                 _loadAllData();
+              } else {
+                _showActionError();
               }
             },
             style: ElevatedButton.styleFrom(backgroundColor: AppColors.teal, foregroundColor: Colors.white),

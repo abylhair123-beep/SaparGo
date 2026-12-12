@@ -11,7 +11,8 @@ services:
     ports:
       # На хосте 5433 (5432 часто уже занят локальным Postgres);
       # внутри docker-сети сервис всё равно слушает 5432.
-      - "5433:5432"
+      # Только локально (127.0.0.1): иначе база с паролем из публичного репозитория открыта в интернет
+      - "127.0.0.1:5433:5432"
     volumes:
       - sapar_pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -26,7 +27,8 @@ services:
     container_name: sapar_redis
     restart: unless-stopped
     ports:
-      - "6379:6379"
+      # Redis без пароля — наружу не открываем
+      - "127.0.0.1:6379:6379"
     volumes:
       - sapar_redisdata:/data
     healthcheck:
@@ -61,11 +63,14 @@ services:
       - DATABASE_URL=postgresql+psycopg2://sapar:sapar_secret@postgres:5432/sapar
       - REDIS_URL=redis://redis:6379/0
       - REDIS_ENABLED=true
-      - SECRET_KEY=sapar-production-secure-key-2026
+      # Секрет JWT берётся из backend/.env (репозиторий публичный — в файле его держать нельзя)
+      - SECRET_KEY=${SECRET_KEY:?Задайте SECRET_KEY в backend/.env}
       - SENTRY_DSN=${SENTRY_DSN:-}
     volumes:
       - ./data:/app/data
       - ./backups:/app/backups
+      # Фото туров и билеты от турфирм хранятся на диске сервера и не теряются при пересборке
+      - ./uploads:/app/uploads
 
   # Автоматический бэкап БД по расписанию (cron: ежедневно в 03:00)
   db-backup:

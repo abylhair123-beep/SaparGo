@@ -10,7 +10,6 @@ import '../models/crm_models.dart';
 import '../models/financial_summary.dart';
 import '../models/referral.dart';
 import '../models/review.dart';
-import '../models/ticket_model.dart';
 import '../models/tour.dart';
 import '../models/user.dart';
 
@@ -967,7 +966,7 @@ class ApiService {
             headers: _headers(),
             body: jsonEncode(request.toJson()),
           )
-          .timeout(const Duration(seconds: 5));
+          .timeout(const Duration(seconds: 15));
 
       if (response.statusCode == 200 || response.statusCode == 201) {
         final data = jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
@@ -976,8 +975,14 @@ class ApiService {
       if (response.statusCode == 401) {
         throw const _BookingAuthRequired();
       }
+      // Сервер ответил понятной причиной (нет мест, тур снят с продажи, неверный промокод) —
+      // показываем её, а не «проверьте интернет».
+      final detail = _errorDetail(response);
+      if (detail != null) throw _BookingRejected(detail);
     } on _BookingAuthRequired {
       throw Exception('Войдите или зарегистрируйтесь, чтобы купить тур');
+    } on _BookingRejected catch (e) {
+      throw Exception(e.message);
     } catch (e) {
       debugPrint('[ApiService] Booking API error: $e');
     }
@@ -1017,7 +1022,6 @@ class ApiService {
   /// Инициализация платежа Kaspi Pay через xPayment
   static Future<PaymentResponseData?> initiatePayment({
     String? bookingId,
-    String? ticketBookingId,
     String paymentMethod = 'Kaspi Pay',
     String? customerPhone,
     String? customerEmail,
@@ -1031,14 +1035,13 @@ class ApiService {
             headers: _headers(),
             body: jsonEncode({
               if (bookingId != null) 'bookingId': bookingId,
-              if (ticketBookingId != null) 'ticketBookingId': ticketBookingId,
               'paymentMethod': paymentMethod,
               'customerPhone': customerPhone,
               'customerEmail': customerEmail,
               'customerName': customerName,
             }),
           )
-          .timeout(const Duration(seconds: 6));
+          .timeout(const Duration(seconds: 20));
 
       if (response.statusCode == 200 || response.statusCode == 201) {
         lastPaymentError = null;
@@ -1266,18 +1269,18 @@ class ApiService {
   }
 
   /// Добавление отзыва (с фото, если переданы).
-  static Future<bool> addReview({
+  /// Возвращает null при успехе или понятный текст ошибки.
+  static Future<String?> addReview({
     required String tourId,
     required double rating,
     required String comment,
     String? authorName,
     List<ReviewPhotoDraft> photos = const [],
   }) async {
+    if (_token == null) return 'Войдите в аккаунт, чтобы оставить отзыв';
     final name = authorName ?? _currentUser?.fullName ?? 'Путешественник';
-    final localReviewId = 'local-${DateTime.now().microsecondsSinceEpoch}';
 
-    // Загружаем фото на сервер (если есть токен). Успешные дают публичный URL,
-    // остальные остаются локальными (отображаются из памяти этой сессии).
+    // Загружаем фото на сервер (если есть). Успешные дают публичный URL.
     final uploadedUrls = <String>[];
     final token = _token;
     if (token != null && photos.isNotEmpty) {
@@ -1291,28 +1294,6 @@ class ApiService {
         if (url != null) uploadedUrls.add(url);
       }
     }
-
-    // Ссылки на фото для локального (офлайн) отзыва: загруженные URL + локальные.
-    final localPhotoRefs = <String>[];
-    for (var i = 0; i < photos.length; i++) {
-      if (i < uploadedUrls.length) {
-        localPhotoRefs.add(uploadedUrls[i]);
-      } else {
-        final list = _localReviewPhotos.putIfAbsent(localReviewId, () => []);
-        list.add(photos[i].bytes);
-        localPhotoRefs.add('local://$localReviewId/${list.length - 1}');
-      }
-    }
-
-    final localReview = TourReview(
-      id: localReviewId,
-      tourId: tourId,
-      authorName: name,
-      rating: rating,
-      comment: comment.trim(),
-      createdAt: DateTime.now(),
-      photos: localPhotoRefs,
-    );
     try {
       final uri = Uri.parse('$baseUrl/reviews/tours/$tourId');
       final response = await http
@@ -1329,22 +1310,12 @@ class ApiService {
           )
           .timeout(const Duration(seconds: 8));
 
-      if (response.statusCode == 200 || response.statusCode == 201) {
-        // Сервер сохранил отзыв — вернётся при следующей загрузке списка.
-        // Если какие-то фото не загрузились (нет токена) — держим их локально.
-        if (localPhotoRefs.any((r) => r.startsWith('local://'))) {
-          _localReviews.putIfAbsent(tourId, () => []).insert(0, localReview);
-        }
-        return true;
-      }
-      // Сервер ответил ошибкой — сохраняем локально, чтобы отзыв отобразился.
-      _localReviews.putIfAbsent(tourId, () => []).insert(0, localReview);
-      return true;
+      if (response.statusCode == 200 || response.statusCode == 201) return null;
+      if (response.statusCode == 401) return 'Войдите в аккаунт, чтобы оставить отзыв';
+      return _errorDetail(response) ?? 'Не удалось отправить отзыв (код ${response.statusCode})';
     } catch (e) {
       debugPrint('[ApiService] addReview error: $e');
-      // Бэкенд недоступен — сохраняем отзыв локально на время сессии.
-      _localReviews.putIfAbsent(tourId, () => []).insert(0, localReview);
-      return true; // мок успех
+      return _networkError;
     }
   }
 
@@ -1359,6 +1330,19 @@ class ApiService {
     return MediaType('image', 'jpeg');
   }
 
+  /// Текст ошибки сервера при последней неудачной загрузке изображения
+  static String? lastUploadError;
+
+  /// Понятный текст ошибки последнего действия в кабинете турфирмы
+  /// (смена статуса брони, правка/удаление тура, профиль, выплата, отзыв).
+  static String? lastActionError;
+
+  static void _rememberError(http.Response response, String fallback) {
+    lastActionError = _errorDetail(response) ?? '$fallback (код ${response.statusCode})';
+  }
+
+  static const String _networkError = 'Нет связи с сервером. Проверьте интернет и попробуйте ещё раз.';
+
   /// Загрузка изображения на бэкенд. Возвращает публичный URL файла или null.
   /// Работает и в вебе, и на мобильных — отправляем байты.
   static Future<String?> uploadImage({
@@ -1367,6 +1351,7 @@ class ApiService {
     required String token,
     String folder = 'tours',
   }) async {
+    lastUploadError = null;
     try {
       final uri = Uri.parse('$baseUrl/uploads').replace(queryParameters: {'folder': folder});
       final request = http.MultipartRequest('POST', uri);
@@ -1388,6 +1373,7 @@ class ApiService {
         return data['url'] as String?;
       }
       debugPrint('[ApiService] Upload failed: ${response.statusCode} ${response.body}');
+      lastUploadError = _errorDetail(response);
     } catch (e) {
       debugPrint('[ApiService] Upload error: $e');
     }
@@ -1443,6 +1429,7 @@ class ApiService {
 
   /// Обновление параметров тура (цены, даты, описание, активность)
   static Future<Tour?> updateTour(String tourId, Map<String, dynamic> data) async {
+    lastActionError = null;
     try {
       final uri = Uri.parse('$baseUrl/tours/$tourId');
       final response = await http
@@ -1457,14 +1444,17 @@ class ApiService {
         final json = jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
         return Tour.fromJson(json);
       }
+      _rememberError(response, 'Не удалось сохранить тур');
     } catch (e) {
       debugPrint('[ApiService] updateTour error: $e');
+      lastActionError = _networkError;
     }
     return null;
   }
 
   /// Быстрая пауза / снятие с продажи в 1 клик
   static Future<Tour?> toggleTourActive(String tourId) async {
+    lastActionError = null;
     try {
       final uri = Uri.parse('$baseUrl/tours/$tourId/toggle-active');
       final response = await http.patch(uri, headers: _headers()).timeout(const Duration(seconds: 5));
@@ -1472,8 +1462,10 @@ class ApiService {
         final json = jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
         return Tour.fromJson(json);
       }
+      _rememberError(response, 'Не удалось изменить статус тура');
     } catch (e) {
       debugPrint('[ApiService] toggleTourActive error: $e');
+      lastActionError = _networkError;
     }
     return null;
   }
@@ -1504,6 +1496,7 @@ class ApiService {
 
   /// Смена статуса бронирования в Канбан-доске (confirmed, voucher_issued, completed, cancelled)
   static Future<Booking?> updateBookingStatus(String bookingId, String newStatus) async {
+    lastActionError = null;
     try {
       final uri = Uri.parse('$baseUrl/bookings/$bookingId/status');
       final response = await http
@@ -1518,8 +1511,10 @@ class ApiService {
         final json = jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
         return Booking.fromJson(json);
       }
+      _rememberError(response, 'Не удалось изменить статус брони');
     } catch (e) {
       debugPrint('[ApiService] updateBookingStatus error: $e');
+      lastActionError = _networkError;
     }
     return null;
   }
@@ -1562,6 +1557,7 @@ class ApiService {
 
   /// Обновление контактных и банковских реквизитов компании
   static Future<Map<String, dynamic>?> updateAgencyProfile(Map<String, dynamic> data) async {
+    lastActionError = null;
     try {
       final uri = Uri.parse('$baseUrl/agencies/me/profile');
       final response = await http
@@ -1570,8 +1566,10 @@ class ApiService {
       if (response.statusCode == 200) {
         return jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
       }
+      _rememberError(response, 'Не удалось сохранить профиль');
     } catch (e) {
       debugPrint('[ApiService] updateAgencyProfile error: $e');
+      lastActionError = _networkError;
     }
     return null;
   }
@@ -1597,6 +1595,7 @@ class ApiService {
     String? bankName,
     String? comment,
   }) async {
+    lastActionError = null;
     try {
       final uri = Uri.parse('$baseUrl/agencies/me/payout-request');
       final response = await http
@@ -1614,20 +1613,25 @@ class ApiService {
       if (response.statusCode == 201) {
         return jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
       }
+      _rememberError(response, 'Не удалось отправить заявку на выплату');
     } catch (e) {
       debugPrint('[ApiService] createAgencyPayoutRequest error: $e');
+      lastActionError = _networkError;
     }
     return null;
   }
 
   /// Удаление тура из каталога агентства
   static Future<bool> deleteAgencyTour(String tourId) async {
+    lastActionError = null;
     try {
       final uri = Uri.parse('$baseUrl/agencies/me/tours/$tourId');
       final response = await http.delete(uri, headers: _headers()).timeout(const Duration(seconds: 6));
-      return response.statusCode == 204 || response.statusCode == 200;
+      if (response.statusCode == 204 || response.statusCode == 200) return true;
+      _rememberError(response, 'Не удалось удалить тур');
     } catch (e) {
       debugPrint('[ApiService] deleteAgencyTour error: $e');
+      lastActionError = _networkError;
     }
     return false;
   }
@@ -2110,115 +2114,88 @@ class ApiService {
     return null;
   }
 
-  // ==================== БИЛЕТЫ: АВИА & ЖД ====================
+  // ==================== БИЛЕТЫ ОТ ТУРФИРМЫ К ОПЛАЧЕННОЙ БРОНИ ====================
 
-  /// Получение популярных городов отправления / прибытия
-  static Future<List<CityOption>> getTicketCities() async {
-    try {
-      final uri = Uri.parse('$baseUrl/tickets/cities');
-      final response = await http.get(uri, headers: _headers()).timeout(const Duration(seconds: 5));
-      if (response.statusCode == 200) {
-        final list = jsonDecode(utf8.decode(response.bodyBytes)) as List<dynamic>;
-        return list.map((item) => CityOption.fromJson(item as Map<String, dynamic>)).toList();
-      }
-    } catch (e) {
-      debugPrint('[ApiService] getTicketCities error: $e');
-    }
-    return [];
+  /// Текст ошибки сервера при последней неудачной выдаче билета
+  static String? lastDocumentError;
+
+  static MediaType _documentMediaType(String filename) {
+    final lower = filename.toLowerCase();
+    if (lower.endsWith('.pdf')) return MediaType('application', 'pdf');
+    if (lower.endsWith('.png')) return MediaType('image', 'png');
+    if (lower.endsWith('.webp')) return MediaType('image', 'webp');
+    return MediaType('image', 'jpeg');
   }
 
-  /// Поиск авиарейсов и поездов
-  static Future<List<TicketFlight>> searchTickets({
-    String? departureCity,
-    String? arrivalCity,
-    String? date,
-    String transportType = 'all',
-    String? seatClass,
-    bool directOnly = false,
-    bool hasBaggage = false,
-    int? maxPrice,
-    String sortBy = 'price_asc',
-  }) async {
+  static String? _errorDetail(http.Response response) {
     try {
-      final queryParams = <String, String>{
-        'transport_type': transportType,
-        'sort_by': sortBy,
-      };
-      if (departureCity != null && departureCity.isNotEmpty && departureCity != 'Все') {
-        queryParams['departure_city'] = departureCity;
-      }
-      if (arrivalCity != null && arrivalCity.isNotEmpty && arrivalCity != 'Все') {
-        queryParams['arrival_city'] = arrivalCity;
-      }
-      if (date != null && date.isNotEmpty) queryParams['date'] = date;
-      if (seatClass != null && seatClass != 'all') queryParams['seat_class'] = seatClass;
-      if (directOnly) queryParams['direct_only'] = 'true';
-      if (hasBaggage) queryParams['has_baggage'] = 'true';
-      if (maxPrice != null) queryParams['max_price'] = maxPrice.toString();
-
-      final uri = Uri.parse('$baseUrl/tickets/search').replace(queryParameters: queryParams);
-      final response = await http.get(uri, headers: _headers()).timeout(const Duration(seconds: 8));
-      if (response.statusCode == 200) {
-        final list = jsonDecode(utf8.decode(response.bodyBytes)) as List<dynamic>;
-        return list.map((item) => TicketFlight.fromJson(item as Map<String, dynamic>)).toList();
-      }
-    } catch (e) {
-      debugPrint('[ApiService] searchTickets error: $e');
-    }
-    return [];
+      final err = jsonDecode(utf8.decode(response.bodyBytes));
+      if (err is Map && err['detail'] is String) return err['detail'] as String;
+    } catch (_) {}
+    return null;
   }
 
-  /// Оформление и оплата билета
-  static Future<TicketBooking?> bookTicket({
-    required String flightId,
-    required String customerName,
-    required String customerPhone,
-    required String customerEmail,
-    required String documentNumber,
-    int passengersCount = 1,
-    String paymentMethod = 'Kaspi Pay',
+  /// Турфирма выдаёт клиенту билет/документ: файл (PDF/фото), ссылка или номер билета.
+  /// Возвращает обновлённую бронь или null (текст ошибки — в [lastDocumentError]).
+  static Future<BookingResult?> addBookingDocument({
+    required String bookingId,
+    required String kind,
+    String? title,
+    String? ticketNumber,
+    String? passengerName,
+    String? url,
+    Uint8List? fileBytes,
+    String? fileName,
+    bool notifyCustomer = true,
   }) async {
+    lastDocumentError = null;
     try {
-      final uri = Uri.parse('$baseUrl/tickets/book');
-      final body = {
-        'flight_id': flightId,
-        'customer_name': customerName,
-        'customer_phone': customerPhone,
-        'customer_email': customerEmail,
-        'document_number': documentNumber,
-        'passengers_count': passengersCount,
-        'payment_method': paymentMethod,
-      };
-
-      final response = await http
-          .post(uri, headers: _headers(), body: jsonEncode(body))
-          .timeout(const Duration(seconds: 8));
-
+      final uri = Uri.parse('$baseUrl/agencies/me/bookings/$bookingId/documents');
+      final request = http.MultipartRequest('POST', uri);
+      if (_token != null) request.headers['Authorization'] = 'Bearer $_token';
+      request.fields['kind'] = kind;
+      request.fields['notify_customer'] = notifyCustomer ? 'true' : 'false';
+      void put(String key, String? value) {
+        if (value != null && value.trim().isNotEmpty) request.fields[key] = value.trim();
+      }
+      put('title', title);
+      put('ticket_number', ticketNumber);
+      put('passenger_name', passengerName);
+      put('url', url);
+      if (fileBytes != null && fileName != null) {
+        request.files.add(http.MultipartFile.fromBytes(
+          'file',
+          fileBytes,
+          filename: fileName,
+          contentType: _documentMediaType(fileName),
+        ));
+      }
+      final streamed = await request.send().timeout(const Duration(seconds: 30));
+      final response = await http.Response.fromStream(streamed);
       if (response.statusCode == 201 || response.statusCode == 200) {
-        final json = jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
-        return TicketBooking.fromJson(json);
+        return BookingResult.fromJson(jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>);
       }
+      lastDocumentError = _errorDetail(response);
     } catch (e) {
-      debugPrint('[ApiService] bookTicket error: $e');
+      debugPrint('[ApiService] addBookingDocument error: $e');
     }
     return null;
   }
 
-  /// Получение моих купленных билетов
-  static Future<List<TicketBooking>> getMyTicketBookings({String? email}) async {
+  /// Удалить ошибочно выданный билет/документ
+  static Future<BookingResult?> deleteBookingDocument(String bookingId, String documentId) async {
+    lastDocumentError = null;
     try {
-      final queryParams = <String, String>{};
-      if (email != null && email.isNotEmpty) queryParams['email'] = email;
-      final uri = Uri.parse('$baseUrl/tickets/bookings/me').replace(queryParameters: queryParams);
-      final response = await http.get(uri, headers: _headers()).timeout(const Duration(seconds: 6));
+      final uri = Uri.parse('$baseUrl/agencies/me/bookings/$bookingId/documents/$documentId');
+      final response = await http.delete(uri, headers: _headers()).timeout(const Duration(seconds: 10));
       if (response.statusCode == 200) {
-        final list = jsonDecode(utf8.decode(response.bodyBytes)) as List<dynamic>;
-        return list.map((item) => TicketBooking.fromJson(item as Map<String, dynamic>)).toList();
+        return BookingResult.fromJson(jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>);
       }
+      lastDocumentError = _errorDetail(response);
     } catch (e) {
-      debugPrint('[ApiService] getMyTicketBookings error: $e');
+      debugPrint('[ApiService] deleteBookingDocument error: $e');
     }
-    return [];
+    return null;
   }
 }
 
@@ -2226,4 +2203,9 @@ class ApiService {
 /// Сервер требует вход для покупки (401 при создании брони).
 class _BookingAuthRequired implements Exception {
   const _BookingAuthRequired();
+}
+
+class _BookingRejected implements Exception {
+  final String message;
+  const _BookingRejected(this.message);
 }

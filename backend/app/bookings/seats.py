@@ -8,6 +8,32 @@ logger = logging.getLogger("app")
 
 # Статусы, при которых бронь держит места тура
 SEAT_HOLDING_STATUSES = frozenset({"paid", "confirmed", "voucher_issued", "completed"})
+# Все статусы брони, которые можно выставить вручную
+BOOKING_STATUSES = frozenset({"pending", "new", "cancelled"}) | SEAT_HOLDING_STATUSES
+
+
+def check_status_change(booking: Booking, new_status: str, user) -> None:
+    """Проверка ручной смены статуса брони (турфирма или админ).
+
+    Турфирма не может «подтвердить» или отметить оплаченной бронь, за которую
+    клиент ещё не заплатил: оплату отмечает только платёжная система (xPayment)
+    или администратор. Иначе в кабинете неоплаченная заявка выглядела как продажа,
+    занимала места и по ней можно было выдать билеты.
+    """
+    from fastapi import HTTPException
+
+    if new_status not in BOOKING_STATUSES:
+        raise HTTPException(
+            status_code=400,
+            detail="Недопустимый статус. Разрешены: " + ", ".join(sorted(BOOKING_STATUSES)),
+        )
+    if getattr(user, "role", None) == "admin":
+        return
+    if new_status in SEAT_HOLDING_STATUSES and booking.status not in SEAT_HOLDING_STATUSES:
+        raise HTTPException(
+            status_code=400,
+            detail="Клиент ещё не оплатил эту бронь. Подтвердить её можно после поступления оплаты.",
+        )
 
 
 def seats_available(booking: Booking) -> bool:
