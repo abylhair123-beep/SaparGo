@@ -1,0 +1,27 @@
+{
+  "_comment": "Реквизиты владельца сервиса SAPAR. Единственное место, где они меняются для страниц /legal/*. Пустая строка = данные ещё не указаны: на сайте вместо них будет жёлтая пометка «требуется заполнить». После правки запустите: python3 legal/build.py  (и поправьте lib/config/company_info.dart, если поменялись название, ИИН или телефон).",
+
+  "brand": "SAPAR",
+  "site": "sapargo.kz",
+  "site_url": "https://sapargo.kz",
+
+  "legal_name": "ИП ЖОЛДЫБАЙ",
+  "owner_full_name": "",
+  "iin": "071104550476",
+  "registration": "",
+  "legal_address": "",
+  "actual_address": "",
+
+  "bank_name": "",
+  "iban": "",
+  "bik": "",
+  "kbe": "19",
+
+  "phone": "+7 747 495 32 50",
+  "phone_e164": "+77474953250",
+  "whatsapp": "77474953250",
+  "email": "",
+  "support_hours": "",
+
+  "edition_date": "12 декабря 2026 года"
+}
