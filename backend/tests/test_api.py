@@ -2362,3 +2362,21 @@ def test_booking_rejected_with_clear_reason_when_no_seats_or_too_many_guests():
     client.put(f"/api/v1/agencies/me/tours/{tour['id']}", headers=agency, json={"seatsLeft": 0})
     res = client.post("/api/v1/bookings", json={**body, "guestsCount": 1})
     assert res.status_code == 400 and "мест не осталось" in res.json()["detail"]
+
+
+def test_sold_out_tour_hidden_from_clients_but_visible_to_agency():
+    agency = _register("e2e-soldout@test.kz", "agency", agencyName="Soldout Travel")
+    tour = client.post("/api/v1/agencies/me/tours", headers=agency,
+                       json=_new_tour_payload(title="Распроданный Алаколь", destination="Алаколь", seatsLeft=5)).json()
+    assert [t["id"] for t in client.get("/api/v1/tours?search=Алаколь").json()] == [tour["id"]]
+    client.put(f"/api/v1/agencies/me/tours/{tour['id']}", headers=agency, json={"seatsLeft": 0})
+    # Каталог, поиск и подсказки больше не показывают распроданный тур
+    assert client.get("/api/v1/tours?search=Алаколь").json() == []
+    suggest = client.get("/api/v1/search/suggest?q=Алаколь").json()
+    assert not any(i.get("tourId") == tour["id"] or i.get("text") == "Алаколь" for i in suggest)
+    # Турфирма видит его в кабинете, по прямой ссылке он открывается с seatsLeft=0
+    assert any(t["id"] == tour["id"] for t in client.get("/api/v1/agencies/me/tours", headers=agency).json())
+    assert client.get(f"/api/v1/tours/{tour['id']}").json()["seatsLeft"] == 0
+    # Добавили места — тур снова в каталоге
+    client.put(f"/api/v1/agencies/me/tours/{tour['id']}", headers=agency, json={"seatsLeft": 3})
+    assert [t["id"] for t in client.get("/api/v1/tours?search=Алаколь").json()] == [tour["id"]]
