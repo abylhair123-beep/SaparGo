@@ -1354,9 +1354,17 @@ def test_tickets_search_and_booking_flow(fake_xpayment):
         "document_number": "990102300456",
         "passengers_count": 2,
         "payment_method": "Kaspi Pay",
+        "passengers": [
+            {"full_name": "Касымхан Жандосов", "document_number": "990102300456"},
+            {"full_name": "Айгерим Жандосова", "document_number": "010203400567", "birth_date": "2001-02-03"},
+        ],
     })
     assert book_res.status_code == 201
     booking = book_res.json()
+    # Номер билета и места не выдумываются: их вносит администратор при выписке
+    assert booking["ticket_number"] == ""
+    assert booking["seat_numbers"] is None
+    assert len(booking["passengers"]) == 2
     assert booking["customer_name"] == "Касымхан Жандосов"
     assert booking["passengers_count"] == 2
     assert booking["total_price"] == target_flight["price"] * 2
@@ -1388,7 +1396,7 @@ def test_tickets_search_and_booking_flow(fake_xpayment):
     assert updated_flight_res.json()["available_seats"] == initial_seats - 2
 
     # 6. Получение списка моих купленных билетов
-    my_tickets = client.get("/api/v1/tickets/bookings/me?email=kasymkhan@sapar.kz")
+    my_tickets = client.get("/api/v1/tickets/bookings/me")
     assert my_tickets.status_code == 200
     user_bookings = my_tickets.json()
     assert any(b["id"] == booking["id"] and b["status"] == "paid" for b in user_bookings)
@@ -1396,6 +1404,119 @@ def test_tickets_search_and_booking_flow(fake_xpayment):
     # Повторно оплатить уже оплаченный билет нельзя
     again = client.post("/api/v1/payments/initiate", json={"ticketBookingId": booking["id"]})
     assert again.status_code == 400
+
+
+def test_tickets_admin_listing_issue_and_refund(fake_xpayment):
+    """Боевой сценарий: админ выставляет поезд, клиент покупает, админ выписывает билет, затем возврат."""
+    from datetime import datetime as _dt, timedelta as _td
+    from app.tickets.sales import kz_now
+
+    admin = _admin_headers()
+    dep = (kz_now() + _td(days=3)).replace(hour=21, minute=10, second=0, microsecond=0)
+    arr = dep + _td(hours=13, minutes=5)
+    body = {
+        "transport_type": "train", "carrier_name": "КТЖ", "carrier_code": "KTZ", "flight_number": "002Т",
+        "departure_city": "Шымкент", "arrival_city": "Туркестан",
+        "departure_airport": "вокзал Шымкент", "arrival_airport": "вокзал Туркестан",
+        "departure_time": dep.strftime("%Y-%m-%dT%H:%M"), "arrival_time": arr.strftime("%Y-%m-%dT%H:%M"),
+        "seat_class": "coupe", "price": 9500, "available_seats": 4,
+        "fare_rules": "Возврат по правилам КТЖ",
+    }
+
+    # Обычный покупатель не может выставлять рейсы и видеть чужие заказы
+    assert client.post("/api/v1/tickets/admin/flights", json=body).status_code == 403
+    assert client.get("/api/v1/tickets/admin/bookings").status_code == 403
+
+    res = client.post("/api/v1/tickets/admin/flights", json=body, headers=admin)
+    assert res.status_code == 201, res.text
+    flight = res.json()
+    assert flight["duration_minutes"] == 13 * 60 + 5
+    assert flight["fare_rules"] == "Возврат по правилам КТЖ"
+
+    # Ошибка во времени прибытия -> 422
+    bad = dict(body, arrival_time=(dep - _td(hours=1)).strftime("%Y-%m-%dT%H:%M"))
+    assert client.post("/api/v1/tickets/admin/flights", json=bad, headers=admin).status_code == 422
+
+    # Поиск по дате находит рейс; новый город появился в списке городов
+    found = client.get(f"/api/v1/tickets/search?transport_type=train&date={dep:%Y-%m-%d}&departure_city=Шымкент").json()
+    assert any(f["id"] == flight["id"] for f in found)
+    later = client.get(f"/api/v1/tickets/search?date={(dep + _td(days=8)):%Y-%m-%d}").json()
+    assert all(f["id"] != flight["id"] for f in later)
+    assert "Туркестан" in [c["city"] for c in client.get("/api/v1/tickets/cities").json()]
+
+    # Без данных второго пассажира купить на двоих нельзя
+    base = {"flight_id": flight["id"], "customer_name": "Ержан Сапаров", "customer_phone": "+77015550011",
+            "customer_email": "erzhan@test.kz", "document_number": "880101300123"}
+    assert client.post("/api/v1/tickets/book", json=dict(base, passengers_count=2)).status_code == 400
+
+    booking = client.post("/api/v1/tickets/book", json=base).json()
+    assert booking["status"] == "pending" and booking["ticket_number"] == ""
+    assert booking["passengers"][0]["document_number"] == "880101300123"
+
+    # Выписать неоплаченный нельзя
+    issue = {"ticket_number": "70012345678901", "seat_numbers": "вагон 5, место 12",
+             "ticket_file_url": "https://example.com/t.pdf"}
+    assert client.post(f"/api/v1/tickets/admin/bookings/{booking['id']}/issue", json=issue, headers=admin).status_code == 400
+
+    pay = client.post("/api/v1/payments/initiate", json={"ticketBookingId": booking["id"]}).json()
+    ext_id = list(fake_xpayment.payments)[-1]
+    fake_xpayment.payments[ext_id]["status"] = "COMPLETED"
+    assert client.post(f"/api/v1/payments/{pay['paymentId']}/confirm").json()["status"] == "success"
+
+    to_issue = client.get("/api/v1/tickets/admin/bookings?status=paid", headers=admin).json()
+    row = next(b for b in to_issue if b["id"] == booking["id"])
+    assert row["payment_id"] == pay["paymentId"] and row["payment_status"] == "success"
+    assert client.get("/api/v1/tickets/admin/summary", headers=admin).json()["to_issue"] >= 1
+
+    # Ссылка на билет только http(s)
+    assert client.post(f"/api/v1/tickets/admin/bookings/{booking['id']}/issue",
+                       json=dict(issue, ticket_file_url="ftp://x"), headers=admin).status_code == 400
+    issued = client.post(f"/api/v1/tickets/admin/bookings/{booking['id']}/issue", json=issue, headers=admin)
+    assert issued.status_code == 200, issued.text
+    assert issued.json()["status"] == "issued"
+    assert issued.json()["ticket_number"] == "70012345678901"
+
+    # Повторное подтверждение оплаты не откатывает выписанный билет и не списывает места второй раз
+    client.post(f"/api/v1/payments/{pay['paymentId']}/confirm")
+    mine = client.get("/api/v1/tickets/bookings/me").json()
+    me = next(b for b in mine if b["id"] == booking["id"])
+    assert me["status"] == "issued" and me["seat_numbers"] == "вагон 5, место 12"
+    assert me["ticket_file_url"] == "https://example.com/t.pdf"
+    assert client.get(f"/api/v1/tickets/{flight['id']}").json()["available_seats"] == 3
+
+    # Без входа чужие билеты не видны
+    from fastapi.testclient import TestClient as _TC
+    assert _TC(app).get("/api/v1/tickets/bookings/me?email=erzhan@test.kz").json() == []
+
+    # Возврат денег -> билет отменён, место вернулось в продажу
+    refund = client.post(f"/api/v1/payments/{pay['paymentId']}/refund", json={"reason": "тест"}, headers=admin)
+    assert refund.status_code == 200, refund.text
+    assert client.get(f"/api/v1/tickets/{flight['id']}").json()["available_seats"] == 4
+    cancelled = client.get("/api/v1/tickets/admin/bookings?status=cancelled", headers=admin).json()
+    assert any(b["id"] == booking["id"] for b in cancelled)
+
+    # Снятый с продажи рейс не ищется и не покупается
+    assert client.delete(f"/api/v1/tickets/admin/flights/{flight['id']}", headers=admin).json()["is_active"] is False
+    assert all(f["id"] != flight["id"] for f in client.get("/api/v1/tickets/search").json())
+    assert client.post("/api/v1/tickets/book", json=base).status_code == 404
+
+    # Рейс, продажа на который уже закрылась, не показывается
+    soon = dict(body, flight_number="004Т",
+                departure_time=(kz_now() + _td(hours=1)).strftime("%Y-%m-%dT%H:%M"),
+                arrival_time=(kz_now() + _td(hours=9)).strftime("%Y-%m-%dT%H:%M"))
+    soon_id = client.post("/api/v1/tickets/admin/flights", json=soon, headers=admin).json()["id"]
+    assert all(f["id"] != soon_id for f in client.get("/api/v1/tickets/search").json())
+    assert client.post("/api/v1/tickets/book", json=dict(base, flight_id=soon_id)).status_code == 400
+
+    # Правка рейса пересчитывает длительность
+    patched = client.patch(f"/api/v1/tickets/admin/flights/{flight['id']}", headers=admin, json={
+        "arrival_time": (arr + _td(hours=1)).strftime("%Y-%m-%dT%H:%M"), "price": 9900, "is_active": True})
+    assert patched.status_code == 200
+    assert patched.json()["duration_minutes"] == 14 * 60 + 5 and patched.json()["price"] == 9900
+
+    # Страница панели открывается
+    panel = client.get("/api/v1/tickets/admin/panel")
+    assert panel.status_code == 200 and "Выписка билета" in panel.text
 
 
 # ==================== ЭПИК 12: КИБЕРБЕЗОПАСНОСТЬ (2FA, XSS, AUDIT) ====================
@@ -2097,7 +2218,7 @@ def test_guest_cannot_buy_tour_or_ticket():
     })
     assert res.status_code == 401
     assert "Войдите" in res.json()["detail"]
-    flight_id = client.get("/api/v1/tickets/search").json()[0]["id"]
+    flight_id = "FLT-KC853"
     res = guest.post("/api/v1/tickets/book", json={
         "flight_id": flight_id, "customer_name": "Гость", "customer_phone": "+77010000020", "document_number": "990101300000",
         "customer_email": "guest@test.kz", "passengers_count": 1,

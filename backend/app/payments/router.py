@@ -16,7 +16,9 @@ from app.database import get_db
 from app.dependencies import get_current_admin, get_current_user_optional
 from app.payments.models import Payment, XPaymentWebhookDelivery
 from app.payments.providers import get_payment_provider
-from app.tickets.models import TicketBooking
+from app.tickets.models import TICKET_PAID_STATUSES, TicketBooking
+from app.tickets.notifications import notify_ticket_paid
+from app.tickets.sales import sales_open
 from app.payments.providers.xpayment import XPaymentError, XPaymentProvider
 from app.payments.schemas import (
     PaymentInitiateRequest,
@@ -90,13 +92,19 @@ def _set_order_status(db: Session, payment: Payment, booking_status: str) -> Non
                 revoke_referral_reward(booking)
     if payment.ticket_booking_id:
         ticket = db.query(TicketBooking).filter(TicketBooking.id == payment.ticket_booking_id).first()
-        if ticket and ticket.status != booking_status:
-            # Места списываем только когда билет реально оплачен, и возвращаем при отмене
-            if booking_status == "paid" and ticket.status != "paid" and ticket.flight:
-                ticket.flight.available_seats = max(0, ticket.flight.available_seats - ticket.passengers_count)
-            elif booking_status == "cancelled" and ticket.status == "paid" and ticket.flight:
-                ticket.flight.available_seats += ticket.passengers_count
-            ticket.status = booking_status
+        if ticket is None or ticket.status == booking_status:
+            return
+        was_paid = ticket.status in TICKET_PAID_STATUSES
+        if booking_status == "paid" and was_paid:
+            return  # повтор события об оплате: выписанный билет не откатываем в «оплачен»
+        # Места списываем только когда билет реально оплачен, и возвращаем при отмене
+        if booking_status == "paid" and ticket.flight:
+            ticket.flight.available_seats = max(0, ticket.flight.available_seats - ticket.passengers_count)
+        elif booking_status == "cancelled" and was_paid and ticket.flight:
+            ticket.flight.available_seats += ticket.passengers_count
+        ticket.status = booking_status
+        if booking_status == "paid":
+            notify_ticket_paid(ticket)
 
 
 _XPAYMENT_ERROR_TEXTS = {
@@ -200,8 +208,21 @@ def initiate_payment(
     if current_user is not None and current_user.role != "admin" and order.user_id != current_user.id:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Это не ваш заказ")
 
-    if order.status in ("paid", "confirmed", "voucher_issued", "completed"):
+    if order.status in ("paid", "confirmed", "voucher_issued", "completed", "issued"):
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Заказ уже оплачен")
+    if ticket is not None:
+        if ticket.status == "cancelled":
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Заказ билета отменён — оформите новый")
+        flight = ticket.flight
+        if flight is None or not flight.is_active:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Рейс снят с продажи")
+        if not sales_open(flight):
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Продажа на этот рейс уже закрыта")
+        if flight.available_seats < ticket.passengers_count:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Недостаточно свободных мест: осталось {flight.available_seats}",
+            )
     if booking is not None and not seats_available(booking):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,

@@ -1,9 +1,12 @@
 from datetime import datetime, timezone
 import uuid
-from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Integer, String
+from sqlalchemy import JSON, Boolean, Column, DateTime, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import relationship
 
 from app.database import Base
+
+# Статусы билета, при которых деньги получены и места списаны
+TICKET_PAID_STATUSES = ("paid", "issued")
 
 
 class TicketFlight(Base):
@@ -39,6 +42,8 @@ class TicketFlight(Base):
     aircraft_or_train_model = Column(String(100), nullable=True)  # "Airbus A321neo", "Тальго Тулпар"
     provider = Column(String(50), default="sapar_charter", nullable=False)  # "sapar_charter", "amadeus", "aviata", "ktz"
     is_active = Column(Boolean, default=True, nullable=False)
+    # Условия тарифа: возврат/обмен, что входит в цену — показываются покупателю
+    fare_rules = Column(Text, nullable=True)
 
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), nullable=False)
 
@@ -62,9 +67,17 @@ class TicketBooking(Base):
     total_price = Column(Integer, nullable=False)
     payment_method = Column(String(50), default="Kaspi Pay", nullable=False)
 
-    status = Column(String(30), default="pending", nullable=False)  # "pending" (ждёт оплаты), "paid", "cancelled"
-    ticket_number = Column(String(50), nullable=False)  # Электронный номер билета
-    seat_numbers = Column(String(100), nullable=True)   # "14A", "14B"
+    # "pending" (ждёт оплаты) -> "paid" (оплачен, ждёт выписки) -> "issued" (билет выписан);
+    # "cancelled" — отменён / деньги возвращены
+    status = Column(String(30), default="pending", nullable=False)
+    # Номер электронного билета от перевозчика. Пусто, пока администратор не выписал билет.
+    ticket_number = Column(String(50), nullable=False, default="")
+    seat_numbers = Column(String(100), nullable=True)   # "14A, 14B" / "вагон 5, место 12"
+    # Данные каждого пассажира: [{"full_name", "document_number", "birth_date"}]
+    passengers = Column(JSON, nullable=True)
+    ticket_file_url = Column(String(500), nullable=True)  # ссылка на PDF билета / маршрутной квитанции
+    admin_note = Column(Text, nullable=True)              # заметка администратора (PNR, поставщик)
+    issued_at = Column(DateTime, nullable=True)
 
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), nullable=False)
 
