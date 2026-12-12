@@ -1,5 +1,6 @@
 from datetime import datetime, timezone
 import uuid
+from sqlalchemy import and_, or_
 from sqlalchemy import Boolean, Column, DateTime, Float, ForeignKey, Integer, JSON, String, Text
 from sqlalchemy.orm import relationship
 
@@ -65,3 +66,9 @@ class Tour(Base):
     bookings = relationship("Booking", back_populates="tour", cascade="all, delete-orphan")
     reviews = relationship("Review", back_populates="tour", cascade="all, delete-orphan")
     favorites = relationship("Favorite", back_populates="tour", cascade="all, delete-orphan")
+
+
+def tour_on_sale():
+    """Условие «тур в продаже»: активен и места не закончились.
+    Распроданные туры клиенты не видят в каталоге и поиске; турфирма видит их в кабинете."""
+    return and_(Tour.is_active.is_(True), or_(Tour.seats_left.is_(None), Tour.seats_left > 0))

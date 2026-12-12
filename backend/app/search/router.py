@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.search.schemas import SuggestItem
-from app.tours.models import Tour
+from app.tours.models import Tour, tour_on_sale
 
 router = APIRouter(prefix="/search", tags=["Поиск"])
 
@@ -35,7 +35,7 @@ def suggest(
         seen.add(key)
         items.append(SuggestItem(type=type_, text=text, subtitle=subtitle, tour_id=tour_id))
 
-    active = Tour.is_active == True  # noqa: E712
+    active = tour_on_sale()
 
     # Направления (города / страны)
     for (dest,) in (
@@ -91,7 +91,7 @@ def popular(
     """Популярные направления — показываем, когда строка поиска пустая."""
     rows = (
         db.query(Tour.destination, func.count(Tour.id).label("cnt"))
-        .filter(Tour.is_active == True)  # noqa: E712
+        .filter(tour_on_sale())
         .group_by(Tour.destination)
         .order_by(func.count(Tour.id).desc())
         .limit(limit)

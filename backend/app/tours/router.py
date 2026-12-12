@@ -13,7 +13,7 @@ from app.core.limiter import limiter
 from app.database import get_db
 from app.dependencies import get_current_agency_user, get_current_user
 from app.tours.enrichment import enrich_hotel_details
-from app.tours.models import Tour
+from app.tours.models import Tour, tour_on_sale
 from app.tours.schemas import (
     CategoryItem,
     TourCreate,
@@ -196,7 +196,7 @@ def get_categories(request: Request, db: Session = Depends(get_db)):
 
     results = (
         db.query(Tour.category, func.count(Tour.id))
-        .filter(Tour.is_active == True)
+        .filter(tour_on_sale())
         .group_by(Tour.category)
         .all()
     )
@@ -214,7 +214,7 @@ def get_categories(request: Request, db: Session = Depends(get_db)):
 def get_filter_options(db: Session = Depends(get_db)):
     """Доступные значения фильтров, собранные из реального каталога:
     удобства (теги, что задали агентства) и звёздность отелей."""
-    tours = db.query(Tour).filter(Tour.is_active == True).all()  # noqa: E712
+    tours = db.query(Tour).filter(tour_on_sale()).all()
     tag_counts: dict[str, int] = {}
     stars: set[int] = set()
     for t in tours:
@@ -283,7 +283,7 @@ def get_tours(
     if cached is not None:
         return [TourResponse(**item) for item in cached]
 
-    query = db.query(Tour).filter(Tour.is_active == True)
+    query = db.query(Tour).filter(tour_on_sale())
 
     if category and category != "Все":
         query = query.filter(Tour.category == category)
