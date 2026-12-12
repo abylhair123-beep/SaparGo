@@ -717,7 +717,11 @@ class _AgencyDesktopPortalScreenState extends State<AgencyDesktopPortalScreen> {
                                     activeTrackColor: AppColors.teal,
                                     onChanged: (val) async {
                                       final updated = await ApiService.toggleTourActive(t.id);
-                                      if (updated != null) _loadAllData();
+                                      if (updated != null) {
+                                        _loadAllData();
+                                      } else {
+                                        _showActionError();
+                                      }
                                     },
                                   ),
                                 ),
@@ -875,7 +879,11 @@ class _AgencyDesktopPortalScreenState extends State<AgencyDesktopPortalScreen> {
                                         return;
                                       }
                                       final res = await ApiService.updateBookingStatus(b.id, newStatus);
-                                      if (res != null) _loadAllData();
+                                      if (res != null) {
+                                        _loadAllData();
+                                      } else {
+                                        _showActionError();
+                                      }
                                     },
                                     itemBuilder: (context) => [
                                       if (b.isPaid)
@@ -885,9 +893,12 @@ class _AgencyDesktopPortalScreenState extends State<AgencyDesktopPortalScreen> {
                                               ? LocaleService.tr('doc_issue_btn')
                                               : '${LocaleService.tr('doc_issue_btn')} (${b.documents.length})'),
                                         ),
-                                      PopupMenuItem(value: 'confirmed', child: Text(LocaleService.tr('portal_pm_confirm'))),
-                                      PopupMenuItem(value: 'voucher_issued', child: Text(LocaleService.tr('portal_pm_voucher'))),
-                                      PopupMenuItem(value: 'completed', child: Text(LocaleService.tr('portal_pm_complete'))),
+                                      // Неоплаченную бронь подтвердить нельзя — только отменить
+                                      if (b.isPaid) ...[
+                                        PopupMenuItem(value: 'confirmed', child: Text(LocaleService.tr('portal_pm_confirm'))),
+                                        PopupMenuItem(value: 'voucher_issued', child: Text(LocaleService.tr('portal_pm_voucher'))),
+                                        PopupMenuItem(value: 'completed', child: Text(LocaleService.tr('portal_pm_complete'))),
+                                      ],
                                       PopupMenuItem(value: 'cancelled', child: Text(LocaleService.tr('portal_pm_cancel'))),
                                     ],
                                   ),
@@ -1149,6 +1160,8 @@ class _AgencyDesktopPortalScreenState extends State<AgencyDesktopPortalScreen> {
                       SnackBar(content: Text(LocaleService.tr('portal_saved_success')), backgroundColor: AppColors.teal),
                     );
                     _loadAllData();
+                  } else {
+                    _showActionError();
                   }
                 },
                 icon: const Icon(Icons.save_rounded, size: 18),
@@ -1261,6 +1274,8 @@ class _AgencyDesktopPortalScreenState extends State<AgencyDesktopPortalScreen> {
                   Navigator.pop(dialogCtx);
                   if (!mounted) return;
                   _loadAllData();
+                } else {
+                  _showActionError();
                 }
               },
               style: ElevatedButton.styleFrom(backgroundColor: AppColors.teal, foregroundColor: Colors.white),
@@ -1316,6 +1331,17 @@ class _AgencyDesktopPortalScreenState extends State<AgencyDesktopPortalScreen> {
     );
   }
 
+  /// Показать понятную ошибку последнего действия (текст приходит с сервера).
+  void _showActionError([String? fallback]) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(ApiService.lastActionError ?? fallback ?? 'Не получилось. Попробуйте ещё раз.'),
+        backgroundColor: Colors.red.shade700,
+      ),
+    );
+  }
+
   void _confirmDeleteTour(Tour tour) {
     showDialog(
       context: context,
@@ -1328,7 +1354,11 @@ class _AgencyDesktopPortalScreenState extends State<AgencyDesktopPortalScreen> {
             onPressed: () async {
               Navigator.pop(dialogCtx);
               final ok = await ApiService.deleteAgencyTour(tour.id);
-              if (ok) _loadAllData();
+              if (ok) {
+                _loadAllData();
+              } else {
+                _showActionError();
+              }
             },
             style: ElevatedButton.styleFrom(backgroundColor: Colors.red, foregroundColor: Colors.white),
             child: Text(LocaleService.tr('delete')),
@@ -1364,7 +1394,10 @@ class _AgencyDesktopPortalScreenState extends State<AgencyDesktopPortalScreen> {
           ElevatedButton(
             onPressed: () async {
               final amt = int.tryParse(amountCtrl.text.replaceAll(RegExp(r'\D'), '')) ?? 0;
-              if (amt <= 0 || amt > available) return;
+              if (amt <= 0 || amt > available) {
+                _showActionError('Сумма должна быть больше нуля и не больше доступного остатка');
+                return;
+              }
 
               final res = await ApiService.createAgencyPayoutRequest(amount: amt, iban: ibanCtrl.text.trim());
               if (res != null) {
@@ -1375,6 +1408,8 @@ class _AgencyDesktopPortalScreenState extends State<AgencyDesktopPortalScreen> {
                   SnackBar(content: Text(LocaleService.tr('portal_payout_success')), backgroundColor: AppColors.teal),
                 );
                 _loadAllData();
+              } else {
+                _showActionError();
               }
             },
             style: ElevatedButton.styleFrom(backgroundColor: AppColors.teal, foregroundColor: Colors.white),

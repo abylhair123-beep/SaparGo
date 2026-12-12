@@ -59,6 +59,10 @@ class BookingResponse(BaseModel):
     terms_accepted: bool = Field(default=True, alias="termsAccepted")
     tour_code: Optional[str] = Field(default=None, alias="tourCode")
     created_at: datetime = Field(alias="createdAt")
+    # Чтобы в «Мои брони» и в кабинете турфирмы было видно название тура, а не его id
+    tour_title: Optional[str] = Field(default=None, alias="tourTitle")
+    tour_dates: Optional[str] = Field(default=None, alias="tourDates")
+    agency_name: Optional[str] = Field(default=None, alias="agencyName")
     # Билеты и документы, которые турфирма выдала по этой брони
     documents: List[BookingDocumentResponse] = Field(default_factory=list)
 

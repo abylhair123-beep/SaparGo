@@ -103,20 +103,25 @@ class _TourDetailScreenState extends State<TourDetailScreen> {
                 ),
                 onPressed: () async {
                   final messenger = ScaffoldMessenger.of(context);
-                  if (commentController.text.trim().isNotEmpty) {
-                    await ApiService.addReview(
-                      tourId: widget.tour.id,
-                      rating: selectedRating,
-                      comment: commentController.text,
-                    );
-                    _loadReviews();
-                  }
-                  if (ctx.mounted) {
-                    Navigator.of(ctx).pop();
+                  if (commentController.text.trim().isEmpty) {
                     messenger.showSnackBar(
-                      SnackBar(content: Text(LocaleService.tr('review_added'))),
+                      const SnackBar(content: Text('Напишите пару слов о туре')),
                     );
+                    return;
                   }
+                  final error = await ApiService.addReview(
+                    tourId: widget.tour.id,
+                    rating: selectedRating,
+                    comment: commentController.text,
+                  );
+                  _loadReviews();
+                  if (ctx.mounted) Navigator.of(ctx).pop();
+                  messenger.showSnackBar(
+                    SnackBar(
+                      content: Text(error ?? LocaleService.tr('review_added')),
+                      backgroundColor: error == null ? null : Colors.red.shade700,
+                    ),
+                  );
                 },
                 child: Text(LocaleService.tr('send'), style: const TextStyle(color: Colors.white)),
               ),

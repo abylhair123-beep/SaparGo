@@ -21,7 +21,7 @@ from app.agencies.schemas import (
 )
 from app.auth.models import User
 from app.bookings.models import BOOKING_DOCUMENT_KINDS, Booking, BookingDocument
-from app.bookings.seats import SEAT_HOLDING_STATUSES
+from app.bookings.seats import SEAT_HOLDING_STATUSES, check_status_change
 from app.bookings.router import _booking_to_response
 from app.bookings.schemas import BookingResponse
 from app.core.audit import log_audit_event
@@ -32,7 +32,7 @@ from app.storage.providers import get_storage_provider
 from app.storage.router import _absolute_url
 from app.storage.service import UploadValidationError, save_document
 from app.tours.models import Tour
-from app.tours.router import _tour_to_response
+from app.tours.router import _tour_to_response, apply_tour_update, build_tour, invalidate_tours_cache, remove_tour
 from app.tours.schemas import TourCreate, TourResponse, TourUpdate
 
 router = APIRouter(prefix="/agencies", tags=["Турагентства"])
@@ -70,9 +70,15 @@ def update_my_agency_profile(
     """Обновление контактных и банковских реквизитов агентства (БИН, IBAN, адрес, контакты)."""
     agency = _get_user_agency(current_user, db)
     update_data = profile_in.model_dump(exclude_unset=True)
+    if "name" in update_data and not (update_data["name"] or "").strip():
+        raise HTTPException(status_code=400, detail="Название турфирмы не может быть пустым")
     for field, value in update_data.items():
         if hasattr(agency, field):
             setattr(agency, field, value)
+    if "name" in update_data:
+        # Название турфирмы показывается в карточках туров — обновляем и там
+        db.query(Tour).filter(Tour.agency_id == agency.id).update({Tour.agency_name: agency.name})
+        invalidate_tours_cache()
     db.commit()
     db.refresh(agency)
     log_audit_event(
@@ -103,11 +109,11 @@ def get_my_agency_stats(
     bookings_query = db.query(Booking).filter(Booking.agency_id == agency.id)
 
     total_bookings = bookings_query.count()
-    paid_bookings = bookings_query.filter(Booking.status == "paid").count()
+    paid_bookings = bookings_query.filter(Booking.status.in_(SEAT_HOLDING_STATUSES)).count()
 
     total_revenue = (
         db.query(func.sum(Booking.total_price))
-        .filter(Booking.agency_id == agency.id, Booking.status == "paid")
+        .filter(Booking.agency_id == agency.id, Booking.status.in_(SEAT_HOLDING_STATUSES))
         .scalar()
         or 0
     )
@@ -147,45 +153,11 @@ def create_agency_tour(
 ):
     """Создание тура текущим турагентством (B2B портал)."""
     agency = _get_user_agency(current_user, db)
-    tour_id = tour_in.id or f"tour-{uuid.uuid4().hex[:8]}"
-    meta = tour_in.meta or f"{tour_in.nights} · {tour_in.dates} · {tour_in.meal}"
-
-    new_tour = Tour(
-        id=tour_id,
-        agency_id=agency.id,
-        agency_name=agency.name,
-        agency_verified=agency.verified,
-        destination=tour_in.destination,
-        title=tour_in.title,
-        category=tour_in.category,
-        nights=tour_in.nights,
-        duration_nights=tour_in.duration_nights or 7,
-        dates=tour_in.dates,
-        meal=tour_in.meal,
-        meal_type=tour_in.meal_type or "AI",
-        hotel_stars=tour_in.hotel_stars or 4,
-        beach_line=tour_in.beach_line or 1,
-        departure_city=tour_in.departure_city or "Алматы",
-        meta=meta,
-        price_from=tour_in.price_from,
-        photo_color=tour_in.photo_color or "#0E7C7B",
-        photo_url=tour_in.photo_url or "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=800",
-        description=tour_in.description or "",
-        included=tour_in.included or ["Перелет", "Отель", "Трансфер", "Страховка"],
-        rating=5.0,
-        reviews_count=0,
-        is_active=True,
-        old_price=tour_in.old_price,
-        is_hot=tour_in.is_hot or False,
-        seats_left=tour_in.seats_left or 20,
-        installment_months=tour_in.installment_months or 12,
-        max_guests=tour_in.max_guests or 4,
-        hotel_name=tour_in.hotel_name,
-        hotel_description=tour_in.hotel_description,
-    )
+    new_tour = build_tour(tour_in, agency, current_user)
     db.add(new_tour)
     db.commit()
     db.refresh(new_tour)
+    invalidate_tours_cache()
 
     log_audit_event(
         db,
@@ -213,13 +185,10 @@ def update_agency_tour(
             detail="Тур не найден или принадлежит другому агентству",
         )
 
-    data = tour_update.model_dump(exclude_unset=True)
-    for k, v in data.items():
-        if hasattr(tour, k) and v is not None:
-            setattr(tour, k, v)
-
+    apply_tour_update(tour, tour_update, current_user)
     db.commit()
     db.refresh(tour)
+    invalidate_tours_cache()
 
     log_audit_event(
         db,
@@ -245,8 +214,7 @@ def delete_agency_tour(
             status_code=404,
             detail="Тур не найден или принадлежит другому агентству",
         )
-    db.delete(tour)
-    db.commit()
+    remove_tour(db, tour)
 
     log_audit_event(
         db,
@@ -271,12 +239,7 @@ def update_agency_booking_status(
     if not booking:
         raise HTTPException(status_code=404, detail="Бронирование не найдено в вашем агентстве")
 
-    allowed_statuses = ["new", "confirmed", "voucher_issued", "completed", "cancelled", "paid"]
-    if payload.status not in allowed_statuses:
-        raise HTTPException(
-            status_code=400,
-            detail=f"Недопустимый статус. Разрешены: {', '.join(allowed_statuses)}",
-        )
+    check_status_change(booking, payload.status, current_user)
 
     old_status = booking.status
     apply_seat_change(booking, old_status, payload.status)
@@ -453,7 +416,10 @@ def get_agency_finances(
     """Финансовый баланс агентства, заработанная комиссия (10%) и заявки на выплату."""
     agency = _get_user_agency(current_user, db)
 
-    valid_bookings = db.query(Booking).filter(Booking.agency_id == agency.id, Booking.status != "cancelled").all()
+    # Только реально оплаченные брони: неоплаченная заявка — ещё не продажа
+    valid_bookings = db.query(Booking).filter(
+        Booking.agency_id == agency.id, Booking.status.in_(SEAT_HOLDING_STATUSES)
+    ).all()
     total_sales = sum(b.total_price for b in valid_bookings)
     commission_rate = 0.10
     total_commission = int(total_sales * commission_rate)
@@ -507,7 +473,10 @@ def create_payout_request(
             detail="Укажите номер IBAN счета (в заявке или в профиле компании)",
         )
 
-    valid_bookings = db.query(Booking).filter(Booking.agency_id == agency.id, Booking.status != "cancelled").all()
+    # Только реально оплаченные брони: неоплаченная заявка — ещё не продажа
+    valid_bookings = db.query(Booking).filter(
+        Booking.agency_id == agency.id, Booking.status.in_(SEAT_HOLDING_STATUSES)
+    ).all()
     total_sales = sum(b.total_price for b in valid_bookings)
     total_commission = int(total_sales * 0.10)
 
@@ -662,7 +631,7 @@ def get_my_agency_analytics(
         period_bookings = all_bookings
 
     # Считаем только оплаченные/подтвержденные
-    successful_bookings = [b for b in period_bookings if b.status != "cancelled"]
+    successful_bookings = [b for b in period_bookings if b.status in SEAT_HOLDING_STATUSES]
     total_revenue = sum(b.total_price for b in successful_bookings)
 
     # Комиссионное вознаграждение (10% стандартная ставка турагентства)
@@ -687,7 +656,7 @@ def get_my_agency_analytics(
         day_date = (now - timedelta(days=i)).date()
         day_bookings = [
             b for b in all_bookings
-            if b.created_at and b.created_at.date() == day_date and b.status != "cancelled"
+            if b.created_at and b.created_at.date() == day_date and b.status in SEAT_HOLDING_STATUSES
         ]
         day_rev = sum(b.total_price for b in day_bookings)
         chart_points.append({

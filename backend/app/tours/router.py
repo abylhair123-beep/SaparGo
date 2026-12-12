@@ -97,6 +97,94 @@ def _tour_to_response(tour: Tour) -> TourResponse:
     )
 
 
+
+# Поля, которые турфирма не может менять сама: рейтинг и отзывы считает платформа,
+# реклама включается только после оплаты (администратором).
+ADMIN_ONLY_TOUR_FIELDS = frozenset({
+    "rating", "reviews_count", "is_promoted", "promoted_until", "promotion_tier",
+})
+
+
+def invalidate_tours_cache() -> None:
+    """Сбросить кэш каталога, чтобы изменения тура сразу были видны клиентам."""
+    cache.delete_pattern("sapar:cache:tours:*")
+
+
+def build_tour(tour_in: TourCreate, agency: Agency, current_user: User) -> Tour:
+    """Новый тур турфирмы. Общий для POST /tours и POST /agencies/me/tours."""
+    is_admin = current_user.role == "admin"
+    # id выдаёт сервер: туры с id «test-…» идут без сервисного сбора,
+    # поэтому свой id может задать только администратор.
+    tour_id = (tour_in.id if is_admin and tour_in.id else None) or f"tour-{uuid.uuid4().hex[:8]}"
+    meta = tour_in.meta or f"{tour_in.nights} · {tour_in.dates} · {tour_in.meal}"
+
+    return Tour(
+        id=tour_id,
+        agency_id=agency.id,
+        agency_name=agency.name,
+        agency_verified=agency.verified,
+        destination=tour_in.destination,
+        title=tour_in.title,
+        category=tour_in.category,
+        nights=tour_in.nights,
+        duration_nights=tour_in.duration_nights or 7,
+        dates=tour_in.dates,
+        meal=tour_in.meal,
+        meal_type=tour_in.meal_type or "AI",
+        hotel_stars=tour_in.hotel_stars or 4,
+        beach_line=tour_in.beach_line or 1,
+        departure_city=tour_in.departure_city or "Алматы",
+        meta=meta,
+        rating=(tour_in.rating or 5.0) if is_admin else 5.0,
+        reviews_count=(tour_in.reviews_count or 0) if is_admin else 0,
+        price_from=tour_in.price_from,
+        photo_color=tour_in.photo_color or "0xFF0E7C77",
+        photo_url=tour_in.photo_url,
+        description=tour_in.description or "",
+        included=tour_in.included or [],
+        is_active=True,
+        old_price=tour_in.old_price,
+        is_hot=bool(tour_in.is_hot) if tour_in.is_hot is not None else False,
+        hot_until=tour_in.hot_until,
+        seats_left=tour_in.seats_left,
+        installment_months=tour_in.installment_months if tour_in.installment_months is not None else 12,
+        max_guests=tour_in.max_guests if tour_in.max_guests is not None else 4,
+        children_allowed=tour_in.children_allowed if tour_in.children_allowed is not None else True,
+        amenity_tags=tour_in.amenity_tags or [],
+        hotel_name=tour_in.hotel_name,
+        hotel_description=tour_in.hotel_description,
+        hotel_photos=tour_in.hotel_photos or [],
+        hotel_amenities=tour_in.hotel_amenities or {},
+    )
+
+
+def apply_tour_update(tour: Tour, tour_update: TourUpdate, current_user: User) -> None:
+    """Применить правки тура. Общий для PUT /tours/{id} и PUT /agencies/me/tours/{id}."""
+    is_admin = current_user.role == "admin"
+    for field, val in tour_update.model_dump(exclude_unset=True).items():
+        if field in ADMIN_ONLY_TOUR_FIELDS and not is_admin:
+            continue
+        if field in ("old_price", "hot_until"):
+            # Эти поля можно очистить (убрать скидку или таймер «горящего» тура)
+            setattr(tour, field, val)
+        elif hasattr(tour, field) and val is not None:
+            setattr(tour, field, val)
+
+
+def remove_tour(db: Session, tour: Tour) -> None:
+    """Удалить тур. Если по нему уже есть брони, тур только снимается с продажи:
+    иначе вместе с ним пропали бы брони, оплаты и билеты клиентов."""
+    from app.bookings.models import Booking
+
+    has_bookings = db.query(Booking.id).filter(Booking.tour_id == tour.id).first() is not None
+    if has_bookings:
+        tour.is_active = False
+    else:
+        db.delete(tour)
+    db.commit()
+    invalidate_tours_cache()
+
+
 @router.get("/categories", response_model=List[CategoryItem])
 def get_categories(request: Request, db: Session = Depends(get_db)):
     cache_key = "sapar:cache:tours:categories"
@@ -306,47 +394,7 @@ def create_tour(
             detail="Не найдено турагентство для привязки тура",
         )
 
-    tour_id = tour_in.id or f"tour-{uuid.uuid4().hex[:8]}"
-    meta = tour_in.meta or f"{tour_in.nights} · {tour_in.dates} · {tour_in.meal}"
-
-    tour = Tour(
-        id=tour_id,
-        agency_id=agency.id,
-        agency_name=agency.name,
-        agency_verified=agency.verified,
-        destination=tour_in.destination,
-        title=tour_in.title,
-        category=tour_in.category,
-        nights=tour_in.nights,
-        duration_nights=tour_in.duration_nights or 7,
-        dates=tour_in.dates,
-        meal=tour_in.meal,
-        meal_type=tour_in.meal_type or "AI",
-        hotel_stars=tour_in.hotel_stars or 4,
-        beach_line=tour_in.beach_line or 1,
-        departure_city=tour_in.departure_city,
-        meta=meta,
-        rating=tour_in.rating or 5.0,
-        reviews_count=tour_in.reviews_count or 0,
-        price_from=tour_in.price_from,
-        photo_color=tour_in.photo_color,
-        photo_url=tour_in.photo_url,
-        description=tour_in.description,
-        included=tour_in.included,
-        is_active=True,
-        old_price=tour_in.old_price,
-        is_hot=bool(tour_in.is_hot) if tour_in.is_hot is not None else False,
-        hot_until=tour_in.hot_until,
-        seats_left=tour_in.seats_left,
-        installment_months=tour_in.installment_months if tour_in.installment_months is not None else 12,
-        max_guests=tour_in.max_guests if tour_in.max_guests is not None else 4,
-        children_allowed=tour_in.children_allowed if tour_in.children_allowed is not None else True,
-        amenity_tags=tour_in.amenity_tags or [],
-        hotel_name=tour_in.hotel_name,
-        hotel_description=tour_in.hotel_description,
-        hotel_photos=tour_in.hotel_photos or [],
-        hotel_amenities=tour_in.hotel_amenities or {},
-    )
+    tour = build_tour(tour_in, agency, current_user)
     db.add(tour)
     db.commit()
     db.refresh(tour)
@@ -368,19 +416,7 @@ def update_tour(
     if current_user.role != "admin" and (not current_user.agency or current_user.agency.id != tour.agency_id):
         raise HTTPException(status_code=403, detail="Нет прав на редактирование этого тура")
 
-    for field, val in tour_update.model_dump(exclude_unset=True).items():
-        if field == "isActive":
-            tour.is_active = val
-        elif field == "durationNights":
-            tour.duration_nights = val
-        elif field == "mealType":
-            tour.meal_type = val
-        elif field == "hotelStars":
-            tour.hotel_stars = val
-        elif field == "beachLine":
-            tour.beach_line = val
-        elif hasattr(tour, field) and val is not None:
-            setattr(tour, field, val)
+    apply_tour_update(tour, tour_update, current_user)
 
     db.commit()
     db.refresh(tour)
@@ -422,9 +458,7 @@ def delete_tour(
     if current_user.role != "admin" and (not current_user.agency or current_user.agency.id != tour.agency_id):
         raise HTTPException(status_code=403, detail="Нет прав на удаление этого тура")
 
-    db.delete(tour)
-    db.commit()
-    cache.delete_pattern("sapar:cache:tours:*")
+    remove_tour(db, tour)
     return None
 
 
@@ -442,6 +476,13 @@ def promote_tour(
 
     if current_user.role != "admin" and (not current_user.agency or current_user.agency.id != tour.agency_id):
         raise HTTPException(status_code=403, detail="Нет прав на продвижение этого тура")
+    if current_user.role != "admin":
+        # Онлайн-оплаты рекламы пока нет: раньше тур поднимался в ТОП бесплатно,
+        # а в финансах появлялся несуществующий доход.
+        raise HTTPException(
+            status_code=403,
+            detail="Продвижение тура подключает администратор SaparGo после оплаты. Напишите в поддержку.",
+        )
 
     # Расчет стоимости тарифа
     pricing = {

@@ -146,6 +146,9 @@ class LocaleService {
       'status_paid': 'Оплачено',
       'status_confirmed': 'Подтвержден',
       'status_pending': 'Ожидает оплаты',
+      'status_cancelled_booking': 'Отменено',
+      'pay_now': 'Оплатить',
+      'booking_paid_ok': 'Бронь оплачена',
 
       // Push
       'push_booking_title': 'Бронирование подтверждено! 🎉',
@@ -742,6 +745,7 @@ class LocaleService {
       'ag_st_voucher': 'Ваучер выдан',
       'ag_st_completed': 'Завершена',
       'ag_st_cancelled': 'Отменена',
+      'ag_st_awaiting_payment': 'Ждёт оплаты',
       'ag_st_paid_new': 'Оплачена (Новая)',
       'ag_guests_suffix': ' чел.',
       'ag_tour_sum': 'Сумма тура:',
@@ -1077,6 +1081,9 @@ class LocaleService {
       'status_paid': 'Төленді',
       'status_confirmed': 'Расталды',
       'status_pending': 'Төлем күтілуде',
+      'status_cancelled_booking': 'Жойылды',
+      'pay_now': 'Төлеу',
+      'booking_paid_ok': 'Бронь төленді',
 
       // Push
       'push_booking_title': 'Брондау расталды! 🎉',
@@ -1673,6 +1680,7 @@ class LocaleService {
       'ag_st_voucher': 'Ваучер берілді',
       'ag_st_completed': 'Аяқталды',
       'ag_st_cancelled': 'Бас тартылды',
+      'ag_st_awaiting_payment': 'Төлемді күтуде',
       'ag_st_paid_new': 'Төленді (Жаңа)',
       'ag_guests_suffix': ' адам',
       'ag_tour_sum': 'Тур сомасы:',
@@ -2008,6 +2016,9 @@ class LocaleService {
       'status_paid': 'Paid',
       'status_confirmed': 'Confirmed',
       'status_pending': 'Pending Payment',
+      'status_cancelled_booking': 'Cancelled',
+      'pay_now': 'Pay now',
+      'booking_paid_ok': 'Booking paid',
 
       // Push
       'push_booking_title': 'Booking Confirmed! 🎉',
@@ -2604,6 +2615,7 @@ class LocaleService {
       'ag_st_voucher': 'Voucher issued',
       'ag_st_completed': 'Completed',
       'ag_st_cancelled': 'Cancelled',
+      'ag_st_awaiting_payment': 'Awaiting payment',
       'ag_st_paid_new': 'Paid (New)',
       'ag_guests_suffix': ' pers.',
       'ag_tour_sum': 'Tour amount:',
