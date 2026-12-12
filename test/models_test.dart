@@ -453,8 +453,19 @@ void main() {
       expect(booking.ticketNumber, '465-9821345');
       expect(booking.pnrCode, 'KZ7Q9P');
       expect(booking.seatNumber, '14B');
-      expect(booking.statusLabel, 'Подтверждён');
+      // Оплачен, но ещё не выписан администратором
+      expect(booking.statusLabel, 'Оплачен, оформляется');
+      expect(booking.isIssued, isFalse);
       expect(booking.flight?.carrierName, 'Air Astana');
+
+      final issued = TicketBooking.fromJson({
+        ...bookingJson,
+        'status': 'issued',
+        'ticket_file_url': 'https://example.com/t.pdf',
+      });
+      expect(issued.statusLabel, 'Выписан');
+      expect(issued.isIssued, isTrue);
+      expect(issued.ticketFileUrl, 'https://example.com/t.pdf');
     });
   });
 
