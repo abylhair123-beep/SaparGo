@@ -250,6 +250,13 @@ class TourCard extends StatelessWidget {
                       ),
                     ],
                     // Осталось мест
+                    if (tour.seatsLeft == 0) ...[
+                      const SizedBox(height: 6),
+                      Text(
+                        'Мест нет',
+                        style: AppText.work(size: 11.5, weight: FontWeight.w600, color: Colors.red.shade700),
+                      ),
+                    ],
                     if (tour.seatsLeft != null && tour.seatsLeft! > 0) ...[
                       const SizedBox(height: 6),
                       Row(

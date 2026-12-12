@@ -112,7 +112,16 @@ def create_booking(
     if tour.seats_left is not None and tour.seats_left < guests:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Недостаточно свободных мест: осталось {tour.seats_left}",
+            detail=(
+                "На этот тур мест не осталось. Выберите другой тур или напишите турфирме."
+                if tour.seats_left <= 0
+                else f"Недостаточно свободных мест: осталось {tour.seats_left}. Уменьшите число гостей."
+            ),
+        )
+    if tour.max_guests and guests > tour.max_guests:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"В одну бронь этого тура — не больше {tour.max_guests} чел.",
         )
 
     # Код блогера: клиент получает скидку, блогер — вознаграждение (процент партнёра).
