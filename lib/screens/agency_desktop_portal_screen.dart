@@ -710,7 +710,7 @@ class _AgencyDesktopPortalScreenState extends State<AgencyDesktopPortalScreen> {
                                 DataCell(Text(t.nights, style: const TextStyle(fontSize: 12.5))),
                                 DataCell(Text('${t.hotelStars}★', style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12.5))),
                                 DataCell(Text('${_formatPrice(t.priceFrom)} ₸', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13))),
-                                DataCell(Text('${t.seatsLeft ?? 20}', style: const TextStyle(fontSize: 12.5))),
+                                DataCell(Text(t.seatsLeft == null ? '—' : '${t.seatsLeft}', style: TextStyle(fontSize: 12.5, color: t.seatsLeft == 0 ? Colors.red : null, fontWeight: t.seatsLeft == 0 ? FontWeight.bold : null))),
                                 DataCell(
                                   Switch.adaptive(
                                     value: t.isActive,

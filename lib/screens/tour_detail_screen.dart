@@ -803,8 +803,9 @@ class _PriceBar extends StatelessWidget {
             SizedBox(
               width: 170,
               child: PrimaryButton(
-                title: LocaleService.tr('book_short'),
-                onTap: onBook,
+                // Мест не осталось — бронировать нечего, сервер всё равно откажет
+                title: tour.seatsLeft == 0 ? 'Мест нет' : LocaleService.tr('book_short'),
+                onTap: tour.seatsLeft == 0 ? null : onBook,
               ),
             ),
           ],

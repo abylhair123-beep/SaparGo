@@ -2346,3 +2346,19 @@ def test_client_and_agency_notified_when_booking_paid(fake_xpayment, monkeypatch
     client.post(f"/api/v1/payments/{pay['paymentId']}/confirm")  # повтор — без второго письма
     assert done.wait(5)
     assert sent == [(booking["id"], "paid")]
+
+
+def test_booking_rejected_with_clear_reason_when_no_seats_or_too_many_guests():
+    agency = _register("e2e-seats@test.kz", "agency", agencyName="Seats Travel")
+    tour = client.post("/api/v1/agencies/me/tours", headers=agency,
+                       json=_new_tour_payload(title="Без мест", seatsLeft=1, maxGuests=2)).json()
+    body = {"tourId": tour["id"], "customerName": "Клиент", "customerPhone": "+77010000301",
+            "customerEmail": "seats@test.kz"}
+    res = client.post("/api/v1/bookings", json={**body, "guestsCount": 2})
+    assert res.status_code == 400 and "осталось 1" in res.json()["detail"]
+    client.put(f"/api/v1/agencies/me/tours/{tour['id']}", headers=agency, json={"seatsLeft": 10})
+    res = client.post("/api/v1/bookings", json={**body, "guestsCount": 3})
+    assert res.status_code == 400 and "не больше 2" in res.json()["detail"]
+    client.put(f"/api/v1/agencies/me/tours/{tour['id']}", headers=agency, json={"seatsLeft": 0})
+    res = client.post("/api/v1/bookings", json={**body, "guestsCount": 1})
+    assert res.status_code == 400 and "мест не осталось" in res.json()["detail"]

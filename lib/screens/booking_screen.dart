@@ -25,7 +25,15 @@ class BookingScreen extends StatefulWidget {
 }
 
 class _BookingScreenState extends State<BookingScreen> {
-  late int _guests = widget.guests;
+  /// Больше гостей, чем мест в туре или чем допускает тур, сервер не примет.
+  int get _maxGuests {
+    var max = widget.tour.maxGuests > 0 ? widget.tour.maxGuests : 10;
+    final seats = widget.tour.seatsLeft;
+    if (seats != null && seats < max) max = seats;
+    return max < 1 ? 1 : max;
+  }
+
+  late int _guests = widget.guests.clamp(1, _maxGuests);
   int _paymentIndex = 0;
   bool _isSubmitting = false;
 
@@ -345,7 +353,15 @@ class _BookingScreenState extends State<BookingScreen> {
                               padding: const EdgeInsets.symmetric(horizontal: 14),
                               child: Text('$_guests', style: AppText.h4),
                             ),
-                            _counterBtn(Icons.add, () => setState(() => _guests++)),
+                            _counterBtn(Icons.add, () {
+                              if (_guests < _maxGuests) {
+                                setState(() => _guests++);
+                              } else {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(content: Text('Максимум для этого тура: $_maxGuests чел.')),
+                                );
+                              }
+                            }),
                           ],
                         ),
                       ],
