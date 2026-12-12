@@ -65,12 +65,12 @@ services:
       - REDIS_ENABLED=true
       # Секрет JWT берётся из backend/.env (репозиторий публичный — в файле его держать нельзя)
       - SECRET_KEY=${SECRET_KEY:?Задайте SECRET_KEY в backend/.env}
-      # Фото туров и билеты от турфирм хранятся в ./data/uploads и не теряются при пересборке
-      - UPLOAD_DIR=/app/data/uploads
       - SENTRY_DSN=${SENTRY_DSN:-}
     volumes:
       - ./data:/app/data
       - ./backups:/app/backups
+      # Фото туров и билеты от турфирм хранятся на диске сервера и не теряются при пересборке
+      - ./uploads:/app/uploads
 
   # Автоматический бэкап БД по расписанию (cron: ежедневно в 03:00)
   db-backup:
