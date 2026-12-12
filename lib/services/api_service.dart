@@ -1268,6 +1268,9 @@ class ApiService {
     return MediaType('image', 'jpeg');
   }
 
+  /// Текст ошибки сервера при последней неудачной загрузке изображения
+  static String? lastUploadError;
+
   /// Загрузка изображения на бэкенд. Возвращает публичный URL файла или null.
   /// Работает и в вебе, и на мобильных — отправляем байты.
   static Future<String?> uploadImage({
@@ -1276,6 +1279,7 @@ class ApiService {
     required String token,
     String folder = 'tours',
   }) async {
+    lastUploadError = null;
     try {
       final uri = Uri.parse('$baseUrl/uploads').replace(queryParameters: {'folder': folder});
       final request = http.MultipartRequest('POST', uri);
@@ -1297,6 +1301,7 @@ class ApiService {
         return data['url'] as String?;
       }
       debugPrint('[ApiService] Upload failed: ${response.statusCode} ${response.body}');
+      lastUploadError = _errorDetail(response);
     } catch (e) {
       debugPrint('[ApiService] Upload error: $e');
     }
