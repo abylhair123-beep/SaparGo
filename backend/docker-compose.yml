@@ -63,11 +63,14 @@ services:
       - DATABASE_URL=postgresql+psycopg2://sapar:sapar_secret@postgres:5432/sapar
       - REDIS_URL=redis://redis:6379/0
       - REDIS_ENABLED=true
-      - SECRET_KEY=sapar-production-secure-key-2026
+      # Секрет JWT берётся из backend/.env (репозиторий публичный — в файле его держать нельзя)
+      - SECRET_KEY=${SECRET_KEY:?Задайте SECRET_KEY в backend/.env}
       - SENTRY_DSN=${SENTRY_DSN:-}
     volumes:
       - ./data:/app/data
       - ./backups:/app/backups
+      # Фото туров и билеты от турфирм хранятся на диске сервера и не теряются при пересборке
+      - ./uploads:/app/uploads
 
   # Автоматический бэкап БД по расписанию (cron: ежедневно в 03:00)
   db-backup:
