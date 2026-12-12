@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'hotel_details.dart';
+
 /// Модель тура, поддерживает десериализацию из REST API бэкенда Sapar (FastAPI)
 /// и офлайн мок-данные.
 class Tour {
@@ -42,6 +44,7 @@ class Tour {
     this.hotelDescription,
     this.hotelPhotos = const [],
     this.hotelAmenities = const {},
+    this.hotelDetails = const HotelDetails(),
     this.isPromoted = false,
     this.promotedUntil,
     this.promotionTier,
@@ -95,9 +98,10 @@ class Tour {
   final String? hotelDescription;
   final List<String> hotelPhotos;
   final Map<String, List<String>> hotelAmenities; // {"Для детей": [...], ...}
+  final HotelDetails hotelDetails; // структурированные секции (пляж, бассейны, рестораны, дети)
 
   bool get hasHotelInfo => (hotelName != null && hotelName!.isNotEmpty) ||
-      hotelDescription != null || hotelAmenities.isNotEmpty;
+      hotelDescription != null || hotelAmenities.isNotEmpty || hotelDetails.isNotEmpty;
 
   bool get hasDiscount => oldPrice != null && oldPrice! > priceFrom;
   String? get oldPriceFormatted => oldPrice != null ? '${_formatThousands(oldPrice!)} ₸' : null;
@@ -198,6 +202,7 @@ class Tour {
       hotelDescription: json['hotelDescription'] as String? ?? json['hotel_description'] as String?,
       hotelPhotos: _parseStringList(json['hotelPhotos'] ?? json['hotel_photos']),
       hotelAmenities: _parseAmenities(json['hotelAmenities'] ?? json['hotel_amenities']),
+      hotelDetails: HotelDetails.fromJson(json['hotelDetails'] ?? json['hotel_details']),
       isPromoted: json['isPromoted'] as bool? ?? json['is_promoted'] as bool? ?? false,
       promotedUntil: json['promotedUntil'] != null
           ? DateTime.tryParse(json['promotedUntil'].toString())
@@ -299,6 +304,79 @@ final mockTours = <Tour>[
       'Трансфер аэропорт–отель',
       'Медицинская страховка',
     ],
+    hotelName: 'Sunrise Resort & Spa 4★',
+    hotelDescription:
+        'Просторный курортный комплекс на первой линии с собственным песчаным '
+        'пляжем, несколькими бассейнами и насыщенной анимацией. Подходит для '
+        'семей с детьми и для пар.',
+    hotelPhotos: [
+      'https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=1200&q=80',
+      'https://images.unsplash.com/photo-1571003123894-1f0594d2b5d9?auto=format&fit=crop&w=1200&q=80',
+    ],
+    hotelDetails: HotelDetails(
+      openedYear: 2016,
+      renovatedYear: 2022,
+      buildings: 1,
+      floors: 6,
+      rooms: 420,
+      airportDistanceKm: 12,
+      locationNote: 'Ларa, Анталия — 12 км от аэропорта, рядом набережная и магазины.',
+      beachType: 'Песчаный',
+      beachLine: 1,
+      beachDistanceM: 50,
+      beachEntry: 'Песчаный вход, пологий',
+      beachAmenities: ['Зонтики', 'Шезлонги', 'Матрасы', 'Пляжные полотенца', 'Бар на пляже'],
+      beachDescription:
+          'Собственный песчаный пляж в 2 минутах от корпусов. Заход в море '
+          'пологий, выдаются шезлонги, зонты и пляжные полотенца бесплатно.',
+      beachPhotos: [
+        'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=1200&q=80',
+      ],
+      poolsCount: 3,
+      aquaparksCount: 1,
+      poolsDescription:
+          'Открытый бассейн с пресной водой, детский бассейн с подогревом и '
+          'крытый бассейн. Аквапарк с 5 горками работает с 10:00 до 17:00.',
+      poolsPhotos: [
+        'https://images.unsplash.com/photo-1572331165267-854da2b10ccc?auto=format&fit=crop&w=1200&q=80',
+      ],
+      entertainment: ['Вечерние шоу', 'Дискотека', 'Анимация днём', 'Живая музыка'],
+      sport: ['Теннис', 'Волейбол', 'Аквааэробика', 'Тренажёрный зал'],
+      entertainmentDescription:
+          'Профессиональная команда аниматоров, вечерние шоу-программы на '
+          'амфитеатре и спортивные активности в течение дня.',
+      restaurants: [
+        HotelVenue(
+          name: 'Main Restaurant',
+          type: 'Основной',
+          description: 'Шведский стол: завтрак, обед и ужин. Живые станции и детский уголок.',
+          photos: [
+            'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?auto=format&fit=crop&w=1200&q=80',
+          ],
+        ),
+        HotelVenue(
+          name: 'La Bella',
+          type: 'À la carte',
+          description: 'Итальянская кухня. Нужна предварительная бронь (бесплатно 1 раз за тур).',
+        ),
+      ],
+      bars: [
+        HotelVenue(name: 'Lobby Bar', type: 'Лобби-бар', description: 'Работает круглосуточно.'),
+        HotelVenue(name: 'Pool Bar', type: 'У бассейна', description: 'Напитки и закуски 10:00–18:00.'),
+      ],
+      mealTypeFull: 'Всё включено (AI)',
+      alcohol: 'Местные алкогольные напитки по системе «всё включено»',
+      diningDescription:
+          'Основной ресторан со шведским столом и два ресторана à la carte '
+          '(итальянский и рыбный) по предварительной брони.',
+      kids: ['Детский бассейн', 'Мини-клуб 4–12 лет', 'Услуги няни (платно)', 'Водные горки', 'Детское меню'],
+      kidsDescription:
+          'Мини-клуб с аниматорами, детская площадка, детское меню в ресторане '
+          'и неглубокий бассейн с подогревом. Няня — по запросу за доплату.',
+      kidsPhotos: [
+        'https://images.unsplash.com/photo-1596464716127-f2a82984de30?auto=format&fit=crop&w=1200&q=80',
+      ],
+    ),
   ),
   const Tour(
     id: 'dubai-5n',

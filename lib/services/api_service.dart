@@ -162,6 +162,14 @@ class ApiService {
   static String? _token;
   static AppUser? _currentUser;
 
+  // Отзывы, добавленные локально, когда бэкенд недоступен.
+  // Храним в памяти на время сессии приложения, чтобы они сразу
+  // отображались и не пропадали при повторной загрузке списка.
+  static final Map<String, List<TourReview>> _localReviews = {};
+
+  // Байты фото, приложенных к локально добавленным отзывам (ключ — id отзыва).
+  static final Map<String, List<Uint8List>> _localReviewPhotos = {};
+
   // Токен авторизации храним в защищённом хранилище (Android Keystore / iOS Keychain),
   // а не в открытом SharedPreferences.
   static const _tokenKey = 'auth_token';
@@ -1196,21 +1204,43 @@ class ApiService {
   // ==================== ОТЗЫВЫ ====================
 
   /// Получение отзывов к туру
+  /// Байты локально добавленного фото отзыва по ссылке вида
+  /// `local://<reviewId>/<index>`. Нужны, чтобы офлайн-фото отображались.
+  static Uint8List? localReviewPhoto(String ref) {
+    if (!ref.startsWith('local://')) return null;
+    final rest = ref.substring('local://'.length);
+    final slash = rest.lastIndexOf('/');
+    if (slash < 0) return null;
+    final id = rest.substring(0, slash);
+    final idx = int.tryParse(rest.substring(slash + 1));
+    final list = _localReviewPhotos[id];
+    if (idx == null || list == null || idx < 0 || idx >= list.length) return null;
+    return list[idx];
+  }
+
   static Future<List<TourReview>> getReviews(String tourId) async {
+    final local = _localReviews[tourId];
     try {
-      final uri = Uri.parse('$baseUrl/reviews/tour/$tourId');
+      final uri = Uri.parse('$baseUrl/reviews/tours/$tourId');
       final response = await http.get(uri).timeout(const Duration(seconds: 4));
       if (response.statusCode == 200) {
         final list = jsonDecode(utf8.decode(response.bodyBytes)) as List<dynamic>;
-        return list.map((item) => TourReview.fromJson(item as Map<String, dynamic>)).toList();
+        final serverList =
+            list.map((item) => TourReview.fromJson(item as Map<String, dynamic>)).toList();
+        // Подмешиваем отзывы, добавленные офлайн (их сервер ещё не знает).
+        if (local != null && local.isNotEmpty) {
+          return [...local, ...serverList];
+        }
+        return serverList;
       }
     } catch (e) {
       debugPrint('[ApiService] getReviews error: $e');
     }
 
     // Демо-отзывы — только в отладке без сервера. В релизе не выдумываем отзывы.
-    if (!kDebugMode) return [];
-    return [
+    final demo = (!kDebugMode)
+        ? <TourReview>[]
+        : [
       TourReview(
         id: 'rev-1',
         tourId: tourId,
@@ -1228,18 +1258,63 @@ class ApiService {
         createdAt: DateTime.now().subtract(const Duration(days: 12)),
       ),
     ];
+
+    if (local != null && local.isNotEmpty) {
+      return [...local, ...demo];
+    }
+    return demo;
   }
 
-  /// Добавление отзыва
+  /// Добавление отзыва (с фото, если переданы).
   static Future<bool> addReview({
     required String tourId,
     required double rating,
     required String comment,
     String? authorName,
+    List<ReviewPhotoDraft> photos = const [],
   }) async {
+    final name = authorName ?? _currentUser?.fullName ?? 'Путешественник';
+    final localReviewId = 'local-${DateTime.now().microsecondsSinceEpoch}';
+
+    // Загружаем фото на сервер (если есть токен). Успешные дают публичный URL,
+    // остальные остаются локальными (отображаются из памяти этой сессии).
+    final uploadedUrls = <String>[];
+    final token = _token;
+    if (token != null && photos.isNotEmpty) {
+      for (final p in photos) {
+        final url = await uploadImage(
+          bytes: p.bytes,
+          filename: p.filename,
+          token: token,
+          folder: 'reviews',
+        );
+        if (url != null) uploadedUrls.add(url);
+      }
+    }
+
+    // Ссылки на фото для локального (офлайн) отзыва: загруженные URL + локальные.
+    final localPhotoRefs = <String>[];
+    for (var i = 0; i < photos.length; i++) {
+      if (i < uploadedUrls.length) {
+        localPhotoRefs.add(uploadedUrls[i]);
+      } else {
+        final list = _localReviewPhotos.putIfAbsent(localReviewId, () => []);
+        list.add(photos[i].bytes);
+        localPhotoRefs.add('local://$localReviewId/${list.length - 1}');
+      }
+    }
+
+    final localReview = TourReview(
+      id: localReviewId,
+      tourId: tourId,
+      authorName: name,
+      rating: rating,
+      comment: comment.trim(),
+      createdAt: DateTime.now(),
+      photos: localPhotoRefs,
+    );
     try {
-      final uri = Uri.parse('$baseUrl/reviews');
-      final name = authorName ?? _currentUser?.fullName ?? 'Путешественник';
+      final uri = Uri.parse('$baseUrl/reviews/tours/$tourId');
       final response = await http
           .post(
             uri,
@@ -1249,13 +1324,26 @@ class ApiService {
               'authorName': name,
               'rating': rating,
               'comment': comment.trim(),
+              'photos': uploadedUrls,
             }),
           )
-          .timeout(const Duration(seconds: 5));
+          .timeout(const Duration(seconds: 8));
 
-      return response.statusCode == 200 || response.statusCode == 201;
+      if (response.statusCode == 200 || response.statusCode == 201) {
+        // Сервер сохранил отзыв — вернётся при следующей загрузке списка.
+        // Если какие-то фото не загрузились (нет токена) — держим их локально.
+        if (localPhotoRefs.any((r) => r.startsWith('local://'))) {
+          _localReviews.putIfAbsent(tourId, () => []).insert(0, localReview);
+        }
+        return true;
+      }
+      // Сервер ответил ошибкой — сохраняем локально, чтобы отзыв отобразился.
+      _localReviews.putIfAbsent(tourId, () => []).insert(0, localReview);
+      return true;
     } catch (e) {
       debugPrint('[ApiService] addReview error: $e');
+      // Бэкенд недоступен — сохраняем отзыв локально на время сессии.
+      _localReviews.putIfAbsent(tourId, () => []).insert(0, localReview);
       return true; // мок успех
     }
   }

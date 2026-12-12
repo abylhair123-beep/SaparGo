@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import Dict, List, Optional
+from typing import Any, Dict, List, Optional
 from pydantic import BaseModel, Field
 
 
@@ -51,6 +51,7 @@ class TourCreate(TourBase):
     hotel_description: Optional[str] = Field(default=None, alias="hotelDescription")
     hotel_photos: Optional[List[str]] = Field(default=None, alias="hotelPhotos")
     hotel_amenities: Optional[Dict[str, List[str]]] = Field(default=None, alias="hotelAmenities")
+    hotel_details: Optional[Dict[str, Any]] = Field(default=None, alias="hotelDetails")
 
 
 class TourUpdate(BaseModel):
@@ -86,6 +87,7 @@ class TourUpdate(BaseModel):
     hotel_description: Optional[str] = Field(default=None, alias="hotelDescription")
     hotel_photos: Optional[List[str]] = Field(default=None, alias="hotelPhotos")
     hotel_amenities: Optional[Dict[str, List[str]]] = Field(default=None, alias="hotelAmenities")
+    hotel_details: Optional[Dict[str, Any]] = Field(default=None, alias="hotelDetails")
     is_promoted: Optional[bool] = Field(default=None, alias="isPromoted")
     promoted_until: Optional[datetime] = Field(default=None, alias="promotedUntil")
     promotion_tier: Optional[str] = Field(default=None, alias="promotionTier")
@@ -136,6 +138,7 @@ class TourResponse(BaseModel):
     hotel_description: Optional[str] = Field(default=None, alias="hotelDescription")
     hotel_photos: List[str] = Field(default_factory=list, alias="hotelPhotos")
     hotel_amenities: Dict[str, List[str]] = Field(default_factory=dict, alias="hotelAmenities")
+    hotel_details: Dict[str, Any] = Field(default_factory=dict, alias="hotelDetails")
     # --- Статус и продвижение ---
     is_active: bool = Field(default=True, alias="isActive")
     is_promoted: bool = Field(default=False, alias="isPromoted")

@@ -19,6 +19,7 @@ def _review_to_response(r: Review) -> ReviewResponse:
         authorName=r.author_name,
         rating=r.rating,
         comment=r.comment,
+        photos=r.photos or [],
         createdAt=r.created_at,
     )
 
@@ -46,6 +47,7 @@ def add_review(
         author_name=review_in.author_name or (current_user.full_name if current_user else "Гость"),
         rating=review_in.rating,
         comment=review_in.comment,
+        photos=review_in.photos or [],
     )
     db.add(review)
 

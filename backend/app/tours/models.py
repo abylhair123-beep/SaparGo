@@ -56,6 +56,9 @@ class Tour(Base):
     hotel_description = Column(Text, nullable=True)
     hotel_photos = Column(JSON, default=list, nullable=False)  # Доп. фото отеля (URL)
     hotel_amenities = Column(JSON, default=dict, nullable=False)  # Удобства по категориям {"Для детей": [...], ...}
+    # Структурированные секции отеля: пляж, бассейны, развлечения, рестораны/бары, дети.
+    # Заполняет агентство, либо дополняет enrichment из контент-API отелей.
+    hotel_details = Column(JSON, default=dict, nullable=False)
 
     # Relationships
     agency_rel = relationship("Agency", back_populates="tours")

@@ -12,6 +12,7 @@ from app.core.config import settings
 from app.core.limiter import limiter
 from app.database import get_db
 from app.dependencies import get_current_agency_user, get_current_user
+from app.tours.enrichment import enrich_hotel_details
 from app.tours.models import Tour
 from app.tours.schemas import (
     CategoryItem,
@@ -90,6 +91,7 @@ def _tour_to_response(tour: Tour) -> TourResponse:
         hotelDescription=tour.hotel_description,
         hotelPhotos=tour.hotel_photos or [],
         hotelAmenities=tour.hotel_amenities or {},
+        hotelDetails=tour.hotel_details or {},
         isActive=tour.is_active,
         isPromoted=tour.is_promoted,
         promotedUntil=tour.promoted_until,
@@ -282,6 +284,22 @@ def get_tour(tour_id: str, db: Session = Depends(get_db)):
     tour = db.query(Tour).filter(Tour.id == tour_id).first()
     if not tour:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Тур не найден")
+
+    # Если агентство не заполнило структурированные данные об отеле — пробуем
+    # дополнить их из контент-API (enrichment). Пока провайдер не настроен,
+    # ничего не меняется. Успешно подтянутое кешируем в туре.
+    if not (tour.hotel_details or {}):
+        enriched = enrich_hotel_details(
+            existing=tour.hotel_details,
+            hotel_name=tour.hotel_name,
+            destination=tour.destination,
+            stars=tour.hotel_stars or 0,
+        )
+        if enriched:
+            tour.hotel_details = enriched
+            db.commit()
+            db.refresh(tour)
+
     return _tour_to_response(tour)
 
 
@@ -346,6 +364,7 @@ def create_tour(
         hotel_description=tour_in.hotel_description,
         hotel_photos=tour_in.hotel_photos or [],
         hotel_amenities=tour_in.hotel_amenities or {},
+        hotel_details=tour_in.hotel_details or {},
     )
     db.add(tour)
     db.commit()

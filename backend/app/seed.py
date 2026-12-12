@@ -43,6 +43,7 @@ _MARKETING_COLUMNS = {
     "hotel_description": "TEXT",
     "hotel_photos": "JSON DEFAULT '[]' NOT NULL",
     "hotel_amenities": "JSON DEFAULT '{}' NOT NULL",
+    "hotel_details": "JSON DEFAULT '{}' NOT NULL",
 }
 
 
@@ -53,6 +54,8 @@ def ensure_marketing_schema(db: Session) -> None:
         return  # для sqlite таблица создаётся целиком через create_all
     for col, ddl in _MARKETING_COLUMNS.items():
         db.execute(text(f"ALTER TABLE tours ADD COLUMN IF NOT EXISTS {col} {ddl}"))
+    # Фото, приложенные к отзывам
+    db.execute(text("ALTER TABLE reviews ADD COLUMN IF NOT EXISTS photos JSON DEFAULT '[]' NOT NULL"))
     # Оплата билетов через xPayment: платёж может относиться к билету, а не к брони тура
     db.execute(text("ALTER TABLE payments ALTER COLUMN booking_id DROP NOT NULL"))
     db.execute(text(
