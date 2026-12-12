@@ -66,12 +66,6 @@ class Settings(BaseSettings):
     # Адрес сайта для ссылок, которые видят люди (реферальные ссылки блогеров и т.п.)
     site_url: str = "https://sapargo.kz"
 
-    # --- Билеты авиа/ЖД ---
-    # Продажа рейса закрывается за столько часов до отправления (время Казахстана, UTC+5)
-    tickets_sales_close_hours: int = 3
-    # Telegram-чат, куда приходят оплаченные билеты для выписки (по умолчанию TELEGRAM_CHAT_ID)
-    tickets_telegram_chat_id: Optional[str] = None
-
     # --- Хранилище медиа (фото туров/отелей) ---
     # storage_backend: "local" (файлы на диске сервера) или "s3" (S3/MinIO).
     storage_backend: str = "local"

@@ -51,3 +51,32 @@ class Booking(Base):
     user = relationship("User", back_populates="bookings")
     payments = relationship("Payment", back_populates="booking", cascade="all, delete-orphan")
     referral_partner = relationship("ReferralPartner", back_populates="bookings")
+    documents = relationship(
+        "BookingDocument",
+        back_populates="booking",
+        cascade="all, delete-orphan",
+        order_by="BookingDocument.created_at",
+    )
+
+
+# Виды документов, которые турфирма выдаёт клиенту к оплаченной брони
+BOOKING_DOCUMENT_KINDS = ("air_ticket", "train_ticket", "voucher", "insurance", "visa", "other")
+
+
+class BookingDocument(Base):
+    """Билет или другой документ, который турфирма выдала клиенту по оплаченной брони тура."""
+
+    __tablename__ = "booking_documents"
+
+    id = Column(String(50), primary_key=True, default=lambda: f"DOC-{uuid.uuid4().hex[:10].upper()}")
+    booking_id = Column(String(50), ForeignKey("bookings.id", ondelete="CASCADE"), nullable=False, index=True)
+    kind = Column(String(30), default="air_ticket", nullable=False)  # см. BOOKING_DOCUMENT_KINDS
+    title = Column(String(255), nullable=True)            # «Алматы → Анталья, 12.01, KC-915»
+    ticket_number = Column(String(100), nullable=True)    # номер билета / брони у перевозчика
+    passenger_name = Column(String(255), nullable=True)
+    file_url = Column(String(1000), nullable=True)        # загруженный PDF/фото или внешняя ссылка
+    file_key = Column(String(500), nullable=True)         # ключ в хранилище, если файл загружен к нам
+    created_by = Column(String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), nullable=False)
+
+    booking = relationship("Booking", back_populates="documents")

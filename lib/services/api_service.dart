@@ -10,7 +10,6 @@ import '../models/crm_models.dart';
 import '../models/financial_summary.dart';
 import '../models/referral.dart';
 import '../models/review.dart';
-import '../models/ticket_model.dart';
 import '../models/tour.dart';
 import '../models/user.dart';
 
@@ -1009,7 +1008,6 @@ class ApiService {
   /// Инициализация платежа Kaspi Pay через xPayment
   static Future<PaymentResponseData?> initiatePayment({
     String? bookingId,
-    String? ticketBookingId,
     String paymentMethod = 'Kaspi Pay',
     String? customerPhone,
     String? customerEmail,
@@ -1023,7 +1021,6 @@ class ApiService {
             headers: _headers(),
             body: jsonEncode({
               if (bookingId != null) 'bookingId': bookingId,
-              if (ticketBookingId != null) 'ticketBookingId': ticketBookingId,
               'paymentMethod': paymentMethod,
               'customerPhone': customerPhone,
               'customerEmail': customerEmail,
@@ -2022,125 +2019,88 @@ class ApiService {
     return null;
   }
 
-  // ==================== БИЛЕТЫ: АВИА & ЖД ====================
+  // ==================== БИЛЕТЫ ОТ ТУРФИРМЫ К ОПЛАЧЕННОЙ БРОНИ ====================
 
-  /// Получение популярных городов отправления / прибытия
-  static Future<List<CityOption>> getTicketCities() async {
-    try {
-      final uri = Uri.parse('$baseUrl/tickets/cities');
-      final response = await http.get(uri, headers: _headers()).timeout(const Duration(seconds: 5));
-      if (response.statusCode == 200) {
-        final list = jsonDecode(utf8.decode(response.bodyBytes)) as List<dynamic>;
-        return list.map((item) => CityOption.fromJson(item as Map<String, dynamic>)).toList();
-      }
-    } catch (e) {
-      debugPrint('[ApiService] getTicketCities error: $e');
-    }
-    return [];
+  /// Текст ошибки сервера при последней неудачной выдаче билета
+  static String? lastDocumentError;
+
+  static MediaType _documentMediaType(String filename) {
+    final lower = filename.toLowerCase();
+    if (lower.endsWith('.pdf')) return MediaType('application', 'pdf');
+    if (lower.endsWith('.png')) return MediaType('image', 'png');
+    if (lower.endsWith('.webp')) return MediaType('image', 'webp');
+    return MediaType('image', 'jpeg');
   }
 
-  /// Поиск авиарейсов и поездов
-  static Future<List<TicketFlight>> searchTickets({
-    String? departureCity,
-    String? arrivalCity,
-    String? date,
-    String transportType = 'all',
-    String? seatClass,
-    bool directOnly = false,
-    bool hasBaggage = false,
-    int? maxPrice,
-    String sortBy = 'price_asc',
-  }) async {
+  static String? _errorDetail(http.Response response) {
     try {
-      final queryParams = <String, String>{
-        'transport_type': transportType,
-        'sort_by': sortBy,
-      };
-      if (departureCity != null && departureCity.isNotEmpty && departureCity != 'Все') {
-        queryParams['departure_city'] = departureCity;
-      }
-      if (arrivalCity != null && arrivalCity.isNotEmpty && arrivalCity != 'Все') {
-        queryParams['arrival_city'] = arrivalCity;
-      }
-      if (date != null && date.isNotEmpty) queryParams['date'] = date;
-      if (seatClass != null && seatClass != 'all') queryParams['seat_class'] = seatClass;
-      if (directOnly) queryParams['direct_only'] = 'true';
-      if (hasBaggage) queryParams['has_baggage'] = 'true';
-      if (maxPrice != null) queryParams['max_price'] = maxPrice.toString();
-
-      final uri = Uri.parse('$baseUrl/tickets/search').replace(queryParameters: queryParams);
-      final response = await http.get(uri, headers: _headers()).timeout(const Duration(seconds: 8));
-      if (response.statusCode == 200) {
-        final list = jsonDecode(utf8.decode(response.bodyBytes)) as List<dynamic>;
-        return list.map((item) => TicketFlight.fromJson(item as Map<String, dynamic>)).toList();
-      }
-    } catch (e) {
-      debugPrint('[ApiService] searchTickets error: $e');
-    }
-    return [];
+      final err = jsonDecode(utf8.decode(response.bodyBytes));
+      if (err is Map && err['detail'] is String) return err['detail'] as String;
+    } catch (_) {}
+    return null;
   }
 
-  /// Текст ошибки последнего оформления билета (от сервера), если есть
-  static String? lastTicketError;
-
-  /// Оформление и оплата билета
-  static Future<TicketBooking?> bookTicket({
-    required String flightId,
-    required String customerName,
-    required String customerPhone,
-    required String customerEmail,
-    required String documentNumber,
-    int passengersCount = 1,
-    String paymentMethod = 'Kaspi Pay',
-    List<Map<String, String?>>? passengers,
+  /// Турфирма выдаёт клиенту билет/документ: файл (PDF/фото), ссылка или номер билета.
+  /// Возвращает обновлённую бронь или null (текст ошибки — в [lastDocumentError]).
+  static Future<BookingResult?> addBookingDocument({
+    required String bookingId,
+    required String kind,
+    String? title,
+    String? ticketNumber,
+    String? passengerName,
+    String? url,
+    Uint8List? fileBytes,
+    String? fileName,
+    bool notifyCustomer = true,
   }) async {
-    lastTicketError = null;
+    lastDocumentError = null;
     try {
-      final uri = Uri.parse('$baseUrl/tickets/book');
-      final body = {
-        'flight_id': flightId,
-        'customer_name': customerName,
-        'customer_phone': customerPhone,
-        'customer_email': customerEmail,
-        'document_number': documentNumber,
-        'passengers_count': passengersCount,
-        'payment_method': paymentMethod,
-        if (passengers != null) 'passengers': passengers,
-      };
-
-      final response = await http
-          .post(uri, headers: _headers(), body: jsonEncode(body))
-          .timeout(const Duration(seconds: 8));
-
+      final uri = Uri.parse('$baseUrl/agencies/me/bookings/$bookingId/documents');
+      final request = http.MultipartRequest('POST', uri);
+      if (_token != null) request.headers['Authorization'] = 'Bearer $_token';
+      request.fields['kind'] = kind;
+      request.fields['notify_customer'] = notifyCustomer ? 'true' : 'false';
+      void put(String key, String? value) {
+        if (value != null && value.trim().isNotEmpty) request.fields[key] = value.trim();
+      }
+      put('title', title);
+      put('ticket_number', ticketNumber);
+      put('passenger_name', passengerName);
+      put('url', url);
+      if (fileBytes != null && fileName != null) {
+        request.files.add(http.MultipartFile.fromBytes(
+          'file',
+          fileBytes,
+          filename: fileName,
+          contentType: _documentMediaType(fileName),
+        ));
+      }
+      final streamed = await request.send().timeout(const Duration(seconds: 30));
+      final response = await http.Response.fromStream(streamed);
       if (response.statusCode == 201 || response.statusCode == 200) {
-        final json = jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
-        return TicketBooking.fromJson(json);
+        return BookingResult.fromJson(jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>);
       }
-      try {
-        final err = jsonDecode(utf8.decode(response.bodyBytes));
-        if (err is Map && err['detail'] is String) lastTicketError = err['detail'] as String;
-      } catch (_) {}
+      lastDocumentError = _errorDetail(response);
     } catch (e) {
-      debugPrint('[ApiService] bookTicket error: $e');
+      debugPrint('[ApiService] addBookingDocument error: $e');
     }
     return null;
   }
 
-  /// Получение моих купленных билетов
-  static Future<List<TicketBooking>> getMyTicketBookings({String? email}) async {
+  /// Удалить ошибочно выданный билет/документ
+  static Future<BookingResult?> deleteBookingDocument(String bookingId, String documentId) async {
+    lastDocumentError = null;
     try {
-      final queryParams = <String, String>{};
-      if (email != null && email.isNotEmpty) queryParams['email'] = email;
-      final uri = Uri.parse('$baseUrl/tickets/bookings/me').replace(queryParameters: queryParams);
-      final response = await http.get(uri, headers: _headers()).timeout(const Duration(seconds: 6));
+      final uri = Uri.parse('$baseUrl/agencies/me/bookings/$bookingId/documents/$documentId');
+      final response = await http.delete(uri, headers: _headers()).timeout(const Duration(seconds: 10));
       if (response.statusCode == 200) {
-        final list = jsonDecode(utf8.decode(response.bodyBytes)) as List<dynamic>;
-        return list.map((item) => TicketBooking.fromJson(item as Map<String, dynamic>)).toList();
+        return BookingResult.fromJson(jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>);
       }
+      lastDocumentError = _errorDetail(response);
     } catch (e) {
-      debugPrint('[ApiService] getMyTicketBookings error: $e');
+      debugPrint('[ApiService] deleteBookingDocument error: $e');
     }
-    return [];
+    return null;
   }
 }
 

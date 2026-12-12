@@ -6,6 +6,7 @@ import '../services/api_service.dart';
 import '../services/locale_service.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_text_styles.dart';
+import '../widgets/booking_documents.dart';
 
 class AgencyDesktopPortalScreen extends StatefulWidget {
   const AgencyDesktopPortalScreen({super.key});
@@ -869,10 +870,21 @@ class _AgencyDesktopPortalScreenState extends State<AgencyDesktopPortalScreen> {
                                       ),
                                     ),
                                     onSelected: (newStatus) async {
+                                      if (newStatus == 'tickets') {
+                                        await showIssueTicketsSheet(context, b, onChanged: (_) => _loadAllData());
+                                        return;
+                                      }
                                       final res = await ApiService.updateBookingStatus(b.id, newStatus);
                                       if (res != null) _loadAllData();
                                     },
                                     itemBuilder: (context) => [
+                                      if (b.isPaid)
+                                        PopupMenuItem(
+                                          value: 'tickets',
+                                          child: Text(b.documents.isEmpty
+                                              ? LocaleService.tr('doc_issue_btn')
+                                              : '${LocaleService.tr('doc_issue_btn')} (${b.documents.length})'),
+                                        ),
                                       PopupMenuItem(value: 'confirmed', child: Text(LocaleService.tr('portal_pm_confirm'))),
                                       PopupMenuItem(value: 'voucher_issued', child: Text(LocaleService.tr('portal_pm_voucher'))),
                                       PopupMenuItem(value: 'completed', child: Text(LocaleService.tr('portal_pm_complete'))),

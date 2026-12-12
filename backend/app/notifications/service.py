@@ -158,3 +158,70 @@ def notify_booking_status_change(data: BookingNotificationData) -> List[Notifica
         "ok" if results and results[0].success else (results[0].mode if results else "skip"),
     )
     return results
+
+
+DOCUMENT_KIND_LABELS = {
+    "air_ticket": "Авиабилет",
+    "train_ticket": "ЖД билет",
+    "voucher": "Ваучер",
+    "insurance": "Страховка",
+    "visa": "Виза",
+    "other": "Документ",
+}
+
+
+@dataclass
+class BookingDocumentsNotificationData:
+    """Снимок для письма клиенту о выданных турфирмой билетах/документах."""
+
+    booking_id: str
+    customer_name: str
+    customer_email: str
+    tour_title: str
+    agency_name: str
+    documents: List[dict]  # [{kind, title, ticket_number, passenger_name, file_url}]
+
+
+def notify_booking_documents(data: BookingDocumentsNotificationData) -> List[NotificationResult]:
+    """Письмо клиенту: турфирма выдала билеты/документы по оплаченной брони."""
+    results: List[NotificationResult] = []
+    if not data.customer_email or not data.documents:
+        return results
+
+    app_name = settings.public_app_name
+    lines = []
+    for i, d in enumerate(data.documents, 1):
+        parts = [DOCUMENT_KIND_LABELS.get(d.get("kind") or "", "Документ")]
+        if d.get("title"):
+            parts.append(d["title"])
+        if d.get("passenger_name"):
+            parts.append(f"пассажир: {d['passenger_name']}")
+        if d.get("ticket_number"):
+            parts.append(f"№ {d['ticket_number']}")
+        line = f"{i}. " + ", ".join(parts)
+        if d.get("file_url"):
+            line += f"\n   Скачать: {d['file_url']}"
+        lines.append(line)
+
+    text = (
+        f"Здравствуйте, {data.customer_name}!\n\n"
+        f"Турфирма «{data.agency_name}» выдала документы по вашей брони {data.booking_id}"
+        f" (тур: {data.tour_title}):\n\n"
+        + "\n".join(lines)
+        + f"\n\nОни также доступны в приложении {app_name} в разделе «Мои брони».\n"
+        f"Возьмите в дорогу удостоверение личности или паспорт, указанные при бронировании.\n\n"
+        f"С уважением, команда {app_name}."
+    )
+    results.append(
+        email_provider.send(
+            to=data.customer_email,
+            subject=f"{app_name}: ваши билеты по брони {data.booking_id}",
+            message=text,
+        )
+    )
+    logger.info(
+        "Документы по брони %s отправлены клиенту: email=%s",
+        data.booking_id,
+        "ok" if results[0].success else results[0].mode,
+    )
+    return results

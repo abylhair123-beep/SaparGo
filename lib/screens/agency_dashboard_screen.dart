@@ -9,6 +9,7 @@ import '../theme/app_text_styles.dart';
 import 'agency_desktop_portal_screen.dart';
 import 'create_tour_screen.dart';
 import 'crm_calls_screen.dart';
+import '../widgets/booking_documents.dart';
 
 class AgencyDashboardScreen extends StatefulWidget {
   const AgencyDashboardScreen({super.key});
@@ -714,6 +715,19 @@ class _AgencyDashboardScreenState extends State<AgencyDashboardScreen> with Sing
                   icon: const Icon(Icons.flag_circle_outlined, size: 16),
                   label: Text(LocaleService.tr('ag_complete_tour')),
                   style: ElevatedButton.styleFrom(backgroundColor: Colors.grey.shade700, foregroundColor: Colors.white),
+                ),
+              if (b.isPaid)
+                ElevatedButton.icon(
+                  onPressed: () => showIssueTicketsSheet(
+                    context,
+                    b,
+                    onChanged: (_) => _loadBookings(),
+                  ),
+                  icon: const Icon(Icons.airplane_ticket_outlined, size: 16),
+                  label: Text(b.documents.isEmpty
+                      ? LocaleService.tr('doc_issue_btn')
+                      : '${LocaleService.tr('doc_issue_btn')} (${b.documents.length})'),
+                  style: ElevatedButton.styleFrom(backgroundColor: AppColors.teal, foregroundColor: Colors.white),
                 ),
               OutlinedButton.icon(
                 onPressed: () {

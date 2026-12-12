@@ -8,7 +8,7 @@ from app.bookings.seats import apply_seat_change
 from app.agencies.models import Agency
 from app.auth.models import User
 from app.bookings.models import Booking
-from app.bookings.schemas import BookingCreate, BookingResponse, BookingStatusUpdate
+from app.bookings.schemas import BookingCreate, BookingDocumentResponse, BookingResponse, BookingStatusUpdate
 from app.bookings.voucher import build_travel_voucher_pdf
 from app.database import get_db
 from app.dependencies import get_current_buyer, get_current_user, get_current_user_optional
@@ -73,6 +73,7 @@ def _booking_to_response(b: Booking) -> BookingResponse:
         termsAccepted=getattr(b, "terms_accepted", True),
         tourCode=getattr(b, "tour_code", None),
         createdAt=b.created_at,
+        documents=[BookingDocumentResponse.model_validate(d) for d in (b.documents or [])],
     )
 
 

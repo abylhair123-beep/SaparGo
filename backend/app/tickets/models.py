@@ -1,3 +1,9 @@
+"""Устаревшие таблицы продажи авиа/ЖД билетов.
+
+Продажа отдельных билетов на сайте отключена (билеты выдают турфирмы к оплаченной брони,
+см. app/bookings/models.py: BookingDocument). Модели оставлены, чтобы не потерять
+историю заказов и платежей (payments.ticket_booking_id ссылается на ticket_bookings).
+"""
 from datetime import datetime, timezone
 import uuid
 from sqlalchemy import JSON, Boolean, Column, DateTime, ForeignKey, Integer, String, Text
