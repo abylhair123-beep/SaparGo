@@ -113,36 +113,28 @@ class _PaymentMethodsScreenState extends State<PaymentMethodsScreen> {
                   title: LocaleService.tr('pay_offer_title'),
                   subtitle: LocaleService.tr('pay_offer_sub'),
                   icon: Icons.description_outlined,
-                  onTap: () => Navigator.of(context).push(
-                    MaterialPageRoute(builder: (_) => const LegalDocsScreen(initialDoc: LegalDocType.offer)),
-                  ),
+                  onTap: () => LegalDocs.open(context, LegalDocType.offer),
                 ),
                 const SizedBox(height: 8),
                 _legalButton(
                   title: LocaleService.tr('pay_refund_title'),
                   subtitle: LocaleService.tr('pay_refund_sub'),
                   icon: Icons.assignment_return_outlined,
-                  onTap: () => Navigator.of(context).push(
-                    MaterialPageRoute(builder: (_) => const LegalDocsScreen(initialDoc: LegalDocType.refund)),
-                  ),
+                  onTap: () => LegalDocs.open(context, LegalDocType.refund),
                 ),
                 const SizedBox(height: 8),
                 _legalButton(
                   title: LocaleService.tr('pay_privacy_title'),
                   subtitle: LocaleService.tr('pay_privacy_sub'),
                   icon: Icons.privacy_tip_outlined,
-                  onTap: () => Navigator.of(context).push(
-                    MaterialPageRoute(builder: (_) => const LegalDocsScreen(initialDoc: LegalDocType.privacy)),
-                  ),
+                  onTap: () => LegalDocs.open(context, LegalDocType.privacy),
                 ),
                 const SizedBox(height: 8),
                 _legalButton(
-                  title: LocaleService.tr('pay_aviation_title'),
-                  subtitle: LocaleService.tr('pay_aviation_sub'),
-                  icon: Icons.flight_takeoff_rounded,
-                  onTap: () => Navigator.of(context).push(
-                    MaterialPageRoute(builder: (_) => const LegalDocsScreen(initialDoc: LegalDocType.aviation)),
-                  ),
+                  title: LocaleService.tr('legal_tab_company'),
+                  subtitle: LocaleService.tr('legal_company_sub'),
+                  icon: Icons.business_rounded,
+                  onTap: () => LegalDocs.open(context, LegalDocType.company),
                 ),
                 const SizedBox(height: 24),
               ],

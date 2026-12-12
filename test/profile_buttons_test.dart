@@ -69,28 +69,16 @@ void main() {
     Navigator.of(tester.element(find.byType(SupportCareScreen))).pop();
     await tester.pumpAndSettle();
 
-    // 4. Legal information tile
-    expect(find.text('Правовая информация & Оферта'), findsOneWidget);
-    await tester.ensureVisible(find.text('Правовая информация & Оферта'));
-    await tester.tap(find.text('Правовая информация & Оферта'));
+    // 4. Legal information tile: список документов, каждый ведёт на sapargo.kz/legal/...
+    expect(find.text('Правовая информация'), findsOneWidget);
+    await tester.ensureVisible(find.text('Правовая информация'));
+    await tester.tap(find.text('Правовая информация'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Правовая информация & Оферта'), findsWidgets);
+    expect(find.text('Правовая информация'), findsWidgets);
     expect(find.text('Публичная оферта'), findsOneWidget);
-    expect(find.text('Возврат & Аннуляция (ФПР)'), findsOneWidget);
-    expect(find.text('Согласие на сбор и передачу ПДН'), findsOneWidget);
-    expect(find.text('Авиаперевозка & Туркод'), findsOneWidget);
-
-    // Switch tabs
-    await tester.tap(find.text('Возврат & Аннуляция (ФПР)'));
-    await tester.pumpAndSettle();
-    expect(find.text('Регламент аннуляции, отказа от тура и фактически понесенных расходов (ФПР)'), findsOneWidget);
-
-    // Scroll TabBar to reveal the 3rd tab and tap it
-    await tester.ensureVisible(find.text('Согласие на сбор и передачу ПДН'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Согласие на сбор и передачу ПДН'));
-    await tester.pumpAndSettle();
-    expect(find.text('Согласие субъекта на сбор, обработку и трансграничную передачу персональных данных'), findsOneWidget);
+    expect(find.text('Отмена и возврат денег'), findsOneWidget);
+    expect(find.text('Политика конфиденциальности'), findsOneWidget);
+    expect(find.text('Реквизиты и контакты'), findsOneWidget);
   });
 }

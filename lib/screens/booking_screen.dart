@@ -49,7 +49,7 @@ class _BookingScreenState extends State<BookingScreen> {
   String? _referralBloggerName;
   double _referralDiscountPercent = 0.0;
   bool _isCheckingReferral = false;
-  bool _termsAccepted = true;
+  bool _termsAccepted = false; // согласие ставит сам клиент, без предзаполненной галочки
 
   // Приём денег только через Kaspi Pay (xPayment): QR-код/ссылка или счёт на номер в Kaspi.
   static const _paymentMethods = ['Kaspi QR', 'Счёт в Kaspi'];
@@ -710,13 +710,7 @@ class _BookingScreenState extends State<BookingScreen> {
     );
   }
 
-  void _openLegalDoc(LegalDocType doc) {
-    Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => LegalDocsScreen(initialDoc: doc),
-      ),
-    );
-  }
+  void _openLegalDoc(LegalDocType doc) => LegalDocs.open(context, doc);
 
   Widget _legalPill(String title, VoidCallback onTap) {
     return InkWell(
@@ -838,9 +832,7 @@ class _BookingScreenState extends State<BookingScreen> {
               spacing: 6,
               runSpacing: 4,
               children: [
-                _legalPill(LocaleService.tr('pill_turkod'), () => _openLegalDoc(LegalDocType.aviation)),
-                _legalPill(LocaleService.tr('pill_guarantees'), () => _openLegalDoc(LegalDocType.offer)),
-                _legalPill(LocaleService.tr('pill_charter_rules'), () => _openLegalDoc(LegalDocType.aviation)),
+                _legalPill(LocaleService.tr('legal_tab_company'), () => _openLegalDoc(LegalDocType.company)),
               ],
             ),
           ),

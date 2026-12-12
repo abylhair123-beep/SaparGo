@@ -17,6 +17,7 @@ import 'favorites_screen.dart';
 import 'profile_screen.dart';
 import 'search_screen.dart';
 import '../navigation/app_routes.dart';
+import 'legal_docs_screen.dart';
 import 'auth_screen.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -347,6 +348,7 @@ class _HomeCatalogTabState extends State<_HomeCatalogTab> {
                     onTap: () => AppRoutes.openTour(context, tour),
                   ),
                 ),
+            const LegalFooter(),
           ],
         ),
       ),
