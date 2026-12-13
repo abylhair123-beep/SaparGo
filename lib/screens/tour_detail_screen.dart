@@ -4,6 +4,7 @@ import 'package:image_picker/image_picker.dart';
 import '../models/hotel_details.dart';
 import '../models/review.dart';
 import '../models/tour.dart';
+import '../navigation/app_routes.dart';
 import '../services/api_service.dart';
 import '../services/locale_service.dart';
 import '../theme/app_colors.dart';
@@ -71,7 +72,10 @@ class _TourDetailScreenState extends State<TourDetailScreen> {
     }
   }
 
-  void _showAddReviewDialog() {
+  Future<void> _showAddReviewDialog() async {
+    // Отзыв — только от вошедшего пользователя; после входа сразу открываем форму.
+    if (!await requireLogin(context, LoginReason.review)) return;
+    if (!mounted) return;
     double selectedRating = 5.0;
     final commentController = TextEditingController();
     final photos = <ReviewPhotoDraft>[];
@@ -1355,7 +1359,7 @@ class _TourDetailScreenState extends State<TourDetailScreen> {
                 child: TourCard(
                   tour: t,
                   onTap: () => Navigator.of(context).push(
-                    MaterialPageRoute(builder: (_) => TourDetailScreen(tour: t)),
+                    AppRoutes.tourRoute(t),
                   ),
                 ),
               );
@@ -1492,10 +1496,7 @@ class _HeroState extends State<_Hero> {
             right: 62,
             child: GestureDetector(
               onTap: () {
-                final refCode = ApiService.activeReferralCode;
-                final shareUrl = refCode != null
-                    ? 'https://sapargo.kz/?ref=$refCode&tour=${tour.id}'
-                    : 'https://sapargo.kz/?tour=${tour.id}';
+                final shareUrl = AppRoutes.tourShareUrl(tour.id);
                 Clipboard.setData(ClipboardData(text: shareUrl));
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(

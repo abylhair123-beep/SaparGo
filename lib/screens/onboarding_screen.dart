@@ -1,12 +1,10 @@
 import 'package:flutter/material.dart';
 import '../services/api_service.dart';
 import '../services/locale_service.dart';
-import '../services/notification_service.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_text_styles.dart';
 import '../widgets/primary_button.dart';
 import '../widgets/sapar_logo.dart';
-import 'auth_screen.dart';
 import 'home_screen.dart';
 
 class OnboardingScreen extends StatefulWidget {
@@ -54,19 +52,14 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     }
   }
 
-  /// Завершение онбординга: переходим сразу к регистрации, чтобы не
-  /// показывать каталог так, будто пользователь уже вошёл.
+  /// Завершение онбординга: сразу в каталог. Регистрация не нужна, чтобы
+  /// смотреть туры — её попросим только при брони.
   void _finish() {
     ApiService.markOnboardingSeen();
     Navigator.of(context).pushReplacement(
       MaterialPageRoute(
-        builder: (_) => AuthScreen(
-          initialMode: AuthMode.register,
-          onSuccess: () =>
-              NotificationService.navigatorKey.currentState?.pushReplacement(
-            MaterialPageRoute(builder: (_) => const HomeScreen()),
-          ),
-        ),
+        settings: const RouteSettings(name: '/'),
+        builder: (_) => const HomeScreen(),
       ),
     );
   }

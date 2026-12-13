@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:turfirm/main.dart';
 import 'package:turfirm/screens/auth_screen.dart';
+import 'package:turfirm/screens/home_screen.dart';
 
 void main() {
   testWidgets('Приложение открывается на экране онбординга', (tester) async {
@@ -15,14 +16,17 @@ void main() {
     expect(find.textContaining('SAPAR'), findsOneWidget);
   });
 
-  testWidgets('«Пропустить» ведёт на регистрацию', (tester) async {
+  testWidgets('«Пропустить» ведёт в каталог без регистрации', (tester) async {
     await tester.pumpWidget(const SaparApp());
     await tester.pump();
 
     await tester.tap(find.text('Пропустить'));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
 
-    expect(find.byType(AuthScreen), findsOneWidget);
-    expect(find.text('Зарегистрироваться'), findsOneWidget);
+    // Гость сразу видит каталог, экран входа не навязывается.
+    expect(find.byType(HomeScreen), findsOneWidget);
+    expect(find.byType(AuthScreen), findsNothing);
+    expect(find.text('Войти'), findsOneWidget);
   });
 }

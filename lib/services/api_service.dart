@@ -394,6 +394,7 @@ class ApiService {
         final prefs = await SharedPreferences.getInstance();
         if (_token != null) await _persistToken(_token!);
         await prefs.setString('auth_user', jsonEncode(_currentUser!.toJson()));
+        await syncFavorites();
 
         return _currentUser;
       } else if (response.statusCode == 400 || response.statusCode == 409 || response.statusCode == 422) {
@@ -455,6 +456,10 @@ class ApiService {
     }
     await prefs.remove('auth_token');
     await prefs.remove('auth_user');
+    // Избранное принадлежало аккаунту — не переносим его в следующий вход.
+    _localFavoriteIds.clear();
+    favoritesNotifier.value = {};
+    await prefs.remove('local_favorites');
   }
 
   /// Полное удаление аккаунта (Apple App Store Guideline 5.1.1(v) Account Deletion)
@@ -527,6 +532,7 @@ class ApiService {
         final prefs = await SharedPreferences.getInstance();
         if (_token != null) await _persistToken(_token!);
         await prefs.setString('auth_user', jsonEncode(_currentUser!.toJson()));
+        await syncFavorites();
         return _currentUser;
       }
     } catch (e) {
@@ -599,6 +605,7 @@ class ApiService {
         final prefs = await SharedPreferences.getInstance();
         if (_token != null) await _persistToken(_token!);
         await prefs.setString('auth_user', jsonEncode(_currentUser!.toJson()));
+        await syncFavorites();
         return _currentUser;
       }
     } catch (e) {
@@ -1117,6 +1124,8 @@ class ApiService {
     return _localFavoriteIds.contains(tourId);
   }
 
+  /// После входа: объединяем избранное гостя (локальное) с избранным аккаунта,
+  /// чтобы сердечки, поставленные до входа, не пропали.
   static Future<void> syncFavorites() async {
     if (!isLoggedIn) return;
     try {
@@ -1124,11 +1133,24 @@ class ApiService {
       final response = await http.get(uri, headers: _headers()).timeout(const Duration(seconds: 4));
       if (response.statusCode == 200) {
         final list = jsonDecode(utf8.decode(response.bodyBytes)) as List<dynamic>;
-        _localFavoriteIds.clear();
-        for (final item in list) {
-          final id = item['id'] as String?;
-          if (id != null) _localFavoriteIds.add(id);
-        }
+        final serverIds = <String>{
+          for (final item in list)
+            if ((item as Map<String, dynamic>)['id'] is String) item['id'] as String,
+        };
+        final guestOnly = _localFavoriteIds.difference(serverIds);
+        await Future.wait(guestOnly.map((id) async {
+          try {
+            final r = await http
+                .post(Uri.parse('$baseUrl/favorites/${Uri.encodeComponent(id)}'), headers: _headers())
+                .timeout(const Duration(seconds: 4));
+            if (r.statusCode < 400) serverIds.add(id);
+          } catch (e) {
+            debugPrint('[ApiService] syncFavorites push($id) error: $e');
+          }
+        }));
+        _localFavoriteIds
+          ..clear()
+          ..addAll(serverIds);
         favoritesNotifier.value = Set.from(_localFavoriteIds);
         final prefs = await SharedPreferences.getInstance();
         await prefs.setStringList('local_favorites', _localFavoriteIds.toList());
@@ -1164,17 +1186,25 @@ class ApiService {
     return tours;
   }
 
-  static Future<Tour?> _fetchTourById(String id) async {
+  static Future<Tour?> _fetchTourById(String id) async => (await getTourById(id)).tour;
+
+  /// Тур по id (без авторизации) — для ссылок `/tour/<id>`.
+  /// `notFound` = сервер ответил 404 (тур удалён/скрыт), иначе ошибка сети.
+  static Future<({Tour? tour, bool notFound})> getTourById(String id) async {
     try {
       final uri = Uri.parse('$baseUrl/tours/${Uri.encodeComponent(id)}');
-      final response = await http.get(uri).timeout(const Duration(seconds: 4));
+      final response = await http.get(uri).timeout(const Duration(seconds: 8));
       if (response.statusCode == 200) {
-        return Tour.fromJson(jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>);
+        final tour = Tour.fromJson(jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>);
+        return (tour: tour, notFound: false);
+      }
+      if (response.statusCode == 404 || response.statusCode == 422) {
+        return (tour: null, notFound: true);
       }
     } catch (e) {
-      debugPrint('[ApiService] fetchTourById($id) error: $e');
+      debugPrint('[ApiService] getTourById($id) error: $e');
     }
-    return null;
+    return (tour: null, notFound: false);
   }
 
   static Future<bool> toggleFavorite(String tourId) async {

@@ -7,7 +7,7 @@ import '../services/locale_service.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_text_styles.dart';
 import '../widgets/tour_card.dart';
-import 'tour_detail_screen.dart';
+import '../navigation/app_routes.dart';
 
 class SearchScreen extends StatefulWidget {
   const SearchScreen({super.key});
@@ -245,7 +245,7 @@ class _SearchScreenState extends State<SearchScreen> {
                                 tour: tour,
                                 onTap: () {
                                   Navigator.of(context).push(
-                                    MaterialPageRoute(builder: (_) => TourDetailScreen(tour: tour)),
+                                    AppRoutes.tourRoute(tour),
                                   );
                                 },
                               );

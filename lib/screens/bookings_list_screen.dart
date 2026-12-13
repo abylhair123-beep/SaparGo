@@ -4,6 +4,7 @@ import '../services/api_service.dart';
 import '../services/locale_service.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_text_styles.dart';
+import '../widgets/auth_guard.dart';
 import '../widgets/booking_documents.dart';
 import '../widgets/kaspi_qr_sheet.dart';
 
@@ -21,10 +22,30 @@ class _BookingsListScreenState extends State<BookingsListScreen> {
   @override
   void initState() {
     super.initState();
+    // Вошёл/вышел, пока открыт раздел, — перезагружаем список.
+    ApiService.userNotifier.addListener(_onUserChanged);
     _loadBookings();
   }
 
+  @override
+  void dispose() {
+    ApiService.userNotifier.removeListener(_onUserChanged);
+    super.dispose();
+  }
+
+  void _onUserChanged() {
+    if (mounted) _loadBookings();
+  }
+
   Future<void> _loadBookings() async {
+    if (!ApiService.isLoggedIn) {
+      // Гостю брони не запрашиваем — показываем приглашение войти.
+      setState(() {
+        _bookings = [];
+        _isLoading = false;
+      });
+      return;
+    }
     setState(() => _isLoading = true);
     try {
       final list = await ApiService.getMyBookings();
@@ -192,25 +213,32 @@ class _BookingsListScreenState extends State<BookingsListScreen> {
         centerTitle: true,
       ),
       body: SafeArea(
-        child: RefreshIndicator(
-          onRefresh: _loadBookings,
-          color: AppColors.teal,
-          child: _isLoading
-              ? const Center(
-                  child: CircularProgressIndicator(color: AppColors.teal))
-              : _bookings.isEmpty
-                  ? _emptyView()
-                  : ListView.separated(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 20, vertical: 12),
-                      itemCount: _bookings.length,
-                      separatorBuilder: (_, __) => const SizedBox(height: 14),
-                      itemBuilder: (context, index) {
-                        final b = _bookings[index];
-                        return _bookingCard(b);
-                      },
-                    ),
-        ),
+        child: !ApiService.isLoggedIn
+            ? GuestGateView(
+                title: LocaleService.tr('gate_bookings_title'),
+                description: LocaleService.tr('gate_bookings_desc'),
+                icon: Icons.luggage_outlined,
+              )
+            : RefreshIndicator(
+                onRefresh: _loadBookings,
+                color: AppColors.teal,
+                child: _isLoading
+                    ? const Center(
+                        child: CircularProgressIndicator(color: AppColors.teal))
+                    : _bookings.isEmpty
+                        ? _emptyView()
+                        : ListView.separated(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 20, vertical: 12),
+                            itemCount: _bookings.length,
+                            separatorBuilder: (_, __) =>
+                                const SizedBox(height: 14),
+                            itemBuilder: (context, index) {
+                              final b = _bookings[index];
+                              return _bookingCard(b);
+                            },
+                          ),
+              ),
       ),
     );
   }

@@ -7,6 +7,9 @@ on:
     branches:
       - main
 
+permissions:
+  contents: write
+
 jobs:
   build-and-release:
     name: Build & Release Artifacts
@@ -42,6 +45,19 @@ jobs:
         with:
           name: sapar-web-bundle
           path: sapar-web-release.tar.gz
+
+      # Публичная ссылка на свежую web-сборку для сервера (без входа в GitHub):
+      # https://github.com/<owner>/<repo>/releases/download/web-latest/sapar-web-release.tar.gz
+      - name: Publish web-latest release
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete web-latest --cleanup-tag --yes || true
+          gh release create web-latest sapar-web-release.tar.gz \
+            --target "$GITHUB_SHA" --prerelease \
+            --title "Web (main, ${GITHUB_SHA::7})" \
+            --notes "Автоматическая web-сборка из main (${GITHUB_SHA}). Распакуйте в папку сайта на сервере."
 
       - name: Build Backend Docker Image
         uses: docker/build-push-action@v5

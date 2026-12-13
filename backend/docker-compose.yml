@@ -50,7 +50,7 @@ services:
       redis:
         condition: service_healthy
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
     # Секреты (XPAYMENT_*, SMTP, Telegram и т.д.) берутся из backend/.env на сервере.
     # Значения из environment ниже имеют приоритет над .env.
     env_file:

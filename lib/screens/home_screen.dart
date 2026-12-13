@@ -16,7 +16,8 @@ import 'create_tour_screen.dart';
 import 'favorites_screen.dart';
 import 'profile_screen.dart';
 import 'search_screen.dart';
-import 'tour_detail_screen.dart';
+import '../navigation/app_routes.dart';
+import 'auth_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -343,13 +344,7 @@ class _HomeCatalogTabState extends State<_HomeCatalogTab> {
                   padding: const EdgeInsets.only(bottom: 14),
                   child: TourCard(
                     tour: tour,
-                    onTap: () {
-                      Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) => TourDetailScreen(tour: tour),
-                        ),
-                      );
-                    },
+                    onTap: () => AppRoutes.openTour(context, tour),
                   ),
                 ),
           ],
@@ -392,6 +387,21 @@ class _TopBar extends StatelessWidget {
                 ),
                 Row(
                   children: [
+                    // Гость: заметная, но не навязчивая кнопка входа.
+                    if (user == null) ...[
+                      TextButton(
+                        onPressed: () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(builder: (_) => const AuthScreen()),
+                        ),
+                        style: TextButton.styleFrom(
+                          foregroundColor: AppColors.teal,
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                        ),
+                        child: Text(LocaleService.tr('guest_login_chip'),
+                            style: AppText.work(size: 14, weight: FontWeight.w600, color: AppColors.teal)),
+                      ),
+                      const SizedBox(width: 4),
+                    ],
                     IconCircleButton(
                       svg: AppIcons.heart,
                       background: Colors.white,
