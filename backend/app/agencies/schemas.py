@@ -70,8 +70,34 @@ class AgencyProfileUpdate(BaseModel):
 
 
 class AgencyResponse(AgencyBase):
+    """Полный ответ с платёжными реквизитами и личными контактами.
+    ТОЛЬКО для авторизованных эндпоинтов владельца агентства/админа
+    (например /me/profile). Нельзя отдавать на публичных роутах."""
     id: str
     slug: str
+    verified: bool
+    rating: float
+    reviews_count: int = Field(alias="reviewsCount")
+    created_at: datetime = Field(alias="createdAt")
+
+    model_config = {
+        "populate_by_name": True,
+        "from_attributes": True,
+    }
+
+
+class AgencyPublicResponse(BaseModel):
+    """Публичная карточка агентства — без входа в аккаунт.
+    Намеренно НЕ наследует AgencyBase, чтобы случайно не отдать наружу
+    платёжные реквизиты (IBAN/БИК/банк/БИН), юр.адрес, email, Telegram
+    и контактное лицо. Здесь только то, что безопасно показывать всем."""
+    id: str
+    slug: str
+    name: str
+    phone: Optional[str] = None
+    address: Optional[str] = None
+    description: Optional[str] = None
+    logo_url: Optional[str] = Field(default=None, alias="logoUrl")
     verified: bool
     rating: float
     reviews_count: int = Field(alias="reviewsCount")

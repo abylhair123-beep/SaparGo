@@ -16,6 +16,7 @@ from app.agencies.schemas import (
     AgencyPayoutRequestCreate,
     AgencyPayoutResponse,
     AgencyProfileUpdate,
+    AgencyPublicResponse,
     AgencyResponse,
     AgencyUpdate,
 )
@@ -683,8 +684,9 @@ def get_my_agency_analytics(
 
 # --- Общие эндпоинты турагентств ---
 
-@router.get("", response_model=List[AgencyResponse])
+@router.get("", response_model=List[AgencyPublicResponse])
 def get_agencies(skip: int = 0, limit: int = 50, db: Session = Depends(get_db)):
+    # Публичный список — без реквизитов (см. AgencyPublicResponse)
     agencies = (
         db.query(Agency)
         .filter(Agency.is_hidden.is_(False))
@@ -695,8 +697,9 @@ def get_agencies(skip: int = 0, limit: int = 50, db: Session = Depends(get_db)):
     return agencies
 
 
-@router.get("/{agency_id}", response_model=AgencyResponse)
+@router.get("/{agency_id}", response_model=AgencyPublicResponse)
 def get_agency(agency_id: str, db: Session = Depends(get_db)):
+    # Публичная карточка — без реквизитов (см. AgencyPublicResponse)
     agency = db.query(Agency).filter(Agency.id == agency_id).first()
     if not agency:
         # Also check by slug
