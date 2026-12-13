@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:share_plus/share_plus.dart';
 import '../models/hotel_details.dart';
 import '../models/review.dart';
 import '../models/tour.dart';
@@ -1417,6 +1418,43 @@ class _HeroState extends State<_Hero> {
     super.dispose();
   }
 
+  /// «Поделиться туром»: открываем системную шторку (WhatsApp, Telegram,
+  /// почта и т.д.). Где системного шаринга нет (десктоп-браузер без
+  /// Web Share API) — копируем ссылку в буфер и показываем подсказку.
+  Future<void> _share() async {
+    final tour = widget.tour;
+    final url = AppRoutes.tourShareUrl(tour.id);
+    final messenger = ScaffoldMessenger.of(context);
+    final box = context.findRenderObject() as RenderBox?;
+    try {
+      await SharePlus.instance.share(
+        ShareParams(
+          text: '${tour.title}\n$url',
+          subject: tour.title,
+          // iPad: точка привязки всплывающей шторки.
+          sharePositionOrigin:
+              box == null ? null : box.localToGlobal(Offset.zero) & box.size,
+        ),
+      );
+    } catch (_) {
+      await Clipboard.setData(ClipboardData(text: url));
+      if (!mounted) return;
+      messenger.showSnackBar(
+        SnackBar(
+          content: Row(
+            children: [
+              const Icon(Icons.share_rounded, color: Colors.white, size: 20),
+              const SizedBox(width: 8),
+              Expanded(child: Text('${LocaleService.tr('link_copied')} $url')),
+            ],
+          ),
+          backgroundColor: AppColors.teal,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final tour = widget.tour;
@@ -1495,23 +1533,7 @@ class _HeroState extends State<_Hero> {
             top: 18,
             right: 62,
             child: GestureDetector(
-              onTap: () {
-                final shareUrl = AppRoutes.tourShareUrl(tour.id);
-                Clipboard.setData(ClipboardData(text: shareUrl));
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Row(
-                      children: [
-                        const Icon(Icons.share_rounded, color: Colors.white, size: 20),
-                        const SizedBox(width: 8),
-                        Expanded(child: Text('${LocaleService.tr('link_copied')} $shareUrl')),
-                      ],
-                    ),
-                    backgroundColor: AppColors.teal,
-                    behavior: SnackBarBehavior.floating,
-                  ),
-                );
-              },
+              onTap: _share,
               child: Container(
                 width: 36,
                 height: 36,
