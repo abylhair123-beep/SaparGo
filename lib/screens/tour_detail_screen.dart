@@ -100,7 +100,11 @@ class _TourDetailScreenState extends State<TourDetailScreen> {
           return AlertDialog(
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
             title: Text(LocaleService.tr('review_tour_title'), style: AppText.h3.copyWith(fontSize: 18)),
-            content: SingleChildScrollView(
+            // Фиксированная ширина: AlertDialog меряет контент через IntrinsicWidth,
+            // а скролл-вьюпорты intrinsic-размеры не поддерживают.
+            content: SizedBox(
+              width: 320,
+              child: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -134,64 +138,70 @@ class _TourDetailScreenState extends State<TourDetailScreen> {
                     ),
                   ),
                   const SizedBox(height: 12),
-                  // Превью выбранных фото + кнопка «Добавить фото»
+                  // Превью выбранных фото + кнопка «Добавить фото».
+                  // Горизонтальный SingleChildScrollView + Row (не ListView):
+                  // ListView ломает AlertDialog, т.к. не умеет intrinsic-размеры.
                   SizedBox(
                     height: 72,
-                    child: ListView(
+                    width: double.maxFinite,
+                    child: SingleChildScrollView(
                       scrollDirection: Axis.horizontal,
-                      children: [
-                        for (var i = 0; i < photos.length; i++)
-                          Padding(
-                            padding: const EdgeInsets.only(right: 8),
-                            child: Stack(
-                              children: [
-                                ClipRRect(
-                                  borderRadius: BorderRadius.circular(10),
-                                  child: Image.memory(photos[i].bytes,
-                                      width: 72, height: 72, fit: BoxFit.cover),
-                                ),
-                                Positioned(
-                                  top: 2,
-                                  right: 2,
-                                  child: GestureDetector(
-                                    onTap: () => setDialogState(() => photos.removeAt(i)),
-                                    child: Container(
-                                      decoration: const BoxDecoration(
-                                        color: Colors.black54,
-                                        shape: BoxShape.circle,
+                      child: Row(
+                        children: [
+                          for (var i = 0; i < photos.length; i++)
+                            Padding(
+                              padding: const EdgeInsets.only(right: 8),
+                              child: Stack(
+                                children: [
+                                  ClipRRect(
+                                    borderRadius: BorderRadius.circular(10),
+                                    child: Image.memory(photos[i].bytes,
+                                        width: 72, height: 72, fit: BoxFit.cover),
+                                  ),
+                                  Positioned(
+                                    top: 2,
+                                    right: 2,
+                                    child: GestureDetector(
+                                      onTap: () => setDialogState(() => photos.removeAt(i)),
+                                      child: Container(
+                                        decoration: const BoxDecoration(
+                                          color: Colors.black54,
+                                          shape: BoxShape.circle,
+                                        ),
+                                        child: const Icon(Icons.close_rounded, size: 16, color: Colors.white),
                                       ),
-                                      child: const Icon(Icons.close_rounded, size: 16, color: Colors.white),
                                     ),
                                   ),
-                                ),
-                              ],
+                                ],
+                              ),
+                            ),
+                          GestureDetector(
+                            onTap: () => pickPhoto(setDialogState),
+                            child: Container(
+                              width: 72,
+                              height: 72,
+                              decoration: BoxDecoration(
+                                color: AppColors.teal.withValues(alpha: 0.07),
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(color: AppColors.teal.withValues(alpha: 0.3)),
+                              ),
+                              child: const Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Icon(Icons.add_a_photo_outlined, size: 20, color: AppColors.teal),
+                                  SizedBox(height: 4),
+                                  Text('Фото', style: TextStyle(fontSize: 11, color: AppColors.teal)),
+                                ],
+                              ),
                             ),
                           ),
-                        GestureDetector(
-                          onTap: () => pickPhoto(setDialogState),
-                          child: Container(
-                            width: 72,
-                            height: 72,
-                            decoration: BoxDecoration(
-                              color: AppColors.teal.withValues(alpha: 0.07),
-                              borderRadius: BorderRadius.circular(10),
-                              border: Border.all(color: AppColors.teal.withValues(alpha: 0.3)),
-                            ),
-                            child: const Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Icon(Icons.add_a_photo_outlined, size: 20, color: AppColors.teal),
-                                SizedBox(height: 4),
-                                Text('Фото', style: TextStyle(fontSize: 11, color: AppColors.teal)),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
                 ],
               ),
+            ),
             ),
             actions: [
               TextButton(

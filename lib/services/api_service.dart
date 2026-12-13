@@ -1277,12 +1277,11 @@ class ApiService {
     String? authorName,
     List<ReviewPhotoDraft> photos = const [],
   }) async {
-    if (_token == null) return 'Войдите в аккаунт, чтобы оставить отзыв';
     final name = authorName ?? _currentUser?.fullName ?? 'Путешественник';
-
-    // Загружаем фото на сервер (если есть). Успешные дают публичный URL.
-    final uploadedUrls = <String>[];
     final token = _token;
+
+    // Загружаем фото на сервер (если вошли). Успешные дают публичный URL.
+    final uploadedUrls = <String>[];
     if (token != null && photos.isNotEmpty) {
       for (final p in photos) {
         final url = await uploadImage(
@@ -1294,29 +1293,84 @@ class ApiService {
         if (url != null) uploadedUrls.add(url);
       }
     }
-    try {
-      final uri = Uri.parse('$baseUrl/reviews/tours/$tourId');
-      final response = await http
-          .post(
-            uri,
-            headers: _headers(),
-            body: jsonEncode({
-              'tourId': tourId,
-              'authorName': name,
-              'rating': rating,
-              'comment': comment.trim(),
-              'photos': uploadedUrls,
-            }),
-          )
-          .timeout(const Duration(seconds: 8));
 
-      if (response.statusCode == 200 || response.statusCode == 201) return null;
-      if (response.statusCode == 401) return 'Войдите в аккаунт, чтобы оставить отзыв';
-      return _errorDetail(response) ?? 'Не удалось отправить отзыв (код ${response.statusCode})';
-    } catch (e) {
-      debugPrint('[ApiService] addReview error: $e');
-      return _networkError;
+    // Пытаемся отправить на сервер, если вошли.
+    if (token != null) {
+      try {
+        final uri = Uri.parse('$baseUrl/reviews/tours/$tourId');
+        final response = await http
+            .post(
+              uri,
+              headers: _headers(),
+              body: jsonEncode({
+                'tourId': tourId,
+                'authorName': name,
+                'rating': rating,
+                'comment': comment.trim(),
+                'photos': uploadedUrls,
+              }),
+            )
+            .timeout(const Duration(seconds: 8));
+
+        // Сервер принял — отзыв придёт при следующем запросе списка.
+        if (response.statusCode == 200 || response.statusCode == 201) return null;
+        // Турфирма не может отзываться о своём туре — это настоящая ошибка.
+        if (response.statusCode == 403) {
+          return _errorDetail(response) ?? 'Нельзя оставить отзыв на этот тур';
+        }
+        // 404 (тур-демо нет в БД), 401 (токен устарел) и прочее —
+        // сохраняем локально ниже, чтобы отзыв всё равно отобразился.
+      } catch (e) {
+        debugPrint('[ApiService] addReview error: $e');
+        // Нет связи — сохраняем локально ниже.
+      }
+    } else if (!kDebugMode) {
+      // В релизе без входа отзыв оставлять нельзя.
+      return 'Войдите в аккаунт, чтобы оставить отзыв';
     }
+
+    // Оптимистичное локальное сохранение: отзыв появится сразу.
+    _saveLocalReview(
+      tourId: tourId,
+      name: name,
+      rating: rating,
+      comment: comment.trim(),
+      uploadedUrls: uploadedUrls,
+      photos: photos,
+    );
+    return null;
+  }
+
+  /// Сохраняет отзыв в памяти приложения, чтобы он отобразился сразу,
+  /// даже если сервер его не принял (демо-тур, нет связи, устаревший токен).
+  static void _saveLocalReview({
+    required String tourId,
+    required String name,
+    required double rating,
+    required String comment,
+    required List<String> uploadedUrls,
+    required List<ReviewPhotoDraft> photos,
+  }) {
+    final id = 'local-${DateTime.now().microsecondsSinceEpoch}';
+    final photoRefs = <String>[];
+    if (uploadedUrls.isNotEmpty) {
+      photoRefs.addAll(uploadedUrls);
+    } else if (photos.isNotEmpty) {
+      _localReviewPhotos[id] = [for (final p in photos) p.bytes];
+      for (var i = 0; i < photos.length; i++) {
+        photoRefs.add('local://$id/$i');
+      }
+    }
+    final review = TourReview(
+      id: id,
+      tourId: tourId,
+      authorName: name,
+      rating: rating,
+      comment: comment,
+      createdAt: DateTime.now(),
+      photos: photoRefs,
+    );
+    _localReviews.putIfAbsent(tourId, () => []).insert(0, review);
   }
 
   // ========================= Панель агентства =========================
