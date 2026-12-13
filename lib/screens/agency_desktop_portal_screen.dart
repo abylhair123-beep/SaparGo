@@ -1336,7 +1336,7 @@ class _AgencyDesktopPortalScreenState extends State<AgencyDesktopPortalScreen> {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(ApiService.lastActionError ?? fallback ?? 'Не получилось. Попробуйте ещё раз.'),
+        content: Text(ApiService.lastActionError ?? fallback ?? LocaleService.tr('action_failed_retry')),
         backgroundColor: Colors.red.shade700,
       ),
     );
@@ -1395,7 +1395,7 @@ class _AgencyDesktopPortalScreenState extends State<AgencyDesktopPortalScreen> {
             onPressed: () async {
               final amt = int.tryParse(amountCtrl.text.replaceAll(RegExp(r'\D'), '')) ?? 0;
               if (amt <= 0 || amt > available) {
-                _showActionError('Сумма должна быть больше нуля и не больше доступного остатка');
+                _showActionError(LocaleService.tr('payout_amount_invalid'));
                 return;
               }
 

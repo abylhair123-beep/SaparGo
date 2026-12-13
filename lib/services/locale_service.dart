@@ -1073,6 +1073,15 @@ class LocaleService {
       'pay_privacy_sub': 'Закон РК № 94-V «О персональных данных и их защите»',
       'pay_aviation_title': 'Правила авиаперевозок, багаж & Туркод',
       'pay_aviation_sub': 'Приказ МИИР РК № 540 и Система гарантирования прав «Туристік Қамқор»',
+      // Города вылета
+      'city_almaty': 'Алматы',
+      'city_astana': 'Астана',
+      'city_shymkent': 'Шымкент',
+      // Разное
+      'photo_word': 'Фото',
+      'review_empty_comment': 'Напишите пару слов о туре',
+      'action_failed_retry': 'Не получилось. Попробуйте ещё раз.',
+      'payout_amount_invalid': 'Сумма должна быть больше нуля и не больше доступного остатка',
     },
     'kk': {
       // Табы
@@ -2078,6 +2087,15 @@ class LocaleService {
       'pay_privacy_sub': 'ҚР «Дербес деректер және оларды қорғау туралы» № 94-V Заңы',
       'pay_aviation_title': 'Әуе тасымалы ережелері, багаж & Туркод',
       'pay_aviation_sub': 'ҚР ИИДМ № 540 бұйрығы және «Туристік Қамқор» құқықтарды кепілдендіру жүйесі',
+      // Ұшу қалалары
+      'city_almaty': 'Алматы',
+      'city_astana': 'Астана',
+      'city_shymkent': 'Шымкент',
+      // Әртүрлі
+      'photo_word': 'Фото',
+      'review_empty_comment': 'Тур туралы бірер сөз жазыңыз',
+      'action_failed_retry': 'Болмады. Қайта көріңіз.',
+      'payout_amount_invalid': 'Сома нөлден үлкен әрі қолжетімді қалдықтан аспауға тиіс',
     },
     'en': {
       // Табы
@@ -3083,6 +3101,15 @@ class LocaleService {
       'pay_privacy_sub': 'RK Law No. 94-V "On personal data and its protection"',
       'pay_aviation_title': 'Air transport rules, baggage & Turcode',
       'pay_aviation_sub': 'RK MIID Order No. 540 and the "Turistik Qamqor" rights guarantee system',
+      // Departure cities
+      'city_almaty': 'Almaty',
+      'city_astana': 'Astana',
+      'city_shymkent': 'Shymkent',
+      // Misc
+      'photo_word': 'Photo',
+      'review_empty_comment': 'Write a few words about the tour',
+      'action_failed_retry': 'Something went wrong. Please try again.',
+      'payout_amount_invalid': 'The amount must be greater than zero and no more than the available balance',
     },
   };
 }

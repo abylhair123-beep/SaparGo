@@ -55,6 +55,33 @@ class _SearchScreenState extends State<SearchScreen> {
     ('city_center', 'Центр города'),
   ];
 
+  // Перевод подписи города (значение остаётся каноническим для бэкенда).
+  static String _cityLabel(String city) {
+    const keys = {
+      'Любой': 'city_any',
+      'Алматы': 'city_almaty',
+      'Астана': 'city_astana',
+      'Шымкент': 'city_shymkent',
+    };
+    final k = keys[city];
+    return k != null ? LocaleService.tr(k) : city;
+  }
+
+  // Перевод подписи удобства по тегу (fallback — подпись с бэкенда).
+  // Ключи переводов называются amen_<tag> (напр. amen_beach_first_line).
+  static const _knownAmenityTags = {
+    'all_inclusive',
+    'beach_first_line',
+    'pool',
+    'kids_club',
+    'spa',
+    'wifi',
+    'city_center',
+  };
+
+  static String _amenityLabel(String tag, String fallback) =>
+      _knownAmenityTags.contains(tag) ? LocaleService.tr('amen_$tag') : fallback;
+
   @override
   void initState() {
     super.initState();
@@ -437,7 +464,7 @@ class _SearchScreenState extends State<SearchScreen> {
                               children: [
                                 for (final c in _cities)
                                   ChoiceChip(
-                                    label: Text(c == 'Любой' ? LocaleService.tr('city_any') : c),
+                                    label: Text(_cityLabel(c)),
                                     selected: city == c,
                                     onSelected: (v) => setSheet(() => city = c),
                                     selectedColor: AppColors.teal,
@@ -528,7 +555,7 @@ class _SearchScreenState extends State<SearchScreen> {
                               children: [
                                 for (final (tag, label) in amenityChoices)
                                   FilterChip(
-                                    label: Text(label),
+                                    label: Text(_amenityLabel(tag, label)),
                                     selected: amenities.contains(tag),
                                     onSelected: (sel) => setSheet(() {
                                       if (sel) {

@@ -190,12 +190,13 @@ class _TourDetailScreenState extends State<TourDetailScreen> {
                                 borderRadius: BorderRadius.circular(10),
                                 border: Border.all(color: AppColors.teal.withValues(alpha: 0.3)),
                               ),
-                              child: const Column(
+                              child: Column(
                                 mainAxisAlignment: MainAxisAlignment.center,
                                 children: [
-                                  Icon(Icons.add_a_photo_outlined, size: 20, color: AppColors.teal),
-                                  SizedBox(height: 4),
-                                  Text('Фото', style: TextStyle(fontSize: 11, color: AppColors.teal)),
+                                  const Icon(Icons.add_a_photo_outlined, size: 20, color: AppColors.teal),
+                                  const SizedBox(height: 4),
+                                  Text(LocaleService.tr('photo_word'),
+                                      style: const TextStyle(fontSize: 11, color: AppColors.teal)),
                                 ],
                               ),
                             ),
@@ -222,7 +223,7 @@ class _TourDetailScreenState extends State<TourDetailScreen> {
                   final messenger = ScaffoldMessenger.of(context);
                   if (commentController.text.trim().isEmpty) {
                     messenger.showSnackBar(
-                      const SnackBar(content: Text('Напишите пару слов о туре')),
+                      SnackBar(content: Text(LocaleService.tr('review_empty_comment'))),
                     );
                     return;
                   }

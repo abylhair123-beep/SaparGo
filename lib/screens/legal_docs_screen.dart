@@ -1,16 +1,14 @@
 import 'package:flutter/material.dart';
+import '../config/legal_content.dart';
 import '../services/locale_service.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_text_styles.dart';
-import '../config/company_info.dart';
 
-enum LegalDocType {
-  offer,
-  refund,
-  privacy,
-  aviation,
-}
+export '../config/legal_content.dart' show LegalDocType;
 
+/// Экран юридических документов (оферта, возврат, ПДН, авиаправила).
+/// Тексты и их переводы живут в [LegalContent]; здесь только отображение.
+/// Официальная версия — русская; у KZ/EN сверху показывается оговорка.
 class LegalDocsScreen extends StatefulWidget {
   final LegalDocType initialDoc;
 
@@ -23,19 +21,49 @@ class LegalDocsScreen extends StatefulWidget {
   State<LegalDocsScreen> createState() => _LegalDocsScreenState();
 }
 
-class _LegalDocsScreenState extends State<LegalDocsScreen> with SingleTickerProviderStateMixin {
+const List<LegalDocType> _docOrder = [
+  LegalDocType.offer,
+  LegalDocType.refund,
+  LegalDocType.privacy,
+  LegalDocType.aviation,
+];
+
+/// Иконка и цвет «шапки» для каждого документа.
+({IconData icon, Color color}) _docStyle(LegalDocType type) => switch (type) {
+      LegalDocType.offer => (icon: Icons.gavel_rounded, color: AppColors.teal),
+      LegalDocType.refund => (
+          icon: Icons.currency_exchange_rounded,
+          color: const Color(0xFF0284C7)
+        ),
+      LegalDocType.privacy => (
+          icon: Icons.shield_rounded,
+          color: const Color(0xFF10B981)
+        ),
+      LegalDocType.aviation => (
+          icon: Icons.flight_takeoff_rounded,
+          color: const Color(0xFF6366F1)
+        ),
+    };
+
+String _tabLabel(LegalDocType type) => switch (type) {
+      LegalDocType.offer => LocaleService.tr('legal_tab_offer'),
+      LegalDocType.refund => LocaleService.tr('legal_tab_refund'),
+      LegalDocType.privacy => LocaleService.tr('legal_tab_privacy'),
+      LegalDocType.aviation => LocaleService.tr('legal_tab_aviation'),
+    };
+
+class _LegalDocsScreenState extends State<LegalDocsScreen>
+    with SingleTickerProviderStateMixin {
   late TabController _tabController;
 
   @override
   void initState() {
     super.initState();
-    final initialIndex = switch (widget.initialDoc) {
-      LegalDocType.offer => 0,
-      LegalDocType.refund => 1,
-      LegalDocType.privacy => 2,
-      LegalDocType.aviation => 3,
-    };
-    _tabController = TabController(length: 4, vsync: this, initialIndex: initialIndex);
+    _tabController = TabController(
+      length: _docOrder.length,
+      vsync: this,
+      initialIndex: _docOrder.indexOf(widget.initialDoc),
+    );
   }
 
   @override
@@ -46,350 +74,121 @@ class _LegalDocsScreenState extends State<LegalDocsScreen> with SingleTickerProv
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.bg,
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        elevation: 0,
-        surfaceTintColor: Colors.transparent,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new_rounded, color: AppColors.ink, size: 20),
-          onPressed: () => Navigator.of(context).pop(),
-        ),
-        title: Text(
-          LocaleService.tr('legal_title'),
-          style: AppText.sora(size: 16, weight: FontWeight.w700, color: AppColors.ink),
-        ),
-        bottom: TabBar(
-          controller: _tabController,
-          isScrollable: true,
-          tabAlignment: TabAlignment.start,
-          labelColor: AppColors.teal,
-          unselectedLabelColor: AppColors.muted,
-          indicatorColor: AppColors.teal,
-          indicatorWeight: 3,
-          labelStyle: AppText.work(size: 12.5, weight: FontWeight.w700),
-          unselectedLabelStyle: AppText.work(size: 12.5, weight: FontWeight.w500),
-          tabs: [
-            Tab(text: LocaleService.tr('legal_tab_offer')),
-            Tab(text: LocaleService.tr('legal_tab_refund')),
-            Tab(text: LocaleService.tr('legal_tab_privacy')),
-            Tab(text: LocaleService.tr('legal_tab_aviation')),
-          ],
-        ),
-      ),
-      body: TabBarView(
-        controller: _tabController,
-        children: const [
-          _PublicOfferTab(),
-          _RefundPolicyTab(),
-          _PrivacyPolicyTab(),
-          _AviationRulesTab(),
+    // Пересобираем при смене языка.
+    return ValueListenableBuilder(
+      valueListenable: LocaleService.localeNotifier,
+      builder: (context, locale, _) {
+        final docs = LegalContent.forLang(locale.languageCode);
+        return Scaffold(
+          backgroundColor: AppColors.bg,
+          appBar: AppBar(
+            backgroundColor: Colors.white,
+            elevation: 0,
+            surfaceTintColor: Colors.transparent,
+            leading: IconButton(
+              icon: const Icon(Icons.arrow_back_ios_new_rounded,
+                  color: AppColors.ink, size: 20),
+              onPressed: () => Navigator.of(context).pop(),
+            ),
+            title: Text(
+              LocaleService.tr('legal_title'),
+              style: AppText.sora(
+                  size: 16, weight: FontWeight.w700, color: AppColors.ink),
+            ),
+            bottom: TabBar(
+              controller: _tabController,
+              isScrollable: true,
+              tabAlignment: TabAlignment.start,
+              labelColor: AppColors.teal,
+              unselectedLabelColor: AppColors.muted,
+              indicatorColor: AppColors.teal,
+              indicatorWeight: 3,
+              labelStyle: AppText.work(size: 12.5, weight: FontWeight.w700),
+              unselectedLabelStyle:
+                  AppText.work(size: 12.5, weight: FontWeight.w500),
+              tabs: [
+                for (final type in _docOrder) Tab(text: _tabLabel(type)),
+              ],
+            ),
+          ),
+          body: TabBarView(
+            controller: _tabController,
+            children: [
+              for (final type in _docOrder)
+                _LegalDocView(type: type, doc: docs[type]!),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// Отрисовка одного документа: оговорка (если есть) + «шапка» + разделы.
+class _LegalDocView extends StatelessWidget {
+  const _LegalDocView({required this.type, required this.doc});
+
+  final LegalDocType type;
+  final LegalDoc doc;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = _docStyle(type);
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        if (doc.disclaimer != null) ...[
+          _buildDisclaimer(doc.disclaimer!),
+          const SizedBox(height: 12),
         ],
-      ),
-    );
-  }
-}
-
-// ==========================================
-// 1. ПУБЛИЧНАЯ ОФЕРТА И ДОГОВОР ТУРУСЛУГ
-// ==========================================
-
-class _PublicOfferTab extends StatelessWidget {
-  const _PublicOfferTab();
-
-  @override
-  Widget build(BuildContext context) {
-    return ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
         _buildComplianceBadge(
-          title: 'Официальный публичный договор-оферта на туристское обслуживание',
-          subtitle: 'Разработан строго в соответствии с ГК РК (ст. 387, 395-396, 683-687), Законом РК «О туристской деятельности в РК» № 211-II и Законом РК «О защите прав потребителей» № 274-IV.',
-          icon: Icons.gavel_rounded,
-          color: AppColors.teal,
+          title: doc.badgeTitle,
+          subtitle: doc.badgeSubtitle,
+          icon: style.icon,
+          color: style.color,
         ),
         const SizedBox(height: 16),
-
-        _buildSectionCard(
-          title: '1. Преамбула и реквизиты сторон',
-          paragraphs: const [
-            '1.1. Настоящий документ представляет собой официальное предложение (публичную оферту) ${CompanyInfo.legalNameWithIin}, владельца онлайн-сервиса SAPAR, далее именуемого «Исполнитель», адресованное физическим и юридическим лицам («Заказчик/Турист»). Туристские услуги по забронированному туру оказывает туроператор или турагентство, указанное в карточке тура и ваучере.',
-            '1.2. Контактные данные Исполнителя: телефон и WhatsApp ${CompanyInfo.phoneDisplay}.',
-          ],
-        ),
-        const SizedBox(height: 14),
-
-        _buildSectionCard(
-          title: '2. Порядок акцепта оферты и заключение договора',
-          paragraphs: const [
-            '2.1. В соответствии со статьями 395 и 396 Гражданского кодекса Республики Казахстан, настоящая Оферта вступает в силу с момента ее размещения в мобильном приложении и на сайте SAPAR и действует бессрочно.',
-            '2.2. Полным и безоговорочным акцептом (принятием) условий настоящей Оферты Заказчиком признается совершение любого из следующих конклюдентных действий:',
-            '   а) Проставление электронной отметки (чекбокса) «Я принимаю условия Публичной оферты и даю согласие на обработку персональных данных» в интерфейсе приложения;',
-            '   б) Оформление заявки на бронирование турпродукта или билета;',
-            '   в) Внесение полной или частичной оплаты стоимости туристского продукта через Kaspi Pay или иные способы оплаты, доступные в приложении.',
-            '2.3. В соответствии с Законом РК «Об электронном документе и электронной цифровой подписи», акцепт Оферты в мобильном приложении равносилен заключению письменного двустороннего Договора на туристское обслуживание, скрепленного собственноручными подписями Сторон.',
-          ],
-        ),
-        const SizedBox(height: 14),
-
-        _buildSectionCard(
-          title: '3. Предмет Договора и существенные условия туробслуживания',
-          paragraphs: const [
-            '3.1. По настоящему Договору Исполнитель обязуется по поручению и за счет Заказчика оказать комплекс туристских услуг (туристский продукт), включающий: бронирование проживания в средствах размещения, организацию авиационной/железнодорожной перевозки, трансфер, медицинское страхование и экскурсионное обслуживание, в соответствии с выбранной программой в приложении SAPAR.',
-            '3.2. Заказчик обязуется своевременно и в полном объеме оплатить туристский продукт, соблюдать правила страны пребывания, таможенное, паспортное и визовое законодательство, а также условия перевозки и проживания.',
-            '3.3. Неотъемлемой частью настоящего Договора являются: электронный туристический ваучер с QR-кодом, маршрутная квитанция авиабилета, страховой полис и памятка туриста по стране пребывания.',
-          ],
-        ),
-        const SizedBox(height: 14),
-
-        _buildSectionCard(
-          title: '4. Разграничение ответственности (Исполнитель, Авиакомпания, Отель)',
-          paragraphs: const [
-            '4.1. Разграничение ответственности в отношении авиаперевозок:',
-            '   • В соответствии со статьями 86–92 Закона РК «Об использовании воздушного пространства Республики Казахстан и деятельности авиации» и Варшавской/Монреальской конвенциями, перевозчик (авиакомпания) несет самостоятельную ответственность перед пассажиром за безопасность полета, задержку, отмену или перенос рейса, а также за сохранность багажа.',
-            '   • Исполнитель не является авиаперевозчиком и не несет материальной и юридической ответственности за изменения расписания полетов, опоздание стыковочных рейсов, утерю или повреждение багажа пассажира авиакомпанией.',
-            '   • В соответствии с Правилами перевозки пассажиров (Приказ МИИР РК № 540), время вылета чартерных рейсов может быть изменено авиакомпанией в пределах 24 (двадцати четырех) часов от первоначально заявленного времени без изменения общей стоимости турпродукта.',
-            '4.2. Разграничение ответственности в отношении средств размещения (отелей):',
-            '   • Звездность и категория отелей определяются официальными уполномоченными органами страны пребывания и могут отличаться от стандартов Республики Казахстан.',
-            '   • За качество питания, работу гостиничного персонала, ремонтные работы на территории отеля или прилегающей территории ответственность несет администрация отеля.',
-            '   • Заселение в номер (Check-in) осуществляется в соответствии с международными правилами с 14:00 или 15:00 местного времени. Освобождение номера (Check-out) производится до 12:00 местного времени.',
-          ],
-        ),
-        const SizedBox(height: 14),
-
-        _buildSectionCard(
-          title: '5. Паспортные, визовые требования и ответственность Туриста',
-          paragraphs: const [
-            '5.1. Заказчик/Турист несет полную единоличную ответственность за действительность и надлежащее состояние заграничных паспортов и проездных документов всех участников поездки:',
-            '   • Срок действия паспорта гражданина РК должен составлять не менее 6 (шести) месяцев со дня окончания планируемого тура (для стран ЕС, ОАЭ, Турции, Египта, Таиланда и большинства других государств);',
-            '   • Паспорт не должен иметь надрывов, вырванных страниц, размытых печатей или посторонних отметок.',
-            '5.2. Проверка ограничений на выезд из Республики Казахстан:',
-            '   • В соответствии со статьей 33 Закона РК «Об исполнительном производстве и статусе судебных исполнителей», Турист обязан самостоятельно до совершения оплаты проверить отсутствие действующих запретов и временных ограничений на выезд из РК в Реестре должников (АИС ОИП Министерства юстиции РК, долги по налогам, алиментам, штрафам, судебным решениям).',
-            '   • В случае отказа пограничной службы КНБ РК в выезде Туриста за пределы РК по причине имеющейся задолженности либо отсутствия необходимых документов, Исполнитель освобождается от любой ответственности, а тур признается аннулированным по вине Туриста с удержанием 100% фактически понесенных расходов.',
-            '5.3. При выезде несовершеннолетних граждан без сопровождения обоих родителей требуется нотариально удостоверенное согласие на выезд в соответствии с законодательством РК.',
-          ],
-        ),
-        const SizedBox(height: 14),
-
-        _buildSectionCard(
-          title: '6. Гарантии прав граждан (Фонд «Туристік Қамқор») и Страхование',
-          paragraphs: const [
-            '6.1. Система гарантирования прав граждан Республики Казахстан в сфере выездного туризма:',
-            '   • Участником Системы гарантирования прав граждан РК в сфере выездного туризма, оператором которой выступает Корпоративный Фонд «Туристік Қамқор» (статья 27-3 Закона РК «О туристской деятельности в РК»), является туроператор, формирующий турпродукт.',
-            '   • Каждому туристу, выезжающему по туристскому продукту за рубеж, присваивается уникальный электронный Туркод. В случае наступления экстренных обстоятельств (несостоятельность туроператора, банкротство) Фонд «Туристік Қамқор» организует экстренное возвращение туриста в РК.',
-            '6.2. Страхование гражданско-правовой ответственности туроператора и турагента:',
-            '   • Ответственность туроператора и турагента, оказывающих услуги по туру, застрахована в соответствии с Законом РК «Об обязательном страховании гражданско-правовой ответственности туроператора и турагента» № 513-II. Данные страховщика указываются в ваучере.',
-            '6.3. Медицинское страхование:',
-            '   • В состав каждого зарубежного турпродукта включен полис обязательного страхования туриста на случай внезапного заболевания или несчастного случая с лимитом покрытия не менее 30 000 USD/EUR.',
-          ],
-        ),
-        const SizedBox(height: 14),
-
-        _buildSectionCard(
-          title: '7. Форс-мажорные обстоятельства (Непреодолимая сила)',
-          paragraphs: const [
-            '7.1. Стороны освобождаются от ответственности за частичное или полное неисполнение обязательств по настоящему Договору, если это явилось следствием обстоятельств непреодолимой силы (форс-мажор), возникших после заключения Договора: военных действий, террористических актов, стихийных бедствий (землетрясения, наводнения, пожары), эпидемий, пандемий, карантинов, забастовок, закрытия государственных границ, запретов авиасообщения актами уполномоченных государственных органов РК или страны назначения.',
-            '7.2. Наличие обстоятельств непреодолимой силы подтверждается свидетельством Внешнеторговой палаты Казахстана (НПП РК «Атамекен») либо официальными публикациями государственных органов.',
-          ],
-        ),
-        const SizedBox(height: 14),
-
-        _buildSectionCard(
-          title: '8. Досудебный претензионный порядок и разрешение споров',
-          paragraphs: const [
-            '8.1. В соответствии со статьей 42-4 Закона РК «О защите прав потребителей» и Гражданским процессуальным кодексом РК, по настоящему Договору устанавливается обязательный досудебный претензионный порядок разрешения любых разногласий.',
-            '8.2. В случае возникновения претензий к качеству обслуживания во время тура, Турист обязан незамедлительно зафиксировать нарушение путем составления письменного протокола с представителем принимающей стороны (гидом, администратором отеля).',
-            '8.3. Письменная претензия с приложением подтверждающих документов должна быть направлена Исполнителю в течение 14 (четырнадцати) календарных дней со дня окончания тура в письменном виде через WhatsApp по номеру ${CompanyInfo.phoneDisplay} или через службу поддержки в приложении.',
-            '8.4. Исполнитель обязан рассмотреть претензию и предоставить мотивированный ответ в течение 10 (десяти) рабочих дней со дня ее получения.',
-            '8.5. В случае недостижения согласия в досудебном порядке спор подлежит разрешению в судебных органах города Алматы (Республика Казахстан) в соответствии с процессуальным правом РК.',
-          ],
-        ),
-        const SizedBox(height: 24),
-      ],
-    );
-  }
-}
-
-// ==========================================
-// 2. ПОЛИТИКА ВОЗВРАТА, АННУЛЯЦИИ И ФПР
-// ==========================================
-
-class _RefundPolicyTab extends StatelessWidget {
-  const _RefundPolicyTab();
-
-  @override
-  Widget build(BuildContext context) {
-    return ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
-        _buildComplianceBadge(
-          title: 'Регламент аннуляции, отказа от тура и фактически понесенных расходов (ФПР)',
-          subtitle: 'Регулируется статьей 17 Закона РК «О туристской деятельности в РК» и статьей 686 Гражданского кодекса РК (право Заказчика на односторонний отказ с возмещением фактически понесенных расходов Исполнителю).',
-          icon: Icons.currency_exchange_rounded,
-          color: const Color(0xFF0284C7),
-        ),
-        const SizedBox(height: 16),
-
-        _buildSectionCard(
-          title: '1. Понятие и состав Фактически Понесенных Расходов (ФПР)',
-          paragraphs: const [
-            '1.1. В соответствии с законодательством Республики Казахстан, Заказчик имеет право в любое время отказаться от исполнения Договора туробслуживания при условии оплаты Исполнителю фактически понесенных им расходов (ФПР).',
-            '1.2. Под Фактически Понесенными Расходами понимаются денежные средства, фактически уплаченные либо подлежащие безусловной уплате Исполнителем третьим лицам (туроператорам, авиакомпаниям, отелям, консолидаторам, страховым компаниям, платежным шлюзам) для организации бронирования до момента получения уведомления об аннуляции от Заказчика.',
-            '1.3. В состав ФПР включаются: штрафы авиакомпаний за аннуляцию авиабилетов чартерных и регулярных рейсов по невозвратным тарифам (Non-Refundable); штрафы отелей за аннуляцию брони номеров; невозвратная стоимость оформления виз и страховок; эквайринговая комиссия банков и сервисный сбор платформы.',
-          ],
-        ),
-        const SizedBox(height: 14),
-
-        _buildSectionCard(
-          title: '2. Стандартная шкала удержания расходов при отказе от тура',
-          paragraphs: const [
-            'При добровольном отказе Заказчика от стандартного туристского продукта размер ФПР составляет ориентировочно:',
-            '   • За 30 и более календарных дней до даты начала тура — удержание 5% от общей стоимости тура (банковская транзакционная комиссия и сервисный сбор бронирования);',
-            '   • От 29 до 15 календарных дней — удержание 15% от стоимости тура (штраф туроператора за аннуляцию подтвержденного тура);',
-            '   • От 14 до 8 календарных дней — удержание 50% от стоимости тура (невозвратные блоки мест в гостинице и трансферы);',
-            '   • Менее чем за 7 календарных дней до даты начала тура — удержание до 100% от стоимости тура (в связи со 100% штрафами чартерных перевозчиков и отелей).',
-            'Внимание: На туры в периоды высокого сезона (Новогодние и Рождественские праздники с 20 декабря по 10 января, праздники Наурыз с 20 по 25 марта, Майские праздники), а также на туры по специальным промо-тарифам (Non-Refundable) штраф отелей и чартерных программ составляет 100% стоимости независимо от срока аннуляции.',
-          ],
-        ),
-        const SizedBox(height: 14),
-
-        _buildSectionCard(
-          title: '3. Порядок оформления возврата и сроки перечисления',
-          paragraphs: const [
-            '3.1. Для оформления аннуляции и возврата Заказчик должен подать официальное электронное заявление в приложении SAPAR (раздел «Бронирования» -> «Отменить бронь») либо направить скан подписанного заявления с копией удостоверения личности в WhatsApp по номеру ${CompanyInfo.phoneDisplay}.',
-            '3.2. Исполнитель направляет запросы партнерам на минимизацию штрафных санкций и в течение 3 (трех) рабочих дней предоставляет Заказчику расчет причитающейся к возврату суммы.',
-            '3.3. Возврат денежных средств осуществляется строго на тот же банковский счет / банковскую карту / кошелек Kaspi Pay, с которого производилась первоначальная оплата (в целях соблюдения Закона РК «О противодействии легализации доходов, полученных преступным путем, и финансированию терроризма»).',
-            '3.4. Срок зачисления возврата: от 1 до 5 банковских дней с момента утверждения возврата туроператором.',
-          ],
-        ),
-        const SizedBox(height: 24),
-      ],
-    );
-  }
-}
-
-// ==========================================
-// 3. СОГЛАСИЕ НА ОБРАБОТКУ И ТРАНСГРАНИЧНУЮ ПЕРЕДАЧУ ПДН
-// ==========================================
-
-class _PrivacyPolicyTab extends StatelessWidget {
-  const _PrivacyPolicyTab();
-
-  @override
-  Widget build(BuildContext context) {
-    return ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
-        _buildComplianceBadge(
-          title: 'Согласие субъекта на сбор, обработку и трансграничную передачу персональных данных',
-          subtitle: 'Соответствует требованиям Закона Республики Казахстан от 21 мая 2013 года № 94-V «О персональных данных и их защите» (статьи 7, 8, 12, 16).',
-          icon: Icons.shield_rounded,
-          color: const Color(0xFF10B981),
-        ),
-        const SizedBox(height: 16),
-
-        _buildSectionCard(
-          title: '1. Предоставление безусловного согласия',
-          paragraphs: const [
-            '1.1. Заказчик, действуя свободно, своей волей и в своем интересе (а также законно представляя интересы несовершеннолетних туристов, внесенных в бронирование), регистрируясь в мобильном приложении SAPAR либо оформляя бронирование туруслуг, дает безусловное согласие ${CompanyInfo.legalNameWithIin} на сбор, накопление, хранение, изменение, дополнение, использование, распространение, обезличивание, блокирование и уничтожение своих персональных данных.',
-            '1.2. Согласие распространяется на следующие категории данных: фамилия, имя, отчество (на кириллице и латинице по загранпаспорту); дата рождения; пол; гражданство; индивидуальный идентификационный номер (ИИН); серия и номер документа, удостоверяющего личность; срок действия документа; номер контактного телефона; адрес электронной почты; сведения о визах и бронированиях.',
-          ],
-        ),
-        const SizedBox(height: 14),
-
-        _buildSectionCard(
-          title: '2. Прямое согласие на трансграничную передачу данных (ст. 16 Закона РК № 94-V)',
-          paragraphs: const [
-            '2.1. В связи со спецификой оказания международных туристических услуг, Заказчик дает прямое согласие на трансграничную передачу своих персональных данных на территорию иностранных государств (включая Турцию, ОАЭ, Египет, Грузию, Таиланд, страны Европейского Союза, Великобританию, США и другие государства, являющиеся странами назначения или транзита по туру).',
-            '2.2. Трансграничная передача осуществляется исключительно в объеме, минимально необходимом для:',
-            '   • Бронирования и оформления авиационных, железнодорожных и трансферных билетов (передача авиаперевозчикам Air Astana, SCAT, Turkish Airlines, Pegasus, FlyDubai, Emirates, Qatar Airways и др.);',
-            '   • Бронирования номеров в гостиничных комплексах и средствах размещения за рубежом;',
-            '   • Оформления обязательного медицинского страхования туристов на период пребывания за рубежом;',
-            '   • Регистрации в информационной системе гарантирования прав туристов Фонда «Туристік Қамқор» для выпуска Туркода.',
-          ],
-        ),
-        const SizedBox(height: 14),
-
-        _buildSectionCard(
-          title: '3. Локализация баз данных в РК и безопасность (ст. 12 Закона РК № 94-V)',
-          paragraphs: const [
-            '3.1. Во исполнение требований статьи 12 Закона РК № 94-V, основные базы данных Исполнителя, содержащие персональные данные граждан Республики Казахстан, размещены на защищенных серверах дата-центра на территории Республики Казахстан (г. Алматы).',
-            '3.2. Передача данных между клиентом и сервером шифруется протоколами криптографической защиты TLS 1.3 / HTTPS. Пароли хранятся исключительно в виде криптографических хешей bcrypt.',
-            '3.3. Банковские реквизиты карт (номер карты, CVV/CVC код) обрабатываются на стороне сертифицированных по стандарту безопасности PCI DSS шлюзов Kaspi Pay и Halyk Bank (E-Pay), Исполнитель не сохраняет и не имеет доступа к номерам платежных карт клиентов.',
-          ],
-        ),
-        const SizedBox(height: 14),
-
-        _buildSectionCard(
-          title: '4. Срок действия согласия и порядок отзыва',
-          paragraphs: const [
-            '4.1. Настоящее согласие действует с момента акцепта в течение 5 (пяти) лет либо до момента прекращения деятельности Исполнителя.',
-            '4.2. Субъект персональных данных имеет право отозвать согласие, направив письменное заявление в WhatsApp по номеру ${CompanyInfo.phoneDisplay} либо воспользовавшись функцией «Удалить аккаунт» в профиле приложения. При этом данные подлежат уничтожению в течение 30 календарных дней, за исключением информации, обязательной к хранению по законам о бухгалтерском учете и архивном деле РК.',
-          ],
-        ),
-        const SizedBox(height: 24),
-      ],
-    );
-  }
-}
-
-// ==========================================
-// 4. ПРАВИЛА АВИАПЕРЕВОЗОК, БАГАЖА И ТУРКОД
-// ==========================================
-
-class _AviationRulesTab extends StatelessWidget {
-  const _AviationRulesTab();
-
-  @override
-  Widget build(BuildContext context) {
-    return ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
-        _buildComplianceBadge(
-          title: 'Правила воздушных перевозок, багажа и Туркод фонда «Туристік Қамқор»',
-          subtitle: 'Основано на Приказе и.о. МИИР РК № 540 «Об утверждении Правил перевозки пассажиров, багажа и грузов на воздушном транспорте» и Законе РК «О туристской деятельности в РК».',
-          icon: Icons.flight_takeoff_rounded,
-          color: const Color(0xFF6366F1),
-        ),
-        const SizedBox(height: 16),
-
-        _buildSectionCard(
-          title: '1. Правила регистрации на рейс и посадки',
-          paragraphs: const [
-            '1.1. Регистрация в аэропорту на международные рейсы начинается за 3 (три) часа и заканчивается строго за 40 (сорок) минут до времени вылета по расписанию.',
-            '1.2. Посадка в воздушное судно заканчивается за 20 (двадцать) минут до вылета. Пассажиры, опоздавшие на регистрацию или посадку, на рейс не допускаются, стоимость билета не возвращается.',
-            '1.3. В маршрутной квитанции всегда указывается местное время аэропорта вылета и прибытия.',
-          ],
-        ),
-        const SizedBox(height: 14),
-
-        _buildSectionCard(
-          title: '2. Нормы багажа и ручной клади',
-          paragraphs: const [
-            '2.1. Стандартные нормы для чартерных и регулярных рейсов:',
-            '   • Ручная кладь: 1 место весом до 5–8 кг (габариты не более 55×40×20 см);',
-            '   • Регистрируемый багаж: 1 место весом до 20–23 кг (если багаж включен в выбранный тариф тура).',
-            '2.2. Запрещается перевозить в ручной клади жидкости объемом свыше 100 мл, колюще-режущие предметы, легковоспламеняющиеся вещества и аккумуляторы PowerBank емкостью свыше 160 Вт·ч (аккумуляторы PowerBank перевозятся строго в ручной клади).',
-          ],
-        ),
-        const SizedBox(height: 14),
-
-        _buildSectionCard(
-          title: '3. Памятка по Туркоду (Фонд «Туристік Қамқор»)',
-          paragraphs: const [
-            '3.1. Что такое Туркод: это уникальный буквенно-цифровой идентификатор (например: TK-KZ-2026-A89F312), выдаваемый каждому туристу администратором Системы гарантирования прав граждан РК.',
-            '3.2. Зачем нужен Туркод: при возникновении нештатной ситуации (приостановка деятельности туроператора) Фонд организует вывоз туриста в Казахстан, проживание в гостинице до рейса и трансфер без дополнительной оплаты со стороны туриста.',
-            '3.3. Проверка Туркода: проверить подлинность Туркода можно на официальном сайте fondkamkor.kz или по телефону горячей линии фонда: +7 (7172) 27-83-20.',
-          ],
-        ),
-        const SizedBox(height: 24),
+        for (var i = 0; i < doc.sections.length; i++) ...[
+          _buildSectionCard(
+            title: doc.sections[i].title,
+            paragraphs: doc.sections[i].paragraphs,
+          ),
+          SizedBox(height: i == doc.sections.length - 1 ? 24 : 14),
+        ],
       ],
     );
   }
 }
 
 // Вспомогательные виджеты
+
+/// Оговорка для переводов: юридическую силу имеет русская версия.
+Widget _buildDisclaimer(String text) {
+  return Container(
+    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+    decoration: BoxDecoration(
+      color: const Color(0xFFFEF3C7),
+      borderRadius: BorderRadius.circular(12),
+      border: Border.all(color: const Color(0xFFFCD34D)),
+    ),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Icon(Icons.info_outline_rounded,
+            size: 18, color: Color(0xFF92400E)),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            text,
+            style: const TextStyle(
+                color: Color(0xFF92400E), fontSize: 11.5, height: 1.35),
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
 Widget _buildComplianceBadge({
   required String title,
   required String subtitle,
@@ -408,7 +207,8 @@ Widget _buildComplianceBadge({
       children: [
         Container(
           padding: const EdgeInsets.all(10),
-          decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(12)),
+          decoration:
+              BoxDecoration(color: color, borderRadius: BorderRadius.circular(12)),
           child: Icon(icon, color: Colors.white, size: 22),
         ),
         const SizedBox(width: 14),
@@ -418,12 +218,17 @@ Widget _buildComplianceBadge({
             children: [
               Text(
                 title,
-                style: TextStyle(color: color, fontWeight: FontWeight.bold, fontSize: 14, height: 1.25),
+                style: TextStyle(
+                    color: color,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 14,
+                    height: 1.25),
               ),
               const SizedBox(height: 5),
               Text(
                 subtitle,
-                style: const TextStyle(color: AppColors.ink, fontSize: 11.5, height: 1.35),
+                style: const TextStyle(
+                    color: AppColors.ink, fontSize: 11.5, height: 1.35),
               ),
             ],
           ),
@@ -444,16 +249,23 @@ Widget _buildSectionCard({
       borderRadius: BorderRadius.circular(16),
       border: Border.all(color: AppColors.border),
       boxShadow: [
-        BoxShadow(color: Colors.black.withValues(alpha: 0.02), blurRadius: 8, offset: const Offset(0, 2)),
+        BoxShadow(
+            color: Colors.black.withValues(alpha: 0.02),
+            blurRadius: 8,
+            offset: const Offset(0, 2)),
       ],
     ),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(title, style: AppText.sora(size: 14.5, weight: FontWeight.w700, color: AppColors.ink)),
+        Text(title,
+            style: AppText.sora(
+                size: 14.5, weight: FontWeight.w700, color: AppColors.ink)),
         const SizedBox(height: 10),
         for (final p in paragraphs) ...[
-          Text(p, style: AppText.work(size: 12.5, color: const Color(0xFF334155)).copyWith(height: 1.55)),
+          Text(p,
+              style: AppText.work(size: 12.5, color: const Color(0xFF334155))
+                  .copyWith(height: 1.55)),
           const SizedBox(height: 6),
         ],
       ],
