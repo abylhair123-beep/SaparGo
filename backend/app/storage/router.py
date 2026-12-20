@@ -49,7 +49,7 @@ async def upload_image(
         logger.error("Ошибка загрузки файла: %s", e, exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
-            detail=f"Не удалось сохранить файл: {e}",
+            detail="Не удалось сохранить файл. Попробуйте позже.",
         )
 
     return {

@@ -2,6 +2,7 @@
 import logging
 import os
 import uuid
+from typing import Optional
 
 from app.core.config import settings
 from app.storage.providers import UploadResult, get_storage_provider
@@ -30,6 +31,22 @@ ALLOWED_FOLDERS = {"tours", "agencies", "misc", "documents"}
 
 class UploadValidationError(Exception):
     """Ошибка валидации загружаемого файла (неверный тип или размер)."""
+
+
+def _sniff_image_mime(data: bytes) -> Optional[str]:
+    """Определяет реальный тип картинки по сигнатуре (magic bytes), а не по
+    заголовку content-type из запроса — его клиент может подделать."""
+    if len(data) < 12:
+        return None
+    if data[:3] == b"\xff\xd8\xff":
+        return "image/jpeg"
+    if data[:8] == b"\x89PNG\r\n\x1a\n":
+        return "image/png"
+    if data[:6] in (b"GIF87a", b"GIF89a"):
+        return "image/gif"
+    if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        return "image/webp"
+    return None
 
 
 def _resolve_extension(content_type: str, filename: str) -> str:
@@ -63,6 +80,16 @@ def save_image(*, data: bytes, content_type: str, filename: str, folder: str = "
     """Валидирует и сохраняет изображение, возвращает UploadResult."""
     validate_image(content_type=content_type, size_bytes=len(data))
 
+    # Проверяем реальное содержимое, а не заявленный content-type: нельзя
+    # загрузить HTML/скрипт/SVG под видом картинки (защита от хранимого XSS).
+    real_mime = _sniff_image_mime(data)
+    if real_mime is None or real_mime not in ALLOWED_IMAGE_TYPES:
+        raise UploadValidationError(
+            "Файл не является изображением JPG, PNG, WEBP или GIF"
+        )
+    # Расширение берём по реальному типу, а не по присланному content-type
+    content_type = real_mime
+
     safe_folder = folder if folder in ALLOWED_FOLDERS else "misc"
     ext = _resolve_extension(content_type, filename)
     key = f"{safe_folder}/{uuid.uuid4().hex}{ext}"
@@ -90,8 +117,13 @@ def save_document(*, data: bytes, content_type: str, filename: str) -> UploadRes
         raise UploadValidationError(
             f"Файл слишком большой ({len(data) // 1024} КБ). Максимум — {settings.max_upload_mb} МБ"
         )
-    if content_type == "application/pdf" and not data.startswith(b"%PDF"):
-        raise UploadValidationError("Файл не похож на PDF")
+    if content_type == "application/pdf":
+        if not data.startswith(b"%PDF"):
+            raise UploadValidationError("Файл не похож на PDF")
+    else:
+        # Для картинок проверяем реальную сигнатуру, а не заявленный тип
+        if _sniff_image_mime(data) != content_type:
+            raise UploadValidationError("Файл не похож на изображение JPG, PNG или WEBP")
 
     key = f"documents/{uuid.uuid4().hex}{ALLOWED_DOCUMENT_TYPES[content_type]}"
     provider = get_storage_provider()

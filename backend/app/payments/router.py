@@ -144,6 +144,21 @@ def _friendly_payment_error(raw: str) -> str:
     return "Не удалось создать оплату Kaspi. Попробуйте ещё раз или выберите другой способ (Kaspi QR / счёт)."
 
 
+def _guard_payment_access(db: Session, payment: Payment, current_user: Optional[User]) -> None:
+    """Залогиненный пользователь видит/трогает только свой платёж (или платёж
+    своего агентства); админ — любой. Без токена не блокируем: старые версии
+    приложения не шлют его в confirm/cancel, а id платежа — случайный."""
+    if current_user is None or current_user.role == "admin":
+        return
+    if payment.user_id and payment.user_id == current_user.id:
+        return
+    if payment.booking_id and current_user.agency:
+        booking = db.query(Booking).filter(Booking.id == payment.booking_id).first()
+        if booking and booking.agency_id == current_user.agency.id:
+            return
+    raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Это не ваш платёж")
+
+
 def _payment_to_status_response(p: Payment) -> PaymentStatusResponse:
     return PaymentStatusResponse(
         paymentId=p.id,
@@ -304,17 +319,32 @@ def initiate_payment(
 
 
 @router.get("/{payment_id}", response_model=PaymentStatusResponse)
-def get_payment_status(payment_id: str, db: Session = Depends(get_db)):
+def get_payment_status(
+    payment_id: str,
+    current_user: Optional[User] = Depends(get_current_user_optional),
+    db: Session = Depends(get_db),
+):
     """Получение текущего статуса платежа."""
     payment = db.query(Payment).filter(Payment.id == payment_id).first()
     if not payment:
         raise HTTPException(status_code=404, detail="Платеж не найден")
+    _guard_payment_access(db, payment, current_user)
     return _payment_to_status_response(payment)
 
 
 @router.get("/booking/{booking_id}", response_model=List[PaymentStatusResponse])
-def get_booking_payments(booking_id: str, db: Session = Depends(get_db)):
+def get_booking_payments(
+    booking_id: str,
+    current_user: Optional[User] = Depends(get_current_user_optional),
+    db: Session = Depends(get_db),
+):
     """История платежей по бронированию."""
+    booking = db.query(Booking).filter(Booking.id == booking_id).first()
+    if booking and current_user is not None and current_user.role != "admin":
+        is_owner = bool(booking.user_id) and booking.user_id == current_user.id
+        is_agency = bool(current_user.agency) and booking.agency_id == current_user.agency.id
+        if not (is_owner or is_agency):
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Это не ваше бронирование")
     payments = db.query(Payment).filter(Payment.booking_id == booking_id).order_by(Payment.created_at.desc()).all()
     return [_payment_to_status_response(p) for p in payments]
 
@@ -444,7 +474,11 @@ async def xpayment_webhook(request: Request, db: Session = Depends(get_db)):
 
 
 @router.post("/{payment_id}/cancel", response_model=PaymentStatusResponse)
-def cancel_payment(payment_id: str, db: Session = Depends(get_db)):
+def cancel_payment(
+    payment_id: str,
+    current_user: Optional[User] = Depends(get_current_user_optional),
+    db: Session = Depends(get_db),
+):
     """
     Отмена неоплаченного платежа (клиент закрыл окно оплаты): QR/счёт
     отменяется и в xPayment, чтобы по нему уже нельзя было заплатить.
@@ -453,6 +487,7 @@ def cancel_payment(payment_id: str, db: Session = Depends(get_db)):
     payment = db.query(Payment).filter(Payment.id == payment_id).first()
     if not payment:
         raise HTTPException(status_code=404, detail="Платеж не найден")
+    _guard_payment_access(db, payment, current_user)
     if payment.status not in ("pending", "processing"):
         return _payment_to_status_response(payment)
 

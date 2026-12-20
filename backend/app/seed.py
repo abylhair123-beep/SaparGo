@@ -75,6 +75,9 @@ def ensure_marketing_schema(db: Session) -> None:
         db.execute(text(f"ALTER TABLE ticket_bookings ADD COLUMN IF NOT EXISTS {col} {ddl}"))
     # Скрытие агентств (демо-данные) из публичных списков
     db.execute(text("ALTER TABLE agencies ADD COLUMN IF NOT EXISTS is_hidden BOOLEAN DEFAULT FALSE NOT NULL"))
+    # Лимиты использования промокодов (одноразовость на пользователя + max_uses)
+    db.execute(text("ALTER TABLE promo_codes ADD COLUMN IF NOT EXISTS max_uses INTEGER"))
+    db.execute(text("ALTER TABLE promo_codes ADD COLUMN IF NOT EXISTS used_count INTEGER DEFAULT 0 NOT NULL"))
     # Скидки по промокоду/коду блогера, учтённые в сумме брони
     db.execute(text("ALTER TABLE bookings ADD COLUMN IF NOT EXISTS promo_code VARCHAR(50)"))
     db.execute(text("ALTER TABLE bookings ADD COLUMN IF NOT EXISTS promo_discount INTEGER DEFAULT 0 NOT NULL"))

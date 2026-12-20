@@ -1,6 +1,10 @@
 from typing import List, Optional, Union
-from pydantic import field_validator
+from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+# Небезопасный дефолт секрета. На бою он запрещён (см. _forbid_insecure_secret_in_prod):
+# с известным ключом любой может подделать JWT и войти как админ.
+INSECURE_DEFAULT_SECRET = "sapar-super-secret-key-change-in-production-2026"
 
 
 class Settings(BaseSettings):
@@ -15,7 +19,7 @@ class Settings(BaseSettings):
     debug: bool = True
     api_v1_prefix: str = "/api/v1"
 
-    secret_key: str = "sapar-super-secret-key-change-in-production-2026"
+    secret_key: str = INSECURE_DEFAULT_SECRET
     access_token_expire_minutes: int = 60 * 24  # 1 day
     algorithm: str = "HS256"
 
@@ -106,6 +110,13 @@ class Settings(BaseSettings):
     backup_retention_days: int = 7
     backup_local_dir: str = "backups"
 
+    # --- Реферальная программа блогеров ---
+    # Ставку комиссии задаёт только админ. Клиентское значение при создании
+    # кампании обычным пользователем игнорируется, а на сервере жёстко
+    # ограничено максимумом (защита от самоназначения 90% и увода денег).
+    referral_commission_default: float = 3.0
+    referral_commission_max: float = 10.0
+
     # --- SMS-шлюз и авторизация по телефону (Mobizon / KazInfoTech / Twilio) ---
     sms_provider: str = "mock"  # "mock", "mobizon", "kazinfotech", "twilio"
     sms_api_key: Optional[str] = None
@@ -137,6 +148,18 @@ class Settings(BaseSettings):
         elif isinstance(v, list):
             return v
         return ["*"]
+
+    @model_validator(mode="after")
+    def _forbid_insecure_secret_in_prod(self) -> "Settings":
+        """На бою отказываемся стартовать с дефолтным SECRET_KEY: иначе JWT
+        подписан публично известным ключом и любой может войти как админ."""
+        if self.environment.lower() == "production" and self.secret_key == INSECURE_DEFAULT_SECRET:
+            raise ValueError(
+                "SECRET_KEY не задан в production. Сгенерируйте его: "
+                "python -c \"import secrets;print(secrets.token_urlsafe(48))\" "
+                "и пропишите в backend/.env (SECRET_KEY=...)."
+            )
+        return self
 
 
 settings = Settings()

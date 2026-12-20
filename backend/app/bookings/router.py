@@ -10,9 +10,10 @@ from app.auth.models import User
 from app.bookings.models import Booking
 from app.bookings.schemas import BookingCreate, BookingDocumentResponse, BookingResponse, BookingStatusUpdate
 from app.bookings.voucher import build_travel_voucher_pdf
+from app.core.config import settings
 from app.database import get_db
 from app.dependencies import get_current_buyer, get_current_user, get_current_user_optional
-from app.promo.router import find_valid_promo
+from app.promo.router import find_valid_promo, redeem_promo
 from app.referrals.rewards import revoke_referral_reward
 from app.notifications.service import (
     BookingNotificationData,
@@ -139,19 +140,23 @@ def create_booking(
             .first()
         )
         if referral_partner:
-            rate = referral_partner.commission_rate if referral_partner.commission_rate is not None else 3.0
+            rate = referral_partner.commission_rate if referral_partner.commission_rate is not None else settings.referral_commission_default
+            # Жёсткий предел на всякий случай: даже если в БД осталась завышенная
+            # ставка из старых данных, вознаграждение/скидку не раздуть.
+            rate = min(float(rate), settings.referral_commission_max)
             referral_reward = int(tour_total * (rate / 100.0)) + (referral_partner.fixed_reward or 0)
             referral_discount = _percent_of(tour_total, rate)
 
     # Промокод проверяем на сервере: скидку считает сервер, а не приложение
     promo_code = None
     promo_discount = 0
+    applied_promo = None
     if booking_in.promo_code and booking_in.promo_code.strip():
-        promo, error = find_valid_promo(db, booking_in.promo_code)
-        if promo is None:
+        applied_promo, error = find_valid_promo(db, booking_in.promo_code)
+        if applied_promo is None:
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=error)
-        promo_code = promo.code
-        promo_discount = _percent_of(tour_total, promo.discount_percent)
+        promo_code = applied_promo.code
+        promo_discount = _percent_of(tour_total, applied_promo.discount_percent)
 
     # Скидки считаются от стоимости тура (без сервисного сбора), как и в приложении.
     # Итог — ровно та сумма, которая уйдёт в Kaspi через xPayment.
@@ -190,6 +195,12 @@ def create_booking(
         client_ip=client_ip,
     )
     db.add(booking)
+    db.flush()  # получаем booking.id до фиксации применения промокода
+
+    # Промокод «занимаем» атомарно и один раз на пользователя. При нарушении
+    # redeem_promo поднимет 400 — вся транзакция (бронь + счётчик) откатится.
+    if applied_promo is not None:
+        redeem_promo(db, applied_promo, current_user.id, booking.id)
 
     # Места списываются только после подтверждённой оплаты (см. payments/router.py):
     # иначе неоплаченные/брошенные брони «съедали» места тура.
@@ -271,6 +282,12 @@ def get_booking_voucher_pdf(
     booking = db.query(Booking).filter(Booking.id == booking_id).first()
     if not booking:
         raise HTTPException(status_code=404, detail="Бронирование не найдено")
+
+    # Ваучер содержит ПДН (имя, телефон, email). Для брони с владельцем — только
+    # после входа; аноним не может вытащить чужой ваучер по id. Публичная проверка
+    # подлинности — отдельный эндпоинт /verify (без персональных данных).
+    if booking.user_id and not current_user:
+        raise HTTPException(status_code=401, detail="Требуется авторизация для доступа к ваучеру")
 
     if current_user:
         if current_user.role == "client" and booking.user_id and booking.user_id != current_user.id:

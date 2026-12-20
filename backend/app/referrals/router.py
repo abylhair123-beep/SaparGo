@@ -95,11 +95,19 @@ def create_campaign(
 
     campaign_name = payload.campaign_name.strip() if payload.campaign_name else "Основная кампания"
 
+    # Ставку комиссии задаёт только админ, и даже он — не выше серверного предела.
+    # Обычный блогер получает ставку по умолчанию: иначе любой мог бы поставить
+    # себе 90%, применить свой же код и увести деньги платформы.
+    if current_user.role == "admin" and payload.commission_rate is not None:
+        commission_rate = min(float(payload.commission_rate), settings.referral_commission_max)
+    else:
+        commission_rate = settings.referral_commission_default
+
     partner = ReferralPartner(
         user_id=current_user.id,
         code=code,
         campaign_name=campaign_name,
-        commission_rate=payload.commission_rate or 3.0,
+        commission_rate=commission_rate,
         fixed_reward=0,
         clicks_count=0,
         bookings_count=0,

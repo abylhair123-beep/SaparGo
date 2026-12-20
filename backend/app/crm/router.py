@@ -19,7 +19,7 @@ from app.crm.schemas import (
     VoipWebhookPayload,
 )
 from app.database import get_db
-from app.dependencies import get_current_agency_user
+from app.dependencies import get_current_admin
 
 router = APIRouter(prefix="/crm/calls", tags=["Мини-CRM: Обзвон клиентов и турфирм"])
 
@@ -58,7 +58,7 @@ def get_call_queue(
     target_type: str = Query("all", description="all, customer, agency"),
     search: Optional[str] = Query(None, description="Поиск по имени или телефону"),
     limit: int = Query(50, ge=1, le=100),
-    current_user: User = Depends(get_current_agency_user),
+    current_user: User = Depends(get_current_admin),
     db: Session = Depends(get_db),
 ):
     """Умная очередь обзвона для менеджера и админа.
@@ -181,7 +181,7 @@ def get_call_logs(
     search: Optional[str] = Query(None, description="Поиск по имени или номеру"),
     limit: int = Query(50, ge=1, le=100),
     offset: int = Query(0, ge=0),
-    current_user: User = Depends(get_current_agency_user),
+    current_user: User = Depends(get_current_admin),
     db: Session = Depends(get_db),
 ):
     """Список всех совершенных звонков с фильтрацией и записями."""
@@ -206,7 +206,7 @@ def get_call_logs(
 @router.post("/logs", response_model=CallLogResponse, status_code=status.HTTP_201_CREATED)
 def create_call_log(
     payload: CallLogCreate,
-    current_user: User = Depends(get_current_agency_user),
+    current_user: User = Depends(get_current_admin),
     db: Session = Depends(get_db),
 ):
     """Ручная фиксация звонка менеджером (статус, длительность, комментарий, дата перезвона)."""
@@ -248,7 +248,7 @@ def create_call_log(
 def update_call_log(
     call_id: str,
     payload: CallLogUpdate,
-    current_user: User = Depends(get_current_agency_user),
+    current_user: User = Depends(get_current_admin),
     db: Session = Depends(get_db),
 ):
     """Обновление заметок, статуса или даты перезвона по звонку."""
@@ -274,7 +274,7 @@ def update_call_log(
 
 @router.get("/stats", response_model=CallStatsResponse)
 def get_call_stats(
-    current_user: User = Depends(get_current_agency_user),
+    current_user: User = Depends(get_current_admin),
     db: Session = Depends(get_db),
 ):
     """Сводная аналитика эффективности обзвона менеджеров."""
@@ -360,7 +360,7 @@ def voip_telephony_webhook(
 @router.post("/simulate-voip", response_model=CallLogResponse)
 def simulate_voip_call(
     payload: SimulateVoipCallRequest,
-    current_user: User = Depends(get_current_agency_user),
+    current_user: User = Depends(get_current_admin),
     db: Session = Depends(get_db),
 ):
     """Тестовая симуляция автообзвона / click-to-call через IP-телефонию с генерацией аудиозаписи."""

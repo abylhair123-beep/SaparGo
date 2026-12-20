@@ -94,15 +94,21 @@ app.add_middleware(InputSanitizationMiddleware)
 
 # CORS configuration
 origins = settings.cors_origins if isinstance(settings.cors_origins, list) else ["*"]
-if "*" in origins:
-    allow_origins = ["*"]
-else:
-    allow_origins = origins
+wildcard = "*" in origins
+allow_origins = ["*"] if wildcard else origins
+# С "*" браузер и так запрещает credentials; выключаем их явно, чтобы любой сайт
+# не мог слать запросы с чужими cookie/Authorization. Авторизация у нас — Bearer-токен,
+# поэтому отключение credentials ничего не ломает.
+allow_credentials = not wildcard
+if wildcard and settings.environment.lower() == "production":
+    _app_logger.warning(
+        "CORS: разрешены ВСЕ источники (*). На бою задайте CORS_ORIGINS=https://sapargo.kz[,...]"
+    )
 
 app.add_middleware(
     CORSMiddleware,
     allow_origins=allow_origins,
-    allow_credentials=True,
+    allow_credentials=allow_credentials,
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -149,7 +155,11 @@ def health_check():
     }
 
 
-@app.get(f"{settings.api_v1_prefix}/system/sentry-debug", tags=["Система"])
+@app.get(f"{settings.api_v1_prefix}/system/sentry-debug", tags=["Система"], include_in_schema=False)
 def trigger_sentry_error():
-    """Тестовый эндпоинт для проверки перехвата ошибок в Sentry."""
+    """Тестовый эндпоинт для проверки перехвата ошибок в Sentry.
+    На бою отключён, чтобы его нельзя было дёргать для генерации ошибок/нагрузки."""
+    from fastapi import HTTPException, status
+    if settings.environment.lower() == "production":
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not found")
     raise ZeroDivisionError("Sapar Sentry Debug Test Exception")

@@ -1,11 +1,13 @@
 from datetime import datetime, timezone
 from typing import Optional, Tuple
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy import text as sa_text
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.promo.models import PromoCode
+from app.promo.models import PromoCode, PromoRedemption
 from app.promo.schemas import PromoValidateRequest, PromoValidateResponse
 
 router = APIRouter(prefix="/promo", tags=["Промокоды"])
@@ -25,7 +27,45 @@ def find_valid_promo(db: Session, raw_code: str) -> Tuple[Optional[PromoCode], s
             expires = expires.replace(tzinfo=timezone.utc)
         if expires < datetime.now(timezone.utc):
             return None, "Срок действия промокода истёк"
+    if promo.max_uses is not None and (promo.used_count or 0) >= promo.max_uses:
+        return None, "Лимит использований промокода исчерпан"
     return promo, ""
+
+
+def redeem_promo(db: Session, promo: PromoCode, user_id: str, booking_id: Optional[str] = None) -> None:
+    """Атомарно «занимает» одно применение промокода за пользователем.
+
+    Вызывается внутри транзакции создания брони, ДО итогового commit. Любое
+    нарушение (повтор у того же пользователя или исчерпан лимит) поднимает
+    HTTPException — вся транзакция (бронь + счётчик) откатится при закрытии сессии,
+    поэтому частичного применения не остаётся. Гонку закрывают условный UPDATE
+    счётчика и уникальный индекс (code, user_id)."""
+    # Один раз на пользователя
+    already = (
+        db.query(PromoRedemption)
+        .filter(PromoRedemption.code == promo.code, PromoRedemption.user_id == user_id)
+        .first()
+    )
+    if already:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Вы уже использовали этот промокод")
+
+    # Атомарный захват одного применения с учётом общего лимита
+    result = db.execute(
+        sa_text(
+            "UPDATE promo_codes SET used_count = used_count + 1 "
+            "WHERE code = :code AND (max_uses IS NULL OR used_count < max_uses)"
+        ),
+        {"code": promo.code},
+    )
+    if result.rowcount != 1:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Лимит использований промокода исчерпан")
+
+    db.add(PromoRedemption(code=promo.code, user_id=user_id, booking_id=booking_id))
+    try:
+        db.flush()
+    except IntegrityError:
+        # Параллельный запрос того же пользователя успел раньше — повтор запрещён
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Вы уже использовали этот промокод")
 
 
 @router.post("/validate", response_model=PromoValidateResponse)

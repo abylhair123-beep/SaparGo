@@ -8,7 +8,7 @@ class BookingCreate(BaseModel):
     customer_name: str = Field(alias="customerName")
     customer_phone: str = Field(alias="customerPhone")
     customer_email: str = Field(alias="customerEmail")
-    guests_count: int = Field(default=1, alias="guestsCount")
+    guests_count: int = Field(default=1, ge=1, le=100, alias="guestsCount")
     payment_method: str = Field(default="Kaspi Pay", alias="paymentMethod")
     referral_code: Optional[str] = Field(default=None, alias="referralCode")
     promo_code: Optional[str] = Field(default=None, alias="promoCode")
