@@ -1211,11 +1211,24 @@ def test_tour_promotion_ranking_and_accounting():
 
 
 def test_crm_call_center_and_voip_system():
-    """Тест системы обзвона клиентов и турфирм (мини-CRM + IP-телефония)."""
-    # 1. Авторизация менеджера агентства (Turan Travel)
-    login_res = client.post("/api/v1/auth/login", json={
+    """Тест системы обзвона клиентов и турфирм (мини-CRM + IP-телефония).
+
+    CRM — инструмент оператора платформы и доступен только администратору:
+    очередь обзвона содержит клиентов всех агентств, поэтому обычное агентство
+    к ней доступа не имеет (иначе видело бы чужих клиентов)."""
+    # 0. Агентство НЕ имеет доступа к CRM
+    agency_login = client.post("/api/v1/auth/login", json={
         "email": "turan@sapar.kz",
         "password": "Agency123!",
+    })
+    if agency_login.status_code == 200:
+        agency_headers = {"Authorization": f"Bearer {agency_login.json()['access_token']}"}
+        assert client.get("/api/v1/crm/calls/queue", headers=agency_headers).status_code == 403
+
+    # 1. Авторизация администратора платформы
+    login_res = client.post("/api/v1/auth/login", json={
+        "email": "admin@sapar.kz",
+        "password": "Admin123!",
     })
     assert login_res.status_code == 200
     token = login_res.json()["access_token"]
