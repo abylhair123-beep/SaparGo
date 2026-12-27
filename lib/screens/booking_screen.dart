@@ -49,8 +49,10 @@ class _BookingScreenState extends State<BookingScreen> {
   String? _referralBloggerName;
   double _referralDiscountPercent = 0.0;
   bool _isCheckingReferral = false;
-  // Согласие НЕ проставлено заранее: человек ставит галочку сам (ст. 7–8 Закона РК № 94-V).
-  bool _termsAccepted = false;
+  // Две независимые галочки, обе НЕ проставлены заранее (ст. 7–8 Закона РК № 94-V):
+  // отдельно принятие оферты/правил возврата и отдельно согласие на обработку ПД.
+  bool _offerAccepted = false;
+  bool _pdnAccepted = false;
 
   // Приём денег только через Kaspi Pay (xPayment): QR-код/ссылка или счёт на номер в Kaspi.
   static const _paymentMethods = ['Kaspi QR', 'Счёт в Kaspi'];
@@ -180,10 +182,19 @@ class _BookingScreenState extends State<BookingScreen> {
       return;
     }
 
-    if (!_termsAccepted) {
+    if (!_offerAccepted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(LocaleService.tr('err_terms_booking')),
+          content: Text(LocaleService.tr('err_terms_offer')),
+          backgroundColor: const Color(0xFFDC2626),
+        ),
+      );
+      return;
+    }
+    if (!_pdnAccepted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(LocaleService.tr('err_terms_pdn')),
           backgroundColor: const Color(0xFFDC2626),
         ),
       );
@@ -203,7 +214,7 @@ class _BookingScreenState extends State<BookingScreen> {
         paymentMethod: 'Kaspi Pay',
         referralCode: _appliedReferralCode,
         promoCode: _promo?.valid == true ? _promo!.code : null,
-        termsAccepted: _termsAccepted,
+        termsAccepted: _offerAccepted && _pdnAccepted,
       );
 
       final result = await ApiService.createBooking(req);
@@ -738,98 +749,97 @@ class _BookingScreenState extends State<BookingScreen> {
     );
   }
 
+  /// Подчёркнутая ссылка внутри текста согласия.
+  WidgetSpan _legalLink(String text, LegalDocType doc) {
+    return WidgetSpan(
+      alignment: PlaceholderAlignment.baseline,
+      baseline: TextBaseline.alphabetic,
+      child: GestureDetector(
+        onTap: () => _openLegalDoc(doc),
+        child: Text(
+          text,
+          style: const TextStyle(
+            color: AppColors.teal,
+            fontWeight: FontWeight.bold,
+            decoration: TextDecoration.underline,
+            fontSize: 12,
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Одна строка согласия: галочка + кликабельный текст со ссылками.
+  Widget _consentRow({
+    required bool value,
+    required ValueChanged<bool> onChanged,
+    required List<InlineSpan> spans,
+  }) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SizedBox(
+          width: 22,
+          height: 22,
+          child: Checkbox(
+            value: value,
+            activeColor: AppColors.teal,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+            onChanged: (val) => onChanged(val ?? false),
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: GestureDetector(
+            onTap: () => onChanged(!value),
+            child: RichText(
+              text: TextSpan(
+                style: AppText.work(size: 12, color: AppColors.ink).copyWith(height: 1.45),
+                children: spans,
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
   Widget _buildLegalAcceptanceCard() {
+    final allAccepted = _offerAccepted && _pdnAccepted;
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: _termsAccepted ? const Color(0xFFF8FAFC) : const Color(0xFFFFFBEB),
+        color: allAccepted ? const Color(0xFFF8FAFC) : const Color(0xFFFFFBEB),
         borderRadius: BorderRadius.circular(14),
         border: Border.all(
-          color: _termsAccepted ? AppColors.border : const Color(0xFFFDE68A),
-          width: _termsAccepted ? 1 : 1.5,
+          color: allAccepted ? AppColors.border : const Color(0xFFFDE68A),
+          width: allAccepted ? 1 : 1.5,
         ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              SizedBox(
-                width: 22,
-                height: 22,
-                child: Checkbox(
-                  value: _termsAccepted,
-                  activeColor: AppColors.teal,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
-                  onChanged: (val) => setState(() => _termsAccepted = val ?? false),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: GestureDetector(
-                  onTap: () => setState(() => _termsAccepted = !_termsAccepted),
-                  child: RichText(
-                    text: TextSpan(
-                      style: AppText.work(size: 12, color: AppColors.ink).copyWith(height: 1.45),
-                      children: [
-                        TextSpan(text: LocaleService.tr('legal_accept_1')),
-                        WidgetSpan(
-                          alignment: PlaceholderAlignment.baseline,
-                          baseline: TextBaseline.alphabetic,
-                          child: GestureDetector(
-                            onTap: () => _openLegalDoc(LegalDocType.offer),
-                            child: Text(
-                              LocaleService.tr('legal_offer'),
-                              style: const TextStyle(
-                                color: AppColors.teal,
-                                fontWeight: FontWeight.bold,
-                                decoration: TextDecoration.underline,
-                                fontSize: 12,
-                              ),
-                            ),
-                          ),
-                        ),
-                        TextSpan(text: LocaleService.tr('legal_comma')),
-                        WidgetSpan(
-                          alignment: PlaceholderAlignment.baseline,
-                          baseline: TextBaseline.alphabetic,
-                          child: GestureDetector(
-                            onTap: () => _openLegalDoc(LegalDocType.refund),
-                            child: Text(
-                              LocaleService.tr('legal_refund_rules'),
-                              style: const TextStyle(
-                                color: AppColors.teal,
-                                fontWeight: FontWeight.bold,
-                                decoration: TextDecoration.underline,
-                                fontSize: 12,
-                              ),
-                            ),
-                          ),
-                        ),
-                        TextSpan(text: LocaleService.tr('legal_and_give')),
-                        WidgetSpan(
-                          alignment: PlaceholderAlignment.baseline,
-                          baseline: TextBaseline.alphabetic,
-                          child: GestureDetector(
-                            onTap: () => _openLegalDoc(LegalDocType.privacy),
-                            child: Text(
-                              LocaleService.tr('legal_pdn_consent'),
-                              style: const TextStyle(
-                                color: AppColors.teal,
-                                fontWeight: FontWeight.bold,
-                                decoration: TextDecoration.underline,
-                                fontSize: 12,
-                              ),
-                            ),
-                          ),
-                        ),
-                        TextSpan(text: LocaleService.tr('legal_by_laws')),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
+          // Галочка 1 — принятие оферты и правил возврата.
+          _consentRow(
+            value: _offerAccepted,
+            onChanged: (v) => setState(() => _offerAccepted = v),
+            spans: [
+              TextSpan(text: LocaleService.tr('legal_accept_1')),
+              _legalLink(LocaleService.tr('legal_offer'), LegalDocType.offer),
+              TextSpan(text: LocaleService.tr('legal_comma')),
+              _legalLink(LocaleService.tr('legal_refund_rules'), LegalDocType.refund),
+              const TextSpan(text: '.'),
+            ],
+          ),
+          const Divider(height: 18, color: AppColors.border),
+          // Галочка 2 — отдельное согласие на обработку персональных данных.
+          _consentRow(
+            value: _pdnAccepted,
+            onChanged: (v) => setState(() => _pdnAccepted = v),
+            spans: [
+              TextSpan(text: LocaleService.tr('legal_pdn_pre')),
+              _legalLink(LocaleService.tr('legal_pdn_consent'), LegalDocType.privacy),
+              TextSpan(text: LocaleService.tr('legal_pdn_post')),
             ],
           ),
           const SizedBox(height: 10),
