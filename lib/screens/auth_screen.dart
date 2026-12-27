@@ -6,6 +6,7 @@ import '../theme/app_colors.dart';
 import '../theme/app_text_styles.dart';
 import '../widgets/primary_button.dart';
 import 'agency_dashboard_screen.dart';
+import 'legal_docs_screen.dart';
 
 /// Проверка email до отправки на сервер. Возвращает текст ошибки или null.
 /// Сервер на неверный адрес отвечает 422, и человек не понимал, что не так.
@@ -60,6 +61,10 @@ class _AuthScreenState extends State<AuthScreen> {
 
   String _selectedRole = 'client';
   String _activeResetIdentifier = '';
+
+  // Согласие на оферту и обработку ПД при регистрации. По умолчанию НЕ отмечено:
+  // человек ставит галочку сам (ст. 7–8 Закона РК № 94-V «О персональных данных»).
+  bool _termsAccepted = false;
 
   @override
   void initState() {
@@ -175,6 +180,11 @@ class _AuthScreenState extends State<AuthScreen> {
     }
     if (_passwordController.text.isEmpty) {
       setState(() => _errorMessage = LocaleService.tr('val_password_required'));
+      return;
+    }
+    // Без согласия на оферту и обработку ПД регистрацию не продолжаем.
+    if (!_termsAccepted) {
+      setState(() => _errorMessage = LocaleService.tr('err_terms_register'));
       return;
     }
 
@@ -574,8 +584,11 @@ class _AuthScreenState extends State<AuthScreen> {
               ),
             ),
           ),
-        ] else
+        ] else ...[
           const SizedBox(height: 16),
+          _buildRegisterConsent(),
+          const SizedBox(height: 16),
+        ],
 
         PrimaryButton(
           title: isLogin ? LocaleService.tr('login_btn_sapar') : LocaleService.tr('register_btn'),
@@ -729,6 +742,81 @@ class _AuthScreenState extends State<AuthScreen> {
           ),
         ),
       ],
+    );
+  }
+
+  void _openLegalDoc(LegalDocType doc) {
+    Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => LegalDocsScreen(initialDoc: doc)),
+    );
+  }
+
+  /// Блок согласия на оферту и обработку ПД в форме регистрации.
+  /// Галочка по умолчанию не отмечена; без неё регистрация не продолжается.
+  Widget _buildRegisterConsent() {
+    const linkStyle = TextStyle(
+      color: AppColors.teal,
+      fontWeight: FontWeight.bold,
+      decoration: TextDecoration.underline,
+      fontSize: 12.5,
+    );
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: _termsAccepted ? const Color(0xFFF8FAFC) : const Color(0xFFFFFBEB),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: _termsAccepted ? AppColors.border : const Color(0xFFFDE68A),
+          width: _termsAccepted ? 1 : 1.5,
+        ),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 22,
+            height: 22,
+            child: Checkbox(
+              value: _termsAccepted,
+              activeColor: AppColors.teal,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+              onChanged: (val) => setState(() => _termsAccepted = val ?? false),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: GestureDetector(
+              onTap: () => setState(() => _termsAccepted = !_termsAccepted),
+              child: RichText(
+                text: TextSpan(
+                  style: AppText.work(size: 12.5, color: AppColors.ink).copyWith(height: 1.45),
+                  children: [
+                    TextSpan(text: LocaleService.tr('reg_consent_pre')),
+                    WidgetSpan(
+                      alignment: PlaceholderAlignment.baseline,
+                      baseline: TextBaseline.alphabetic,
+                      child: GestureDetector(
+                        onTap: () => _openLegalDoc(LegalDocType.offer),
+                        child: Text(LocaleService.tr('reg_consent_offer'), style: linkStyle),
+                      ),
+                    ),
+                    TextSpan(text: LocaleService.tr('reg_consent_mid')),
+                    WidgetSpan(
+                      alignment: PlaceholderAlignment.baseline,
+                      baseline: TextBaseline.alphabetic,
+                      child: GestureDetector(
+                        onTap: () => _openLegalDoc(LegalDocType.privacy),
+                        child: Text(LocaleService.tr('reg_consent_pdn'), style: linkStyle),
+                      ),
+                    ),
+                    TextSpan(text: LocaleService.tr('reg_consent_post')),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 

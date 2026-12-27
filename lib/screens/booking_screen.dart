@@ -49,7 +49,8 @@ class _BookingScreenState extends State<BookingScreen> {
   String? _referralBloggerName;
   double _referralDiscountPercent = 0.0;
   bool _isCheckingReferral = false;
-  bool _termsAccepted = true;
+  // Согласие НЕ проставлено заранее: человек ставит галочку сам (ст. 7–8 Закона РК № 94-V).
+  bool _termsAccepted = false;
 
   // Приём денег только через Kaspi Pay (xPayment): QR-код/ссылка или счёт на номер в Kaspi.
   static const _paymentMethods = ['Kaspi QR', 'Счёт в Kaspi'];
