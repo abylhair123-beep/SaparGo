@@ -6,7 +6,8 @@ services:
     restart: unless-stopped
     environment:
       - POSTGRES_USER=sapar
-      - POSTGRES_PASSWORD=sapar_secret
+      # Пароль БД берётся из backend/.env (репозиторий публичный — в файле его держать нельзя)
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:?Задайте POSTGRES_PASSWORD в backend/.env}
       - POSTGRES_DB=sapar
     ports:
       # На хосте 5433 (5432 часто уже занят локальным Postgres);
@@ -60,7 +61,7 @@ services:
       - ENVIRONMENT=production
       - DEBUG=false
       # Бэкенд обращается к Postgres по имени сервиса "postgres" внутри docker-сети
-      - DATABASE_URL=postgresql+psycopg2://sapar:sapar_secret@postgres:5432/sapar
+      - DATABASE_URL=postgresql+psycopg2://sapar:${POSTGRES_PASSWORD}@postgres:5432/sapar
       - REDIS_URL=redis://redis:6379/0
       - REDIS_ENABLED=true
       # Секрет JWT берётся из backend/.env (репозиторий публичный — в файле его держать нельзя)
@@ -88,7 +89,7 @@ services:
       crond -f -l 2
       '
     environment:
-      - PGPASSWORD=sapar_secret
+      - PGPASSWORD=${POSTGRES_PASSWORD}
 
 volumes:
   sapar_pgdata:

@@ -352,6 +352,7 @@ def get_booking_payments(
 @router.post("/{payment_id}/confirm", response_model=PaymentStatusResponse)
 def confirm_payment(
     payment_id: str,
+    current_user: Optional[User] = Depends(get_current_user_optional),
     db: Session = Depends(get_db),
 ):
     """
@@ -361,6 +362,9 @@ def confirm_payment(
     payment = db.query(Payment).filter(Payment.id == payment_id).first()
     if not payment:
         raise HTTPException(status_code=404, detail="Платеж не найден")
+    # Чужой платёж не подтверждаем (как в get/cancel). Без токена не блокируем:
+    # старые версии приложения его не шлют, а id платежа — случайный.
+    _guard_payment_access(db, payment, current_user)
 
     if payment.provider == "xpayment":
         # Kaspi через xPayment: НЕ верим клиенту на слово, а спрашиваем статус у xPayment.

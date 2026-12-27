@@ -7,6 +7,8 @@ __pycache__/
 .pytest_cache/
 *.db
 *.sqlite3
+*.bak
 sapar.db
+sapar.db.bak
 .env
 .git
