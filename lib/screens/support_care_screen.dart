@@ -99,29 +99,17 @@ class _SupportCareScreenState extends State<SupportCareScreen> with SingleTicker
       if (presetText == null) _chatInputCtrl.clear();
     });
 
+    // Честная передача в WhatsApp: сообщение уходит живому специалисту,
+    // а не теряется во внутреннем чате. Показываем это пользователю.
+    setState(() {
+      _messages.add(_ChatMessage(text: LocaleService.tr('sup_handoff'), isUser: false, time: timeStr));
+    });
     _scrollChatToBottom();
 
-    // Симуляция ответа оператора
-    Future.delayed(const Duration(milliseconds: 700), () {
-      if (!mounted) return;
-      String reply = LocaleService.tr('sup_reply_default');
-      final lower = text.toLowerCase();
-      bool has(List<String> words) => words.any(lower.contains);
-      if (has(['билет', 'ваучер', 'ticket', 'voucher'])) {
-        reply = LocaleService.tr('sup_reply_ticket');
-      } else if (has(['отмен', 'возврат', 'қайтар', 'refund', 'cancel'])) {
-        reply = LocaleService.tr('sup_reply_refund');
-      } else if (has(['рейс', 'вылет', 'перенос', 'ұшу', 'рейc', 'flight', 'departure', 'reschedule'])) {
-        reply = LocaleService.tr('sup_reply_flight');
-      } else if (has(['живой', 'человек', 'оператор', 'оператормен', 'жанды', 'operator', 'human', 'live'])) {
-        reply = LocaleService.tr('sup_reply_operator');
-      }
-
-      setState(() {
-        _messages.add(_ChatMessage(text: reply, isUser: false, time: timeStr));
-      });
-      _scrollChatToBottom();
-    });
+    _openUrl(
+      'https://wa.me/${CompanyInfo.whatsAppNumber}?text=${Uri.encodeComponent(text)}',
+      fallbackText: CompanyInfo.phoneDisplay,
+    );
   }
 
   void _scrollChatToBottom() {
@@ -150,11 +138,7 @@ class _SupportCareScreenState extends State<SupportCareScreen> with SingleTicker
             Text(LocaleService.tr('sup_title'), style: AppText.sora(size: 17, weight: FontWeight.w700, color: AppColors.ink)),
             Row(
               children: [
-                Container(
-                  width: 8,
-                  height: 8,
-                  decoration: const BoxDecoration(color: Color(0xFF10B981), shape: BoxShape.circle),
-                ),
+                const Icon(Icons.chat_rounded, size: 11, color: Color(0xFF25D366)),
                 const SizedBox(width: 6),
                 Text(LocaleService.tr('sup_online'), style: AppText.work(size: 11, color: AppColors.muted)),
               ],
@@ -370,6 +354,9 @@ class _SupportCareScreenState extends State<SupportCareScreen> with SingleTicker
           ),
         ),
 
+        const SizedBox(height: 20),
+        _requisitesCard(),
+
         const SizedBox(height: 28),
 
         // Частые вопросы
@@ -443,6 +430,68 @@ class _SupportCareScreenState extends State<SupportCareScreen> with SingleTicker
         ),
       ),
     );
+  }
+
+  /// Реквизиты продавца и часы работы (Закон РК «О защите прав потребителей»).
+  Widget _requisitesCard() {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(LocaleService.tr('sup_requisites_title'),
+              style: AppText.sora(size: 14, weight: FontWeight.w700)),
+          const SizedBox(height: 12),
+          _requisiteRow(Icons.business_rounded, CompanyInfo.legalNameWithIin),
+          const SizedBox(height: 8),
+          _requisiteRow(
+            Icons.schedule_rounded,
+            '${LocaleService.tr('sup_hours_title')}: ${CompanyInfo.workHours}',
+          ),
+          if (CompanyInfo.email.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            _requisiteRow(
+              Icons.email_outlined,
+              '${LocaleService.tr('sup_email_title')}: ${CompanyInfo.email}',
+              onTap: () => _openUrl('mailto:${CompanyInfo.email}', fallbackText: CompanyInfo.email),
+            ),
+          ],
+          if (CompanyInfo.address.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            _requisiteRow(
+              Icons.location_on_outlined,
+              '${LocaleService.tr('sup_address_title')}: ${CompanyInfo.address}',
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _requisiteRow(IconData icon, String text, {VoidCallback? onTap}) {
+    final row = Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(icon, size: 18, color: AppColors.muted),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Text(
+            text,
+            style: AppText.work(
+              size: 12.5,
+              color: onTap != null ? AppColors.teal : AppColors.ink,
+            ),
+          ),
+        ),
+      ],
+    );
+    if (onTap == null) return row;
+    return InkWell(onTap: onTap, borderRadius: BorderRadius.circular(8), child: row);
   }
 
   Widget _faqAccordion({required String question, required String answer}) {

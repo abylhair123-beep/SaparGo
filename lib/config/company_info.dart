@@ -15,6 +15,18 @@ class CompanyInfo {
   static const String phoneE164 = '+77474953250';
   static const String whatsAppNumber = '77474953250';
 
+  /// E-mail для обращений. ПРОВЕРЬТЕ, что ящик существует и читается,
+  /// либо замените на реальный адрес.
+  static const String email = 'info@sapargo.kz';
+
+  /// Физический адрес / место нахождения ИП — требуется Законом РК
+  /// «О защите прав потребителей». ЗАПОЛНИТЕ реальным адресом;
+  /// пока пусто — строка адреса в контактах не показывается.
+  static const String address = '';
+
+  /// Часы работы поддержки. Скорректируйте под реальный график.
+  static const String workHours = '09:00–21:00';
+
   /// Строка «ИП ЖОЛДЫБАЙ (ИИН …)» для документов.
   static const String legalNameWithIin = '$legalName (ИИН $iin)';
 }
